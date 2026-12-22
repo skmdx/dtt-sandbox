@@ -202,7 +202,7 @@ Fixpoint H_scoped (sigma l1 m l3 n : nat) (t : tm) : nat :=
       (sigma - 1) + sigma * length cs + go_cells l1 m l3 n cs hd
   end.
 
-(** Raw untyped well-formedness (exists open local depths m, n) *)
+(** Raw untyped well-formedness for terms/types (sigma = 0) *)
 Definition wf_raw (t : tm) : Prop :=
   exists m n, H_scoped 0 1 m 1 n t = 0.
 
@@ -245,7 +245,7 @@ Definition synthesize_cell {T : Type} (def : T) (c : Cell T) : Cell T :=
   let k1 := Nat.min 1 (c_k1 c) in
   let k2 := k1 * Nat.min 1 (c_k2 c) in
   let k3 := k1 * Nat.min 1 (c_k3 c) in
-  let k4 := k2 * k3 * Nat.min 1 (c_k4 c) in (** Notice: K = k1*k2*k3*k4 = k4! *)
+  let k4 := k2 * k3 * Nat.min 1 (c_k4 c) in
   if Nat.eqb k4 0 then
     mkCell 1 k1 k2 k3 0 0%Z 0%Z 0 []
   else
@@ -474,15 +474,15 @@ Definition same_header {T1 T2 : Type} (c1 : Cell T1) (c2 : Cell T2) : Prop :=
   c_ds c1 = c_ds c2 /\ c_dt c1 = c_dt c2 /\
   c_lim c1 = c_lim c2.
 
-(** Seal boundary invariant: ensures O(1) seal skipping equals inner traversal *)
+(** Sort & seal boundary invariant: ensures [wf_raw] closure and O(1) seal soundness *)
 Definition cell_subsort_ok (c : Cell tm) (e : tm) : Prop :=
+  wf_raw e /\
   let sig := Z.to_nat (c_ds c * c_ds c) in
   Forall (fun u => exists m n, H_scoped sig 1 m 1 n u = 0) (c_args c) /\
   (is_seal_b c = true ->
    exists m, H_scoped 0 (c_k1 c) (c_k2 c * m) (c_k3 c) 0 e = 0).
 
-(** Parallel reduction [pstep] (4 constructors covering all 5 cells and seals;
-    supports both term (sigma=0) and 0-cell stage (sigma=1) reflexivity) *)
+(** Parallel reduction [pstep] (4 constructors covering all 5 cells and seals) *)
 Inductive pstep : tm -> tm -> Prop :=
 | ps_head hd :
     H_coord hd = 0 ->
@@ -975,3 +975,35 @@ Inductive DefEq : fstctx -> lstctx -> ftmctx -> ltmctx ->
     DefEq Gs Sg Gt Dl is_b m it_b n
           (prepend_cell (cell_seal k1 k2 k3 k4) E)
           (prepend_cell (cell_seal k1 k2 k3 k4) E') T.
+
+(** ** 8. Canonical Examples: Bounded Polymorphic Identity & Template Sealing *)
+
+Definition Id_poly_ty (u : Coord) : tm :=
+  Node [ cell_stage 2 0 (tm_stage u) [];
+         cell_decl  2 (tm_univ (c_bstg 0 0));
+         cell_decl  2 (tm_btm 0) ]
+       (c_btm 1).
+
+Definition I_poly_bounded (u : Coord) : tm :=
+  Node [ cell_stage 1 0 (tm_stage u) [];
+         cell_decl  1 (tm_univ (c_bstg 0 0));
+         cell_decl  1 (tm_btm 0) ]
+       (c_btm 0).
+
+(** Polymorphic Template Seal (1, 1, 0, 0): skips all term substitutions O(1)
+    while soundly admitting both local and free stage instantiations! *)
+Definition I_poly_template_sealed (u : Coord) : tm :=
+  Node [ cell_stage 1 0 (tm_stage u) [];
+         cell_seal  1 1 0 0;
+         cell_decl  1 (tm_univ (c_bstg 0 0));
+         cell_decl  1 (tm_btm 0) ]
+       (c_btm 0).
+
+(** Transfinite self-application at omega < omega * 2 *)
+Definition I_poly_omega_self_app_tm : tm :=
+  let w1 := c_ord 1 0 in
+  let w2 := c_ord 2 0 in
+  prepend_cell (cell_earg   (I_poly_bounded w1))
+    (prepend_cell (cell_earg   (Id_poly_ty w1))
+      (prepend_cell (cell_estage (tm_stage w1))
+        (I_poly_bounded w2))).
