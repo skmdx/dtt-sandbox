@@ -45,7 +45,7 @@ Proof. apply (native_redty_at_universe_intro rank3 rank2). apply ord_lt_lex; sim
 Lemma stage_beta_literal p i :
   p = stage (literal_stage i) ->
   sub Stage p 0 (univ stage_bvar0) = Some (univ (literal_stage i)).
-Proof. intros ->; destruct i; unfold literal_stage, stage_bvar0; unfold sub,sub_at,sub_at_raw,checked,bind_opt; cbn [edit sub_leaf local_index selected_depth splice splice_coord lift_image lift_stage]; simpl; try rewrite Nat.add_0_r; reflexivity. Qed.
+Proof. intros ->; destruct i; unfold literal_stage, stage_bvar0; unfold sub,sub_at,sub_at_raw,checked,bind_opt; cbn [edit Algebraic.tape_para sub_leaf local_index selected_depth splice splice_coord lift_image lift_stage]; simpl; try rewrite Nat.add_0_r; reflexivity. Qed.
 
 Theorem native_stage_function_interpreted :
   NativeRedTyAt rank3 (domain_cell Pi stage_domain |>> U 2) stage_function_candidate.

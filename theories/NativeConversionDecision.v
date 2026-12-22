@@ -156,7 +156,7 @@ Proof.
   apply (native_conv_normal_forms M (univ s) U (univ s));
     [exact HM| |exact HS|exact HN|constructor|].
   - destruct s as [[k|[x|i]] off]; try (exists 0,0; reflexivity).
-    exists (S i),0; cbn [scoped coord_scoped stage_scoped ref_scoped depth4 base]; apply Nat.ltb_lt; auto.
+    exists (S i),0; cbn [univ scoped tape_para coord_scoped stage_scoped ref_scoped depth4 base]; apply Nat.ltb_lt; auto.
   - exact (universe_contract_normal s).
 Qed.
 Definition native_cumul_dec_sn C M N

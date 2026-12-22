@@ -2,7 +2,7 @@
     This is a foundation for logical-relations environments for the native
     kernel; it does not assert typing preservation or normalization. *)
 From Stdlib Require Import List Arith Lia Bool.
-From VTape Require Import AlgebraicKernel NativeCanonicityScope
+From VTape Require Import AlgebraicKernel NativeBoundary NativeCanonicityScope
   NativeCanonicityShapes NativeCanonicityProgress NativeTypingScopeTransfer.
 Import ListNotations Algebraic.
 
@@ -106,7 +106,7 @@ Proof.
     + assert (E : sub Stage (stage (ordinal_stage v)) 0
           (stage_leaf use (mkStage (StageVar (BVar (S i))) off)) =
           Some (stage_leaf use (mkStage (StageVar (BVar i)) off))).
-      { unfold stage_leaf, sub, sub_at, sub_at_raw; destruct use; cbn [edit sub_leaf local_index selected_depth set_local_index checked bind_opt]; simpl; try rewrite Nat.sub_0_r; reflexivity. }
+      { unfold stage_leaf, sub, sub_at, sub_at_raw; destruct use; cbn [edit Algebraic.tape_para sub_leaf local_index selected_depth set_local_index checked bind_opt]; simpl; try rewrite Nat.sub_0_r; reflexivity. }
       cbn [stage_images map instantiate_local]. rewrite E.
       apply IH. exact Hs.
 Qed.
@@ -134,10 +134,7 @@ Proof.
 Qed.
 
 Lemma native_lift_zero a k t : lift a 0 k t = t.
-Proof.
-  assert (E : erase (lift a 0 k t) = erase t) by (rewrite native_lift_erase; apply TapeScope.lift_zero).
-  apply (f_equal read) in E. now rewrite !read_erase in E.
-Qed.
+Proof. apply boundary_lift_zero. Qed.
 
 Lemma sub_term_var0_closed p :
   scoped Term (depth4 0 0 0 0) p = true -> sub Term p 0 (var (BVar 0)) = Some p.
@@ -160,7 +157,7 @@ Proof.
     apply instantiate_closed_identity; exact Hq.
   - cbn [instantiate_local].
     assert (H : sub Term q 0 (var (BVar (S i))) = Some (var (BVar i))).
-    { unfold sub,sub_at,sub_at_raw,checked,bind_opt,var; cbn [edit sub_leaf local_index selected_depth set_local_index]; simpl; now rewrite Nat.sub_0_r. }
+    { unfold sub,sub_at,sub_at_raw,checked,bind_opt,var; cbn [edit Algebraic.tape_para sub_leaf local_index selected_depth set_local_index]; simpl; now rewrite Nat.sub_0_r. }
     rewrite H. now apply IH.
 Qed.
 

@@ -21,36 +21,29 @@ Fixpoint replace_each (f : tm -> list tm) (xs : list tm) : list (list tm) :=
   | p::ps => map (fun q => q::ps) (f p) ++ map (cons p) (replace_each f ps)
   end.
 
-Fixpoint contract_successors (t : tm) : list tm :=
-  let fix go_args (xs : list tm) : list (list tm) :=
-    match xs with
-    | [] => []
-    | p::ps => map (fun q => q::ps) (contract_successors p) ++ map (cons p) (go_args ps)
-    end in
-  let fix go_cells (cs : list (Cell tm)) (hd : Coord) : list tm :=
-    match cs with
-    | [] => []
-    | c::rest =>
-        let M := Node rest hd in
-        root_contracts c M ++ map (prepend c) (go_cells rest hd) ++
-          map (fun ys => with_args ys c |>> M) (go_args (args c))
-    end in
-  match t with Node cs hd => go_cells cs hd end.
+(** Enumerate one modified child using its already computed successors. *)
+Fixpoint replace_each_results (xs : list tm) (rs : list (list tm)) : list (list tm) :=
+  match xs,rs with
+  | p::ps, qs::rest =>
+      map (fun q => q::ps) qs ++ map (cons p) (replace_each_results ps rest)
+  | _,_ => []
+  end.
+Lemma replace_each_results_map f xs :
+  replace_each_results xs (map f xs)=replace_each f xs.
+Proof. induction xs; simpl; [reflexivity|now rewrite IHxs]. Qed.
+
+Definition contract_successors (t : tm) : list tm :=
+  tape_para (fun _ => [])
+    (fun c rs m r =>
+      root_contracts c m ++ map (prepend c) r ++
+      map (fun ys => with_args ys c |>> m) (replace_each_results (args c) rs)) t.
 
 Lemma contract_successors_prepend c M :
   contract_successors (c |>> M) =
     root_contracts c M ++ map (prepend c) (contract_successors M) ++
     map (fun ys => with_args ys c |>> M) (replace_each contract_successors (args c)).
-Proof.
-  destruct M; cbn [contract_successors prepend].
-  assert (E : forall xs, (fix go_args (xs : list tm) : list (list tm) :=
-    match xs with
-    | [] => []
-    | p::ps => map (fun q => q::ps) (contract_successors p) ++ map (cons p) (go_args ps)
-    end) xs = replace_each contract_successors xs).
-  { induction xs; simpl; [reflexivity|now rewrite IHxs]. }
-  now rewrite E.
-Qed.
+Proof. unfold contract_successors at 1. rewrite tape_para_prepend. cbn beta.
+  now rewrite replace_each_results_map. Qed.
 
 Lemma replace_each_spec f xs ys :
   In ys (replace_each f xs) <->

@@ -2,6 +2,7 @@
     No typing or context judgments are defined here. *)
 From Stdlib Require Import List Arith Lia ZArith Bool.
 From VTape Require Import Internal.TapeConfluence AlgebraicScope AlgebraicSyntax Internal.TapeEncoding Internal.EncodingEquivalence.
+From VTape Require AlgebraicKernel.
 Import ListNotations Algebraic Encoding.
 Local Infix "|>>" := Algebraic.prepend (at level 60, right associativity).
 
@@ -27,19 +28,7 @@ Definition coord_scoped (a : Axis) (x : Depth) (h : Coord) : bool :=
   | _, _ => false
   end.
 
-Fixpoint scoped (a : Axis) (x : Depth) (t : tm) : bool :=
-  let fix go_args (sort : Axis) (d : Depth) (xs : list tm) : bool :=
-    match xs with [] => true | u :: us => scoped sort d u && go_args sort d us end in
-  let fix go_cells (d : Depth) (cs : list (Cell tm)) (hd : Coord) : bool :=
-    match cs, a with
-    | [], _ => coord_scoped a d hd
-    | _ :: _, Stage => false
-    | c :: rest, Term =>
-        arity_ok (shape c) (length (args c)) &&
-        go_args (argument_sort (shape c)) d (args c) &&
-        go_cells (run_action (shape_action (shape c)) d) rest hd
-    end in
-  match t with Node cs hd => go_cells x cs hd end.
+Definition scoped := AlgebraicKernel.scoped.
 Definition raw_wf (t : tm) : Prop :=
   exists m n, scoped Term (depth4 1 m 1 n) t = true.
 
@@ -48,7 +37,7 @@ Lemma scoped_prepend x c m :
   (arity_ok (shape c) (length (args c)) &&
    forallb (scoped (argument_sort (shape c)) x) (args c) &&
    scoped Term (run_action (shape_action (shape c)) x) m).
-Proof. destruct m; simpl; f_equal; f_equal; induction (args c); simpl; congruence. Qed.
+Proof. apply AlgebraicKernel.scoped_prepend. Qed.
 
 Lemma scope_axis_transition sh x :
   (run_action (shape_action sh) x (Free Stage) =
@@ -148,33 +137,14 @@ Definition lift_coord (a : Axis) (amount cutoff : nat) (hd : Coord) : Coord :=
   | Term, TermCoord v => TermCoord (lift_ref amount cutoff v)
   | _, _ => hd
   end.
-Fixpoint lift (a : Axis) (amount cutoff : nat) (t : tm) : tm :=
-  let fix go_args (k : nat) (xs : list tm) : list tm :=
-    match xs with [] => [] | u :: us => lift a amount k u :: go_args k us end in
-  let fix go_cells (k : nat) (cs : list (Cell tm)) (hd : Coord) : tm :=
-    match cs with
-    | [] => Node [] (lift_coord a amount k hd)
-    | c :: rest =>
-        let c' := Algebraic.with_args (go_args k (args c)) c in
-        if keep (shape_action (shape c)) (Local a) then
-          c' |>> go_cells (k + increment (shape_action (shape c)) (Local a)) rest hd
-        else Node (c' :: rest) hd
-    end in
-  match t with Node cs hd => go_cells cutoff cs hd end.
+Definition lift := AlgebraicKernel.lift.
 Lemma lift_prepend_native a amount cutoff c m :
   lift a amount cutoff (c |>> m) =
   (Algebraic.with_args (map (lift a amount cutoff) (args c)) c |>>
     if keep (shape_action (shape c)) (Local a)
     then lift a amount (cutoff + increment (shape_action (shape c)) (Local a)) m
     else m).
-Proof.
-  destruct m; cbn [Algebraic.prepend lift].
-  assert (E : (fix go_args (k : nat) (xs : list tm) : list tm :=
-    match xs with [] => [] | u :: us => lift a amount k u :: go_args k us end)
-    cutoff (args c) = map (lift a amount cutoff) (args c)).
-  { induction (args c); simpl; congruence. }
-  rewrite E; destruct (keep (shape_action (shape c)) (Local a)); reflexivity.
-Qed.
+Proof. apply AlgebraicKernel.lift_prepend_native. Qed.
 
 Lemma lift_leaf_compat a amount cutoff h :
   erase (Node [] (lift_coord a amount cutoff h)) =

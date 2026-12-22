@@ -380,7 +380,7 @@ Proof.
     apply (instantiate_local_identity_at Term Term); exact Hq.
   - cbn [instantiate_local].
     assert (H : sub Term q 0 (var (BVar (S i))) = Some (var (BVar i))).
-    { unfold sub,sub_at,sub_at_raw,checked,bind_opt,var; cbn [edit sub_leaf local_index selected_depth set_local_index]; simpl; now rewrite Nat.sub_0_r. }
+    { unfold sub,sub_at,sub_at_raw,checked,bind_opt,var; cbn [edit Algebraic.tape_para sub_leaf local_index selected_depth set_local_index]; simpl; now rewrite Nat.sub_0_r. }
     rewrite H. now apply IH.
 Qed.
 Lemma close_locals_var_local sv tv i p :

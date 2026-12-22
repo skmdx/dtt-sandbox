@@ -1,6 +1,6 @@
 (** Closing substitutions and the two local binder axes. *)
 From Stdlib Require Import List Arith Lia Bool.
-From VTape Require Import AlgebraicKernel NativeLocalInstantiation NativeCanonicityProgress
+From VTape Require Import AlgebraicKernel NativeBoundary NativeLocalInstantiation NativeCanonicityProgress
   NativeCanonicityShapes Internal.ReductionTransport Internal.OperationTransport
   Internal.EncodingEquivalence Internal.TapeEncoding NativeReducibility NativeClosureCongruence.
 From VTape Require Internal.TapeScope Internal.ReductionBridge.
@@ -39,12 +39,7 @@ Proof. unfold sub. apply native_sub_at_total. Qed.
 Lemma native_lift_closed a b p k c :
   NativeClosed b p -> lift a k c p = p.
 Proof.
-  intros H. apply (proj1 (native_scoped_equiv p b (depth4 0 0 0 0))) in H.
-  assert (E : erase (lift a k c p) = erase p).
-  { rewrite native_lift_erase. destruct a; cbn [axis_num].
-    - exact (TapeScope.lift_2_scoped_id (erase p) (sort_num b) 0 0 0 0 k c H (Nat.le_0_l _)).
-    - exact (TapeScope.lift_4_scoped_id (erase p) (sort_num b) 0 0 0 0 k c H (Nat.le_0_l _)). }
-  apply (f_equal read) in E; now rewrite !read_erase in E.
+  intro H. eapply boundary_lift_absent; [exact H|destruct a; cbn [depth4]; lia].
 Qed.
 
 Lemma stage_image_scope p : Image Stage p ->
@@ -72,7 +67,7 @@ Proof.
     + destruct Hp as [z ->]. destruct s as [[n|[x|i]] off].
       * simpl in E; inversion E; eexists; reflexivity.
       * simpl in E; inversion E; eexists; reflexivity.
-      * unfold sub,sub_at,sub_at_raw,checked,stage in E; cbn [axis_eqb edit sub_leaf local_index selected_depth] in E; simpl in E.
+      * unfold sub,sub_at,sub_at_raw,checked,stage in E; cbn [axis_eqb edit Algebraic.tape_para sub_leaf local_index selected_depth] in E; simpl in E.
         destruct (i <? k); [inversion E; eexists; reflexivity|].
         destruct (i =? k); [destruct z as [[n|v] off']|]; inversion E; eexists; reflexivity.
     + simpl in E. inversion E. eexists; reflexivity.

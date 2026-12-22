@@ -27,19 +27,15 @@ Definition coord_scoped (a : Axis) (x : Depth) (h : Coord) : bool :=
   | _, _ => false
   end.
 
-Fixpoint scoped (a : Axis) (x : Depth) (t : tm) : bool :=
-  let fix go_args (sort : Axis) (d : Depth) (xs : list tm) : bool :=
-    match xs with [] => true | u :: us => scoped sort d u && go_args sort d us end in
-  let fix go_cells (d : Depth) (cs : list (Cell tm)) (hd : Coord) : bool :=
-    match cs, a with
-    | [], _ => coord_scoped a d hd
-    | _ :: _, Stage => false
-    | c :: rest, Term =>
-        arity_ok (shape c) (length (args c)) &&
-        go_args (argument_sort (shape c)) d (args c) &&
-        go_cells (run_action (shape_action (shape c)) d) rest hd
-    end in
-  match t with Node cs hd => go_cells x cs hd end.
+Definition scoped (a : Axis) (x : Depth) (t : tm) : bool :=
+  tape_para (fun hd a d => coord_scoped a d hd)
+    (fun c rs _ r a d =>
+      match a with
+      | Stage => false
+      | Term => arity_ok (shape c) (length (args c)) &&
+          forallb (fun f : Axis -> Depth -> bool => f (argument_sort (shape c)) d) rs &&
+          r Term (run_action (shape_action (shape c)) d)
+      end) t a x.
 Definition raw_wf (t : tm) : Prop :=
   exists m n, scoped Term (depth4 1 m 1 n) t = true.
 
@@ -48,7 +44,7 @@ Lemma scoped_prepend x c m :
   (arity_ok (shape c) (length (args c)) &&
    forallb (scoped (argument_sort (shape c)) x) (args c) &&
    scoped Term (run_action (shape_action (shape c)) x) m).
-Proof. destruct m; simpl; f_equal; f_equal; induction (args c); simpl; congruence. Qed.
+Proof. unfold scoped at 1; rewrite tape_para_prepend; cbn beta iota. now rewrite forallb_map_para. Qed.
 
 Definition lift_ref (amount cutoff : nat) (v : Ref) : Ref :=
   match v with
@@ -66,33 +62,20 @@ Definition lift_coord (a : Axis) (amount cutoff : nat) (hd : Coord) : Coord :=
   | Term, TermCoord v => TermCoord (lift_ref amount cutoff v)
   | _, _ => hd
   end.
-Fixpoint lift (a : Axis) (amount cutoff : nat) (t : tm) : tm :=
-  let fix go_args (k : nat) (xs : list tm) : list tm :=
-    match xs with [] => [] | u :: us => lift a amount k u :: go_args k us end in
-  let fix go_cells (k : nat) (cs : list (Cell tm)) (hd : Coord) : tm :=
-    match cs with
-    | [] => Node [] (lift_coord a amount k hd)
-    | c :: rest =>
-        let c' := Algebraic.with_args (go_args k (args c)) c in
-        if keep (shape_action (shape c)) (Local a) then
-          c' |>> go_cells (k + increment (shape_action (shape c)) (Local a)) rest hd
-        else Node (c' :: rest) hd
-    end in
-  match t with Node cs hd => go_cells cutoff cs hd end.
+Definition lift (a : Axis) (amount cutoff : nat) (t : tm) : tm :=
+  tape_para (fun hd k => Node [] (lift_coord a amount k hd))
+    (fun c rs m r k =>
+      let c' := with_args (map (fun f : nat -> tm => f k) rs) c in
+      c' |>> if keep (shape_action (shape c)) (Local a)
+             then r (k + increment (shape_action (shape c)) (Local a))
+             else m) t cutoff.
 Lemma lift_prepend_native a amount cutoff c m :
   lift a amount cutoff (c |>> m) =
   (Algebraic.with_args (map (lift a amount cutoff) (args c)) c |>>
     if keep (shape_action (shape c)) (Local a)
     then lift a amount (cutoff + increment (shape_action (shape c)) (Local a)) m
     else m).
-Proof.
-  destruct m; cbn [Algebraic.prepend lift].
-  assert (E : (fix go_args (k : nat) (xs : list tm) : list tm :=
-    match xs with [] => [] | u :: us => lift a amount k u :: go_args k us end)
-    cutoff (args c) = map (lift a amount cutoff) (args c)).
-  { induction (args c); simpl; congruence. }
-  rewrite E; destruct (keep (shape_action (shape c)) (Local a)); reflexivity.
-Qed.
+Proof. unfold lift at 1. rewrite tape_para_prepend. cbn beta. rewrite map_map. reflexivity. Qed.
 
 Definition depth_stage (C : Context) := length (local_decls (stages C)).
 Definition depth_term (C : Context) := length (local_decls (terms C)).
@@ -149,25 +132,20 @@ Fixpoint map_opt {A B} (f : A -> option B) (xs : list A) : option (list B) :=
   | [] => Some []
   | x::rest => bind_opt (f x) (fun y => option_map (cons y) (map_opt f rest))
   end.
-Fixpoint edit {S : Type} (advance : Shape -> S -> option S)
+Lemma map_opt_map {A B C} (f : B -> option C) (g : A -> B) xs :
+  map_opt f (map g xs) = map_opt (fun x => f (g x)) xs.
+Proof. induction xs; cbn; [reflexivity|now rewrite IHxs]. Qed.
+
+Definition edit {S : Type} (advance : Shape -> S -> option S)
     (leaf : S -> Coord -> option tm) (st : S) (t : tm) : option tm :=
-  let fix go_args (k : S) (xs : list tm) : option (list tm) :=
-    match xs with
-    | [] => Some []
-    | u :: us => bind_opt (edit advance leaf k u)
-                   (fun v => option_map (cons v) (go_args k us))
-    end in
-  let fix go_cells (k : S) (cs : list (Cell tm)) (hd : Coord) : option tm :=
-    match cs with
-    | [] => leaf k hd
-    | c :: rest => bind_opt (go_args k (args c)) (fun xs =>
-        let c' := Algebraic.with_args xs c in
+  tape_para (fun hd k => leaf k hd)
+    (fun c rs m r k =>
+      bind_opt (map_opt (fun f : S -> option tm => f k) rs) (fun xs =>
+        let c' := with_args xs c in
         match advance (shape c) k with
-        | None => Some (Node (c' :: rest) hd)
-        | Some k' => option_map (Algebraic.prepend c') (go_cells k' rest hd)
-        end)
-    end in
-  match t with Node cs hd => go_cells st cs hd end.
+        | None => Some (c' |>> m)
+        | Some k' => option_map (prepend c') (r k')
+        end)) t st.
 Lemma edit_prepend {S} (advance : Shape -> S -> option S) leaf st c m :
   edit advance leaf st (c |>> m) =
   bind_opt (map_opt (edit advance leaf st) (args c)) (fun xs =>
@@ -176,15 +154,7 @@ Lemma edit_prepend {S} (advance : Shape -> S -> option S) leaf st c m :
     | None => Some (c' |>> m)
     | Some st' => option_map (Algebraic.prepend c') (edit advance leaf st' m)
     end).
-Proof.
-  destruct m; cbn [Algebraic.prepend edit].
-  assert (E : (fix go_args (k : S) (xs : list tm) : option (list tm) :=
-    match xs with [] => Some [] | u :: us =>
-    bind_opt (edit advance leaf k u) (fun v => option_map (cons v) (go_args k us)) end)
-     st (args c) = map_opt (edit advance leaf st) (args c)).
-  { induction (args c); simpl; [reflexivity|now rewrite IHl]. }
-  rewrite E; reflexivity.
-Qed.
+Proof. unfold edit at 1. rewrite tape_para_prepend. cbn beta. rewrite map_opt_map. reflexivity. Qed.
 Definition checked (t : option tm) : option tm :=
   bind_opt t (fun u => if structuralb u then Some u else None).
 Definition local_index a h : option nat :=
@@ -376,18 +346,17 @@ Definition contract (operational : bool) (c : Cell tm) (orig next : tm) : option
       | _,_,_ => Some (c |>> next)
       end
   end.
-Fixpoint parallel_raw (operational : bool) (t : tm) : option tm :=
-  let fix go_args (xs : list tm) : option (list tm) :=
-    match xs with [] => Some []
-    | u :: us => bind_opt (parallel_raw operational u)
-                   (fun v => option_map (cons v) (go_args us)) end in
-  let fix go_cells (cs : list (Cell tm)) (hd : Coord) : option tm :=
-    match cs with [] => Some (Node [] hd)
-    | c :: rest => bind_opt (go_args (args c)) (fun xs =>
-        bind_opt (go_cells rest hd)
-          (fun m' => contract operational (Algebraic.with_args xs c) (Node rest hd) m'))
-    end in
-  match t with Node cs hd => go_cells cs hd end.
+Definition parallel_raw (operational : bool) (t : tm) : option tm :=
+  tape_para (fun hd => Some (Node [] hd))
+    (fun c rs m r =>
+      bind_opt (map_opt (fun x => x) rs) (fun xs =>
+        bind_opt r (fun m' => contract operational (with_args xs c) m m'))) t.
+Lemma parallel_raw_prepend operational c m :
+  parallel_raw operational (c |>> m) =
+    bind_opt (map_opt (parallel_raw operational) (args c)) (fun xs =>
+      bind_opt (parallel_raw operational m)
+        (fun m' => contract operational (with_args xs c) m m')).
+Proof. unfold parallel_raw at 1. rewrite tape_para_prepend. cbn beta. rewrite map_opt_map. reflexivity. Qed.
 Definition develop t := checked (parallel_raw false t).
 Definition op_step t := checked (parallel_raw true t).
 

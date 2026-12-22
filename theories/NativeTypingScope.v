@@ -60,8 +60,8 @@ Lemma stage_domain_scope C d : StageDeclWf C d -> DomainScope C (StageDomain d).
 Proof.
   intros [Hu Hl]; unfold DomainScope; destruct d as [l u ls]; cbn [domain_cell cell_stage args shape argument_sort upper lowers].
   apply forallb_forall. intros z Hz. apply in_map_iff in Hz as [s [<- [E|E]]].
-  - subst. apply stage_wf_scope; assumption.
-  - apply stage_wf_scope. eapply Forall_forall; eauto.
+  - subst. change (stage_scoped (cdepth C) s=true). apply stage_wf_scope; assumption.
+  - change (stage_scoped (cdepth C) s=true). apply stage_wf_scope. eapply Forall_forall; eauto.
 Qed.
 
 Lemma local_scope_cons s m t L A :
@@ -213,7 +213,7 @@ Lemma head_scope C h T :
 Proof.
   intros HC HT; split; [exact HC|].
   destruct h as [[|] s|[x|i]]; simpl in HT; try contradiction.
-  - destruct HT as [t [[Hs [Ht _]] ->]]. split; apply stage_wf_scope; assumption.
+  - destruct HT as [t [[Hs [Ht _]] ->]]. split; [exact (stage_wf_scope C s Hs)|exact (stage_wf_scope C t Ht)].
   - destruct HT as [_ E]; split.
     + change (Nat.leb 1 (ft C) = true). unfold ft; rewrite (flag_lookup _ _ _ E); reflexivity.
     + destruct HC as [HF _].
@@ -245,7 +245,7 @@ Proof.
   - intros C d B sd s Hd IHd Hle HB IHB.
     destruct IHd as [HC [HD _]]. destruct IHB as [_ [HBs _]].
     split; [exact HC|]. split; auto using scoped_domain_prepend.
-    apply stage_wf_scope. exact (proj1 (proj2 Hle)).
+    exact (stage_wf_scope C s (proj1 (proj2 Hle))).
   - intros C d P M B B' HM IHM Hd IHd Es.
     destruct IHM as [HC [HMs HT]]. destruct IHd as [_ [HD HP]].
     apply scoped_pi_body in HT. split; [exact HC|]; split.

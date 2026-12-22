@@ -494,16 +494,7 @@ Lemma parallel_prepend operational c m :
     bind_opt (map_opt (parallel_raw operational) (args c)) (fun xs =>
       bind_opt (parallel_raw operational m)
         (fun m' => contract operational (with_args xs c) m m')).
-Proof.
-  destruct m; cbn [Algebraic.prepend parallel_raw].
-  assert (E : (fix go_args (xs : list tm) : option (list tm) :=
-    match xs with [] => Some [] | u::us =>
-      bind_opt (parallel_raw operational u)
-        (fun v => option_map (cons v) (go_args us)) end) (args c) =
-      map_opt (parallel_raw operational) (args c)).
-  { induction (args c); simpl; [reflexivity|now rewrite IHl]. }
-  rewrite E; reflexivity.
-Qed.
+Proof. apply parallel_raw_prepend. Qed.
 Lemma ref_parallel_prepend operational c m :
   ref_parallel operational (O.prepend_cell c m) =
   ref_contract operational (O.with_args (map (ref_parallel operational) (O.c_args c)) c)

@@ -52,7 +52,7 @@ Lemma native_scope_lift t :
  scoped b (add_depth a k x) (lift a k z t)=true.
 Proof.
  induction t as [hd|c m Hargs IH] using tape_ind; intros a b k z x H.
- - apply lift_coord_scope_native; exact H.
+ - change (coord_scoped b (add_depth a k x) (lift_coord a k z hd)=true). apply lift_coord_scope_native; exact H.
  - destruct b; [destruct m; discriminate|].
    rewrite scoped_prepend in H.
    apply andb_true_iff in H as [H Hm]; apply andb_true_iff in H as [Ha Hxs].

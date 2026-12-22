@@ -51,19 +51,45 @@ Section TapeInduction.
     match t with Node cs hd => go_cells cs hd end.
 End TapeInduction.
 
-Fixpoint structuralb (t : tm) : bool :=
-  let fix go_args (xs : list tm) : bool :=
-    match xs with [] => true | x :: rest => structuralb x && go_args rest end in
-  let fix go_cells (cs : list (Cell tm)) : bool :=
-    match cs with [] => true
-    | c :: rest => arity_ok (shape c) (length (args c)) &&
-                   go_args (args c) && go_cells rest
+(** A cell algebra receives its original cell and continuation as well as
+    their recursively computed results. Function-valued results allow it
+    to choose the state in which a subtree is used, or to skip it. *)
+Fixpoint tape_para {R : Type} (leaf : Coord -> R)
+    (cell : Cell tm -> list R -> tm -> R -> R) (t : tm) : R :=
+  let fix go_args (xs : list tm) : list R :=
+    match xs with [] => [] | u::us => tape_para leaf cell u :: go_args us end in
+  let fix go_cells (cs : list (Cell tm)) (hd : Coord) : R :=
+    match cs with
+    | [] => leaf hd
+    | c::rest => cell c (go_args (args c)) (Node rest hd) (go_cells rest hd)
     end in
-  match t with Node cs _ => go_cells cs end.
+  match t with Node cs hd => go_cells cs hd end.
+
+Lemma tape_para_prepend {R} (leaf : Coord -> R)
+    (cell : Cell tm -> list R -> tm -> R -> R) c m :
+  tape_para leaf cell (c |>> m) =
+  cell c (map (tape_para leaf cell) (args c)) m (tape_para leaf cell m).
+Proof.
+  destruct m; cbn [prepend tape_para].
+  assert (E : (fix go_args (xs : list tm) : list R :=
+      match xs with [] => [] | u::us => tape_para leaf cell u :: go_args us end)
+      (args c) = map (tape_para leaf cell) (args c)).
+  { induction (args c); cbn; congruence. }
+  now rewrite E.
+Qed.
+
+Lemma forallb_map_para {A B} (f : B -> bool) (g : A -> B) xs :
+  forallb f (map g xs)=forallb (fun x => f (g x)) xs.
+Proof. induction xs; simpl; [reflexivity|now rewrite IHxs]. Qed.
+
+Definition structuralb (t : tm) : bool :=
+  tape_para (fun _ => true)
+    (fun c rs _ r =>
+      arity_ok (shape c) (length (args c)) && forallb (fun x => x) rs && r) t.
 Lemma structuralb_prepend c t :
     structuralb (c |>> t) =
     (arity_ok (shape c) (length (args c)) && forallb structuralb (args c) && structuralb t).
-Proof. destruct t; reflexivity. Qed.
+Proof. unfold structuralb at 1; rewrite tape_para_prepend; cbn beta; now rewrite forallb_map_para. Qed.
 
 Definition stage (s : StageExpr) : tm := Node [] (StageCoord Atom s).
 Definition univ (s : StageExpr) : tm := Node [] (StageCoord Universe s).

@@ -50,6 +50,20 @@ Compute (develop example_application).
 
 `structuralb` はセルの引数個数を再帰的に検査する。これだけでは型付けやスコープの妥当性は保証されない。スコープ検査は `scoped a x M`、生構文のスコープ妥当性は `raw_wf M`、文脈内の妥当性は型判断で扱う。
 
+### テープの共通走査
+
+`AlgebraicSyntax.v` の `tape_para` は、ヘッドの場合とセルの場合だけを指定してテープ全体を再帰的に処理する共通走査である。セルの場合には元のセル、各副枝の再帰結果、元の継続とその再帰結果を受け取る。
+
+```text
+tape_para leaf cell (c |>> M)
+  = cell c (map (tape_para leaf cell) (args c)) M
+           (tape_para leaf cell M)
+```
+
+結果型を状態から結果への関数とすれば、副枝と継続に異なる状態を与えられる。元の継続も受け取るので、シールで操作対象の軸を遮断された場合には継続をそのまま選べる。
+
+構造検査 `structuralb`、スコープ検査 `scoped`、引き上げ `lift`、部分編集 `edit`、完全並列展開の走査 `parallel_raw`、真正縮約の列挙 `contract_successors` をこの共通走査として実装する。判断核の推論規則は変更せず、各セルでの再帰式を保つ。この共通走査そのものに一般の代入合成則や圏論的普遍性を仮定していない。
+
 ## 2. スコープと文脈制限
 
 項変数・ステージ変数を自由・局所で区別した四種類の参照可能性には、次の半順序を定める。
@@ -82,6 +96,34 @@ x'(a) = bit(keep(a)) * x(a) + increment(a)
 
 すべてのシールは Local Term を遮断する。`meet_seal` は保持集合の交わりで、`seal_projection_compose` は文脈射影の合成と一致することを示す。
 
+### 経路のスコープ作用
+
+`NativeScopePath.v` は根から出現箇所までの経路を時系列順の辺の列として表す。 `ContinueEdge sh` はセルの作用 `shape_action sh`、`BranchEdge sh` は恒等作用を与える。副枝はそのセルによる束縛・射影の手前で参照するためである。
+
+辺の列 `p` の合成 `edge_path_action p` は、入口の可視性 `keep` と、経路上で導入されその出現箇所まで生き残った束縛の数 `increment` を表す。順に `p`、`q` を通る経路に対し、点ごとに
+
+```text
+run_action (edge_path_action (p ++ q)) x a
+  = run_action (edge_path_action q)
+               (run_action (edge_path_action p) x) a
+```
+
+が成立する。作用の等式は軸ごとの点ごとの等式で、関数外延性を公理として使わない。
+
+局所 index `i` の由来は、入口の局所深さを `n`、合成作用の局所増分を `d` とすると、次のように分類される。
+
+| 条件 | `local_origin` |
+| --- | --- |
+| `i < d` | `Introduced i`（経路内で導入された束縛。新しい順） |
+| `i >= d` かつ入口の局所軸が保持され、`i-d < n` | `Inherited (i-d)`（入口の参照） |
+| それ以外 | `OutOfScope` |
+
+`surviving_binder_positions` は経路内の生き残った束縛位置を新しい順に保持する。後のシールが軸を遮断すれば、その軸のそれ以前の位置は消える。分類された `Introduced` の slot と実際の経路位置の対応も証明されている。
+
+継続セル列 `p` については `prefix_ok p x` で各副枝のスコープを検査し、`prefix_depth p x` で継続へ渡す深さを得る。`scoped_prefix` は両方の検査が全体のスコープ検査と一致することを示す。
+
+また、局所文脈の追加・射影・恒等を並べた `context_path` の深さは合成作用による計算と一致する（`context_path_depth`）。射影と局所・自由宣言の追加、自由カーソルのパディングとの交換則も、保持される軸と遮断される軸の場合分けで証明されている。これは文脈演算の等式であり、対応する項セルが任意の型付けについて可換であるという主張ではない。
+
 ## 3. 文脈、スコープ、代入
 
 文脈 `Context` はステージ層と項層の組であり、各層は共通の構造を持つ:
@@ -101,6 +143,30 @@ Domain    ::= StageDomain StageDecl | TermDomain tm
 `lift a amount cutoff M` は軸 `a` の局所変数の index を捕獲回避的に引き上げる。これに対応する `unlift` は部分関数。`sub_at a p d2 d4 M` は二つの局所深さを保持する代入、`sub a p k M` は指定軸のカットオフを設定する略記。`subst_free a rho M` は自由参照の置換である。
 
 セルの副枝には入力時のカットオフを使い、継続にはセルに対応するスコープ更新を適用する。シールが対象軸を遮ると、その継続への操作を止める。これはスコープ・捕獲回避の共通規則であり、セルごとに別の代入機構を必要としない。部分演算が `Some N` を返すには構造の妥当性が必要で、型付き代入の保存・必要な全域性は別途証明されている。
+
+### 境界を介した参照編集
+
+`NativeBoundary.v` は、個々の出現箇所の index を直接書き換える代わりに、その参照が経路の入口に由来する場合に限って入口側の編集を適用する。`entrance` は保持されている入口参照を復元し、`at_occurrence` は入口参照を出現箇所での index に戻す。経路内部で導入された束縛は変更しない。
+
+```text
+BoundaryChange ::= KeepRef | RenameRef Ref | InsertImage tm | RejectRef
+Boundary       = Axis -> Ref -> BoundaryChange
+```
+
+`boundary_raw support rho p M` は合成作用 `p` を状態に持つ共通の部分編集である。セルの継続には新しい作用を合成し、対象とする軸（`support`）がすべて遮断された時点で操作を止める。入口参照を改名する場合は経路の増分を戻し、項像を挿入する場合は `lift_image` で出現箇所の二つの局所深さに合わせて引き上げてから `splice` する。序数 offset の扱いも既存の `splice_coord` に従う。
+
+既存演算はこの共通編集の特別な場合として、引き上げ・逆引き上げ・局所代入・自由座標移動の一致を証明済み。
+
+```text
+boundary_lift_raw a n k M     = Some (lift a n k M)
+boundary_unlift a k M         = unlift a k M
+boundary_sub_at a t ds dt M    = sub_at a t ds dt M
+boundary_shift a z M          = shift_free a z M
+```
+
+`boundary_apply rho M` は全軸を対象に入口参照を一度に編集する実行可能な部分関数である。捕獲回避のため経路の局所増分を使うが、任意の項像や改名先がシール後にも参照可能か、適切な軸・型を持つかは別の妥当性条件を必要とする。`Some N` は一般のスコープ保存や型保存の証明書ではなく、拒否や不適合な splice、構造検査によって `None` になる場合もある。局所参照を持たない適合像への自由代入についても `boundary_free_checked_exact` が既存演算との一致を保証する。
+
+`NativeBoundaryLaws.v` では生構文上の恒等則、自由・局所の種類を維持する改名の合成則（第一の改名に条件を課す）、改名の全域性・構造保存、および検査付き改名の合成則を証明している。さらに、ステージと項への同時編集、束縛の保護、捕獲回避、部分シールの実行例を検査する。任意の境界編集の合成則、全域性、一般のモナド則はここでは主張しない。
 
 ## 4. 序数ステージ意味論
 
@@ -165,6 +231,20 @@ Domain    ::= StageDomain StageDecl | TermDomain tm
 `Cumul C A B` は (i) `Conv A B`、または (ii) `A` が宇宙 `univ s` と変換可能、`StageLe C s t`、`univ t` と `B` が変換可能、のいずれか。Π内の共変累積性は追加されていない。
 
 `DefEq C M N T` は `eq_conv`（型付き変換）、`eq_trans`、`eq_cumul`、`eq_eta_dir`（Π型のη展開、両方向）、`eq_frame`（スコープを考慮した型付き合同）の 5 規則。ηは `Conv` に加えず、型付き等式の層に留める。
+
+### 型付き一穴フレーム列の合成
+
+`NativeFrameAlgebra.v` は `EqFrame`（セルの継続または単一の項副枝に穴を持つ）を外側から内側へ列として並べる。`plug_frames fs M` は内側の穴に `M` を入れ、`frame_path_ctx fs C` は外側の文脈から穴の文脈へ、各フレームの文脈遷移を順に実行する。
+
+```text
+plug_frames (fs ++ gs) M = plug_frames fs (plug_frames gs M)
+frame_path_ctx (fs ++ gs) C =
+  bind_opt (frame_path_ctx fs C) (frame_path_ctx gs)
+```
+
+`TypedFramePath C fs E M N U T` は、穴に入れる二項 `M,N` が文脈 `E` で共通型 `U` を持ち、各フレームを埋めた二項もその外側で共通の型を持つことを証拠として記録する。各段階の比較型の形成も要求する。したがって、構文上のフレーム列を合成できることだけから、型付き等式の合同が従うわけではない。
+
+この型付き関係について、接続する文脈・型・二項が一致する場合の列の合成と、任意の位置での分解を証明した。`DefEq E M N U` と整形式な型付きフレーム列から、`DefEq C (plug_frames fs M) (plug_frames fs N) T` が従う。`Contract1` と `ContractSteps` のフレーム合同、およびスコープ側条件付きの `Step` と `Steps` の合同も得られる。フレームの任意の分散性や圏論的普遍性を前提とするものではない。
 
 ## 7. 公開仕様と証明実装
 

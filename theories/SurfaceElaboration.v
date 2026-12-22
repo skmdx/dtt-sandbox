@@ -74,7 +74,7 @@ Theorem elaborate_lift s : forall k n,
   K.lift Term k n (elaborate s) = elaborate (S.lift k n s).
 Proof.
   induction s; intros k cut.
-  - simpl; destruct (cut <=? i); reflexivity.
+  - cbn [elaborate S.lift var K.lift Algebraic.tape_para K.lift_coord K.lift_ref]. destruct (cut <=? i); reflexivity.
   - reflexivity.
   - cbn [elaborate S.lift]; rewrite K.lift_prepend_native.
     cbn [shape args cell_term shape_action keep increment scope_axis_eqb axis_eqb binder_axis map with_args bit].
@@ -91,7 +91,7 @@ Theorem elaborate_sub_raw s : forall p ds dt,
   Some (elaborate (S.sub p dt s)).
 Proof.
   induction s; intros p ds dt.
-  - cbn [K.sub_at_raw K.edit K.sub_leaf K.local_index K.selected_depth fst snd elaborate var S.sub].
+  - unfold K.sub_at_raw, K.edit. cbn [Algebraic.tape_para K.sub_leaf K.local_index K.selected_depth fst snd elaborate var S.sub].
     destruct (i <? dt); [reflexivity|].
     destruct (i =? dt); [|reflexivity].
     unfold K.lift_image; simpl fst; simpl snd.
@@ -102,19 +102,24 @@ Proof.
     cbn [args shape cell_term K.map_opt K.bind_opt].
     rewrite IHs1; simpl.
     cbn [K.advance_sub shape_action keep increment run_action scope_axis_eqb axis_eqb binder_axis bit K.depth4 fst snd].
-    try rewrite !Nat.add_0_r; try rewrite !Nat.mul_1_l; replace (dt+1) with (Datatypes.S dt) by lia;
-      rewrite IHs2; unfold run_action,shape_action,K.depth4; simpl; replace (dt+0+1) with (Datatypes.S dt) by lia; try replace (dt+1) with (Datatypes.S dt) by lia; reflexivity.
+    unfold run_action, shape_action, K.depth4; simpl.
+    replace (dt+0+1) with (Datatypes.S dt) by lia;
+      try replace (dt+1) with (Datatypes.S dt) by lia;
+      try rewrite !Nat.add_0_r; try rewrite !Nat.mul_1_l; now rewrite IHs2.
   - cbn [elaborate S.sub]; unfold K.sub_at_raw in *; rewrite K.edit_prepend.
     cbn [args shape cell_term K.map_opt K.bind_opt].
     rewrite IHs1; simpl.
     cbn [K.advance_sub shape_action keep increment run_action scope_axis_eqb axis_eqb binder_axis bit K.depth4 fst snd].
-    try rewrite !Nat.add_0_r; try rewrite !Nat.mul_1_l; replace (dt+1) with (Datatypes.S dt) by lia;
-      rewrite IHs2; unfold run_action,shape_action,K.depth4; simpl; replace (dt+0+1) with (Datatypes.S dt) by lia; try replace (dt+1) with (Datatypes.S dt) by lia; reflexivity.
+    unfold run_action, shape_action, K.depth4; simpl.
+    replace (dt+0+1) with (Datatypes.S dt) by lia;
+      try replace (dt+1) with (Datatypes.S dt) by lia;
+      try rewrite !Nat.add_0_r; try rewrite !Nat.mul_1_l; now rewrite IHs2.
   - cbn [elaborate S.sub]; unfold K.sub_at_raw in *; rewrite K.edit_prepend.
     cbn [args shape cell_apply K.map_opt K.bind_opt].
     rewrite IHs2; simpl.
     cbn [K.advance_sub shape_action keep increment run_action scope_axis_eqb axis_eqb binder_axis bit K.depth4 fst snd].
-    try rewrite !Nat.add_0_r; try rewrite !Nat.mul_1_l; rewrite IHs1; unfold run_action,shape_action,K.depth4; simpl; now rewrite !Nat.add_0_r.
+    unfold run_action, shape_action, K.depth4; simpl; rewrite !Nat.add_0_r.
+    now rewrite IHs1.
 Qed.
 Theorem elaborate_sub p s n :
   K.sub Term (elaborate p) n (elaborate s) = Some (elaborate (S.sub p n s)).

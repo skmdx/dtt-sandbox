@@ -48,7 +48,7 @@ Lemma eval_free_stage_lift F M :
  forall a k c, eval_free_stage F (lift a k c M) = lift a k c (eval_free_stage F M).
 Proof.
  induction M as [h|c M Hargs IH] using tape_ind; intros a k z.
- - cbn [eval_free_stage lift]. rewrite eval_free_stage_lift_coord; reflexivity.
+ - cbn [eval_free_stage lift tape_para]. rewrite eval_free_stage_lift_coord; reflexivity.
  - rewrite lift_prepend_native, eval_free_stage_prepend, eval_free_stage_prepend,lift_prepend_native.
    cbn [shape args with_args]. rewrite !map_map.
    assert (E : map (fun t => eval_free_stage F (lift a k z t)) (args c) =
@@ -219,7 +219,7 @@ Lemma eval_free_stage_no_free F M : forall a x,
 Proof.
  induction M as [h|c M Hargs IH] using tape_ind; intros a x Hzero Hsc.
  - destruct h as [u [[n|[y|i]] off]|v]; try reflexivity.
-   destruct a,u; cbn [scoped coord_scoped stage_scoped ref_scoped base] in Hsc; try discriminate;
+   destruct a,u; cbn [scoped tape_para coord_scoped stage_scoped ref_scoped base] in Hsc; try discriminate;
    rewrite Hzero in Hsc; discriminate.
  - destruct a; [destruct M; discriminate|].
    rewrite scoped_prepend in Hsc. apply andb_true_iff in Hsc as [H HM].

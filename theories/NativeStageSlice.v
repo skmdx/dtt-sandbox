@@ -198,7 +198,7 @@ Lemma sub_stage_atom_at p k kt s :
  sub_at Stage (stage p) k kt (stage s) = Some (stage (inst_stage_at p k s)).
 Proof.
  destruct s as [[n|[x|i]] off]; try reflexivity.
- unfold sub_at,sub_at_raw; cbn [stage univ edit].
+ unfold sub_at,sub_at_raw; cbn [stage univ edit Algebraic.tape_para].
  unfold sub_leaf; cbn [local_index selected_depth fst inst_stage_at base offset].
  destruct (i <? k); [reflexivity|].
  destruct (i =? k); [|reflexivity].
@@ -208,7 +208,7 @@ Lemma sub_universe_at p k kt s :
  sub_at Stage (stage p) k kt (univ s) = Some (univ (inst_stage_at p k s)).
 Proof.
  destruct s as [[n|[x|i]] off]; try reflexivity.
- unfold sub_at,sub_at_raw; cbn [stage univ edit].
+ unfold sub_at,sub_at_raw; cbn [stage univ edit Algebraic.tape_para].
  unfold sub_leaf; cbn [local_index selected_depth fst inst_stage_at base offset].
  destruct (i <? k); [reflexivity|].
  destruct (i =? k); [|reflexivity].

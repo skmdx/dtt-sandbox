@@ -102,7 +102,7 @@ Proof.
   assert (HU : reduces_universe (domain_cell Pi d |>> D)).
   { eapply leaf_type_universe_like; [exact Hvar|reflexivity|].
     intros A Hhead. simpl in Hhead. inversion Hhead; subst.
-    apply syntactic_universe_reduces_universe. }
+    change (reduces_universe (U 0)); apply syntactic_universe_reduces_universe. }
   exact (syntactic_pi_not_universe _ _ HU).
 Qed.
 

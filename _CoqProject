@@ -3,6 +3,8 @@
 theories/AlgebraicScope.v
 theories/AlgebraicSyntax.v
 theories/AlgebraicKernel.v
+theories/NativeBoundary.v
+theories/NativeBoundaryLaws.v
 theories/AlgebraicRegression.v
 theories/SurfaceDTT.v
 theories/SurfaceElaboration.v
@@ -14,6 +16,7 @@ theories/NativeCanonicityProgress.v
 theories/NativeStageValuation.v
 theories/NativeUniverseCanonicity.v
 theories/NativeTypingScope.v
+theories/NativeScopePath.v
 theories/NativeScopeOperations.v
 theories/NativeReductionScope.v
 theories/NativeTypingScopeTransfer.v
@@ -29,6 +32,7 @@ theories/NativeOrdinalTower.v
 theories/NativeReducibility.v
 theories/NativeReducibilityTower.v
 theories/NativeStrictReduction.v
+theories/NativeFrameAlgebra.v
 theories/NativeStrictReductionRegression.v
 theories/NativeContractEnumeration.v
 theories/Internal/TapeModel.v

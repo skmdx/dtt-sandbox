@@ -46,7 +46,7 @@ Lemma rank_skeleton_lift M :
  forall a k c, rank_skeleton (lift a k c M) = lift a k c (rank_skeleton M).
 Proof.
  induction M as [h|c M Hargs IH] using tape_ind; intros a k z.
- - cbn [rank_skeleton lift]. rewrite rank_skeleton_lift_coord; reflexivity.
+ - cbn [rank_skeleton lift tape_para]. rewrite rank_skeleton_lift_coord; reflexivity.
  - rewrite lift_prepend_native, rank_skeleton_prepend, rank_skeleton_prepend,lift_prepend_native.
    cbn [shape args with_args]. rewrite !map_map.
    assert (E : map (fun t => rank_skeleton (lift a k z t)) (args c) =

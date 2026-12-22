@@ -61,7 +61,7 @@ Proof. reflexivity. Qed.
 Lemma tsub_var_zero p : raw_wf p -> tsub p 0 0 (var (BVar 0))=Some p.
 Proof. intro H; exact (sub_term_var0_structural p (raw_wf_structural _ H)). Qed.
 Lemma tsub_var_succ p i : tsub p 0 0 (var (BVar (S i)))=Some(var (BVar i)).
-Proof. unfold tsub,sub_at,sub_at_raw,checked,bind_opt,var; cbn [edit sub_leaf local_index selected_depth set_local_index]; simpl; now rewrite Nat.sub_0_r. Qed.
+Proof. unfold tsub,sub_at,sub_at_raw,checked,bind_opt,var; cbn [edit Algebraic.tape_para sub_leaf local_index selected_depth set_local_index]; simpl; now rewrite Nat.sub_0_r. Qed.
 Lemma tsub_var_zero_under p d2 d4 : tsub p d2 (S d4) (var (BVar 0))=Some(var (BVar 0)).
 Proof. reflexivity. Qed.
 

@@ -2,6 +2,30 @@
 
 [現行カーネル](unified_tape_syntax.md) の `HasType`、`Step`、`Contract1` について機械検証済みの結果をまとめる。ここで列挙する主要定理は追加公理を要求しない。証明の補助表現を含む全依存モジュールを Rocq のカーネル検査対象とする。
 
+## スコープ経路・境界編集・型付きフレーム
+
+構文や型判断の規則を増やさず、既存の核を経路とセルの合成として整理している。
+
+| 定理・定義 | 検証内容 |
+| --- | --- |
+| `AlgebraicSyntax.Algebraic.tape_para_prepend` | 共通のテープ走査をセル境界で展開する再帰式。構造・スコープ検査、引き上げ、編集、並列展開、真正縮約列挙が同じ走査定義に基づく |
+| `NativeScopePath.path_action_append_fields` / `scoped_prefix` | スコープ作用の経路連結との一致、各副枝の検査と継続の深さの分離 |
+| `local_origin_introduced` / `local_origin_inherited` / `local_origin_out_of_scope` / `introduced_slot_position_origin` | 局所 index が経路内の束縛・入口からの参照・スコープ外のどれかを分類し、経路内束縛の位置も特定する |
+| `project_local_domain` / `project_free_domain` / `project_padding` / `context_path_depth` | 文脈射影と拡張・パディングの等式、および文脈遷移列の深さと合成作用の一致 |
+| `NativeBoundary.entrance_inverts` | 入口由来の参照の復元と出現箇所での再構成 |
+| `NativeScopePath.boundary_origin_exact` | 入口参照の実行時復元と深さ付き由来分類の一致（入口の範囲条件つき） |
+| `NativeFrameAlgebra.frame_path_scope_action` | フレーム列の文脈遷移の深さと経路作用との一致 |
+| `boundary_lift_exact` / `boundary_unlift_checked_exact` / `boundary_sub_checked_exact` / `boundary_shift_checked_exact` | 境界編集から実装した引き上げ・逆引き上げ・局所代入・自由座標移動が既存の演算と一致 |
+| `boundary_free_checked_exact` | 局所参照のない適合像への自由代入が既存演算と一致 |
+| `boundary_lift_absent` / `boundary_lift_zero` | 対象参照のない引き上げと量0の引き上げは恒等（内部表現不要） |
+| `NativeBoundaryLaws.boundary_raw_identity` / `boundary_apply_identity` | 生構文の恒等則と構造検査付き恒等則 |
+| `rename_raw_compose` / `boundary_checked_rename_compose` | 最初の改名が自由・局所の種類を保存するときの改名合成則 |
+| `rename_raw_structural` | 生構文の改名の全域性と構造妥当性の保存 |
+| `NativeFrameAlgebra.typed_frame_path_compose` / `typed_frame_path_split` / `typed_frame_path_defeq` | 型付き一穴フレームの連結・分解、比較型を保持した合同 |
+| `contract_steps_plug_frames` / `steps_plug_frames_scoped` | 真正縮約列の合同、スコープ側条件付き並列簡約列の合同 |
+
+任意の境界編集での項像挿入は経路上の局所束縛を数えて捕獲回避的に行う。ただし像のスコープ・保持軸への適合・型の妥当性は別途必要であり、この一般化自体から任意の境界編集のスコープ保存・型保存・合成則が従うわけではない。型付きフレームの合成には中間の文脈、二つの穴埋め項と共通型の一致が必要である。
+
 ## 簡約・合流性・型保存
 
 - `Canonicity.raw_confluence`: 生構文妥当な項の論理的並列簡約の合流性。変換の推移性、Πの変換時のドメイン・余域の分離、宇宙の変換時のステージ同一性を利用できる。
