@@ -45,9 +45,10 @@ Section PstepInd.
     let fix go_list (xs ys : list tm) (Hlist : Forall2 pstep xs ys) {struct Hlist}
         : Forall2 P xs ys :=
       match Hlist with
-      | Forall2_nil _ => @Forall2_nil tm tm P
-      | Forall2_cons x y Hxy Hrest =>
-          @Forall2_cons tm tm P x y _ _ (pstep_ind_full x y Hxy) (go_list _ _ Hrest)
+      | @Forall2_nil _ _ _ => @Forall2_nil tm tm P
+      | @Forall2_cons _ _ _ x y xs' ys' Hxy Hrest =>
+          @Forall2_cons tm tm P x y xs' ys'
+            (pstep_ind_full x y Hxy) (go_list xs' ys' Hrest)
       end
     in
     match H with
@@ -68,6 +69,14 @@ End PstepInd.
 Lemma Forall2_length_eq {A B} {R : A -> B -> Prop} {xs ys} :
   Forall2 R xs ys -> length xs = length ys.
 Proof. induction 1; simpl; lia. Qed.
+
+Lemma Forall2_sing_inv {A B} {R : A -> B -> Prop} (x : A) (ys : list B) :
+  Forall2 R [x] ys -> exists y, ys = [y] /\ R x y.
+Proof.
+  intros H; inversion H; subst.
+  match goal with H0 : Forall2 R [] _ |- _ => inversion H0; subst end.
+  eexists; split; [reflexivity | assumption].
+Qed.
 
 Lemma prepend_cell_inj c1 e1 c2 e2 :
   (c1 |> e1) = (c2 |> e2) -> c1 = c2 /\ e1 = e2.
@@ -139,7 +148,10 @@ Proof.
       destruct (H_cell_birkhoff c Hc) as [B1 [B2 [B3 [B4 _]]]].
       rewrite Eds, Edt in Hrest; simpl in Hrest.
       assert (Hrest' : H_scoped 0 l1 m0 l3 n0 (Node rest hd) = 0).
-      { eapply H_scoped_mono; [| | | | exact Hrest]; lia. }
+      { eapply H_scoped_mono; [| | | | exact Hrest];
+          try (apply Nat.mul_le_mono_r || idtac);
+          destruct B1 as [-> | ->], B2 as [-> | ->], B3 as [-> | ->], B4 as [-> | ->];
+          simpl; lia. }
       exact (IH b Hpeel l1 m0 l3 n0 Hrest').
     + destruct (andb (Nat.eqb (c_role c) 1) (Z.eqb (cell_disp ax c) 1%Z)) eqn:Epos;
         [injection Hpeel as <- | discriminate].
@@ -205,7 +217,7 @@ Proof.
     pose proof (IHm 0 _ _ _ _ He) as He'.
     assert (Hl' : H_scoped_list (Z.to_nat (c_ds c * c_ds c)) l1 m0 l3 n0 (c_args c') = 0).
     { apply H_scoped_list_iff; apply H_scoped_list_iff in Hl.
-      induction IHargs as [|x y Hxy Hrest IH]; [constructor |].
+      induction IHargs as [|x y xs' ys' Hxy Hrest IH]; [constructor |].
       inversion Hl as [| ? ? Hx Hxs]; subst.
       constructor; [apply Hxy, Hx | exact (IH Hxs)]. }
     lia.
@@ -217,7 +229,9 @@ Proof.
     assert (He : H_scoped 0 (c_k1 c * l1) (c_k2 c * m0 + 0)
                             (c_k3 c * l3) (c_k4 c * n0 + 0) m = 0) by lia.
     pose proof (IHm 0 _ _ _ _ He) as He'.
-    eapply H_scoped_mono; [| | | | exact He']; lia.
+    eapply H_scoped_mono; [| | | | exact He'];
+      destruct B1 as [-> | ->], B2 as [-> | ->], B3 as [-> | ->], B4 as [-> | ->];
+      simpl; lia.
   - destruct sigma as [|sig]; [| destruct m; cbn [prepend_cell H_scoped length] in Ht; lia].
     rewrite H_scoped_prepend in Ht.
     destruct (H_cell_neg_inv c Hc Hneg) as [_ [_ [K1 [K2 [K3 [K4 [_ Hdisp]]]]]]].
@@ -286,6 +300,7 @@ Proof.
   destruct (is_seal_b c) eqn:Es.
   - destruct (Hseal eq_refl) as [m3 Hms].
     destruct (H_cell_seal_inv c Hc Es) as [_ [Ek4 [Eds [Edt _]]]].
+    destruct (H_cell_birkhoff c Hc) as [B1 [_ [B3 _]]].
     exists (Nat.max m2 m3), n2; rewrite H_scoped_prepend, Hc, Ek4, Eds, Edt; simpl.
     rewrite !Nat.mul_1_r, !Nat.add_0_r.
     assert (Hl' : H_scoped_list 0 1 (Nat.max m2 m3) 1 n2 (c_args c) = 0).
@@ -351,7 +366,7 @@ Proof.
   destruct Hhdr as [Er [Ek1 [Ek2 [Ek3 [Ek4 [Eds [Edt Elim]]]]]]].
   split; [exact (pstep_wf_raw m m' Hstep_m Hwm) | split].
   - rewrite <- Eds.
-    induction Hstep_args as [|x y Hxy Hrest IH]; [constructor |].
+    induction Hstep_args as [|x y xs' ys' Hxy Hrest IH]; [constructor |].
     inversion Hargs as [| ? ? [mx [nx Hx]] Hxs]; subst.
     constructor; [exists mx, nx; exact (pstep_H_scoped x y Hxy _ 1 mx 1 nx Hx)
                  | exact (IH Hxs)].
@@ -378,17 +393,24 @@ Proof.
     destruct (H_cell_birkhoff c Hc) as [B1 [B2 [B3 [B4 _]]]].
     apply H_scoped_list_iff in Hl.
     apply ps_cell; [exact Hc | | apply same_header_refl | |].
-    + split; [exists (c_k2 c * m + Z.to_nat (c_ds c)), (c_k4 c * n + Z.to_nat (c_dt c));
-              eapply H_scoped_mono; [| | | | exact He]; lia | split].
-      * eapply Forall_impl; [| exact Hl]; intros u Hu.
-        exists m, n; eapply H_scoped_mono; [| | | | exact Hu]; lia.
-      * intros Hs; destruct (H_cell_seal_inv c Hc Hs) as [_ [Ek4 [Eds [Edt _]]]].
-        rewrite Ek4, Eds, Edt in He; simpl in He; rewrite !Nat.add_0_r in He.
-        exists m; eapply H_scoped_mono; [| | | | exact He]; lia.
+    + split.
+      * exists (c_k2 c * m + Z.to_nat (c_ds c)), (c_k4 c * n + Z.to_nat (c_dt c)).
+        eapply H_scoped_mono; [| | | | exact He];
+          destruct B1 as [-> | ->], B3 as [-> | ->]; simpl; lia.
+      * split.
+        -- eapply Forall_impl; [| exact Hl]; intros u Hu.
+           exists m, n; eapply H_scoped_mono; [| | | | exact Hu]; lia.
+        -- intros Hs; destruct (H_cell_seal_inv c Hc Hs) as [_ [Ek4 [Eds [Edt _]]]].
+           rewrite Ek4, Eds, Edt in He; simpl in He; rewrite !Nat.add_0_r in He.
+           exists m; eapply H_scoped_mono; [| | | | exact He];
+             destruct B1 as [-> | ->], B3 as [-> | ->]; simpl; lia.
     + clear IHe He; induction IHargs as [|u us IHu IHus]; [constructor |].
       inversion Hl as [| ? ? Hu Hus]; subst.
       constructor; [eapply IHu; eauto | exact (IHus Hus)].
-    + eapply IHe; [lia | lia | exact He].
+    + eapply IHe;
+        [destruct B1 as [-> | ->]; simpl; lia
+        | destruct B3 as [-> | ->]; simpl; lia
+        | exact He].
 Qed.
 
 Theorem pstep_refl t : wf_raw t -> pstep t t.
@@ -432,6 +454,7 @@ Proof.
   cbn [peel_pos peel_pos_cells] in Hpeel |- *.
   destruct (is_seal_b cell) eqn:Es.
   - destruct (H_cell_seal_inv cell Hc Es) as [_ [Ek4 [Eds [Edt _]]]].
+    destruct (H_cell_birkhoff cell Hc) as [B1 [_ [B3 _]]].
     rewrite Eds, Edt in Hrest; simpl in Hrest; rewrite !Nat.add_0_r in Hrest.
     destruct (Nat.eqb (cell_mask ax cell) 0) eqn:Em.
     + rewrite Hpeel; f_equal; symmetry.
@@ -520,7 +543,7 @@ Proof.
     + rewrite H_cell_with_args by apply length_map; exact Hc.
     + exact (cell_subsort_ok_lift ax k cutoff c m Hax Hc Hsub).
     + unfold same_header, with_args in *; simpl in *; exact Hhdr.
-    + simpl; clear IHm; induction IHargs as [|x y Hxy Hrest IH]; simpl; [constructor |].
+    + simpl; clear IHm; induction IHargs as [|x y xs' ys' Hxy Hrest IH]; simpl; [constructor |].
       constructor; [apply Hxy; exact Hax | exact IH].
     + destruct (Nat.eqb (cell_mask ax c') 0); [exact Hm | apply IHm; exact Hax].
   - rewrite lift_prepend.
@@ -564,9 +587,10 @@ Proof.
       lift ax k cutoff (sub (neg_axis c) p' 0 b') =
       sub (neg_axis c) (lift ax k cutoff p') 0
           (lift ax k (cutoff + (if Nat.eqb ax (neg_axis c) then 1 else 0)) b')).
-    { destruct Hdisp as [[Eds Edt] | [Eds Edt]];
+    { pose proof Hargs_ok as Hargs_p; rewrite Eargs in Hargs_p.
+      destruct Hdisp as [[Eds Edt] | [Eds Edt]];
         unfold neg_axis in *; rewrite Eds in *; simpl in *.
-      - inversion Hargs_ok as [| ? ? [mp [np Hp_sc]] _]; subst.
+      - inversion Hargs_p as [| ? ? [mp [np Hp_sc]] _]; subst.
         pose proof (pstep_H_scoped p p' Hp 1 1 mp 1 np Hp_sc) as Hp'_sc.
         apply H_scoped_stage_irrel with (l3' := 0) (n' := 0) in Hp'_sc.
         destruct Hax as [-> | ->]; simpl.
@@ -672,8 +696,8 @@ Proof.
   cbn [peel_pos peel_pos_cells] in Hpeel |- *.
   destruct (is_seal_b cell) eqn:Es.
   - destruct (H_cell_seal_inv cell Hc Es) as [_ [Ek4 [Eds [Edt _]]]].
+    destruct (H_cell_birkhoff cell Hc) as [B1 [Bk2 [B3 _]]].
     rewrite Ek4, Eds, Edt in Hrest |- *; simpl in Hrest |- *; rewrite !Nat.add_0_r in Hrest |- *.
-    destruct (H_cell_birkhoff cell Hc) as [_ [Bk2 _]].
     destruct Bk2 as [Ek2 | Ek2]; rewrite Ek2 in Hrest |- *; simpl in Hrest |- *.
     + rewrite Hpeel; f_equal; symmetry.
       destruct Haxp as [-> | ->]; simpl.
@@ -770,7 +794,8 @@ Proof.
     destruct (Z.ltb (co_index hd) (Z.of_nat d4)) eqn:Elt; [apply ps_head, Hc |].
     destruct (Z.eqb (co_index hd) (Z.of_nat d4)) eqn:Eeq.
     + rewrite !splice_tm_axis4_id by assumption.
-      apply pstep_lift; [auto | apply pstep_lift; [auto | exact Hp]].
+      apply pstep_lift; [| auto].
+      apply pstep_lift; [exact Hp | auto].
     + apply Z.ltb_ge in Elt; apply Z.eqb_neq in Eeq.
       apply ps_head, H_coord_set_index; [exact Hc | auto | lia].
   - rewrite !sub_at_prepend.
@@ -780,7 +805,7 @@ Proof.
     + rewrite H_cell_with_args by apply length_map; exact Hc.
     + exact (cell_subsort_ok_sub_at_4 p1 d2 d4 c m Hwp1 Hc Hsub).
     + unfold same_header, with_args; simpl; repeat split; assumption.
-    + simpl; clear IHm; induction IHargs as [|x y Hxy Hrest IH]; simpl; [constructor |].
+    + simpl; clear IHm; induction IHargs as [|x y xs' ys' Hxy Hrest IH]; simpl; [constructor |].
       constructor; [apply Hxy | exact IH].
     + destruct (Nat.eqb (c_k4 c) 0) eqn:Em; [exact Hm | apply IHm].
   - rewrite sub_at_prepend, cell_mask_4.
@@ -807,9 +832,10 @@ Proof.
       sub (neg_axis c) (sub_at 4 p2 d2 d4 q') 0
           (sub_at 4 p2 (d2 + (if Nat.eqb (neg_axis c) 2 then 1 else 0))
                        (d4 + (if Nat.eqb (neg_axis c) 4 then 1 else 0)) b')).
-    { destruct Hdisp as [[Eds Edt] | [Eds Edt]];
+    { pose proof Hargs_ok as Hargs_q; rewrite Eargs in Hargs_q.
+      destruct Hdisp as [[Eds Edt] | [Eds Edt]];
         unfold neg_axis in *; rewrite Eds in *; simpl in *.
-      - inversion Hargs_ok as [| ? ? [mq [nq Hq_sc]] _]; subst.
+      - inversion Hargs_q as [| ? ? [mq [nq Hq_sc]] _]; subst.
         pose proof (pstep_H_scoped q q' Hq 1 1 mq 1 nq Hq_sc) as Hq'_sc.
         apply H_scoped_stage_irrel with (l3' := 0) (n' := 0) in Hq'_sc.
         replace (d2 + 1) with (S d2) by lia; rewrite Nat.add_0_r.
@@ -861,7 +887,7 @@ Proof.
     + rewrite H_cell_with_args by apply length_map; exact Hc.
     + exact (cell_subsort_ok_sub_at_2 p mp d2 d4 c m Hp Hc Hsub).
     + unfold same_header, with_args; simpl; repeat split; assumption.
-    + simpl; clear IHm; induction IHargs as [|x y Hxy Hrest IH]; simpl; [constructor |].
+    + simpl; clear IHm; induction IHargs as [|x y xs' ys' Hxy Hrest IH]; simpl; [constructor |].
       constructor; [apply Hxy | exact IH].
     + destruct (Nat.eqb (c_k2 c) 0); [exact Hm | apply IHm].
   - rewrite sub_at_prepend, cell_mask_2.
@@ -899,9 +925,10 @@ Proof.
       sub_at 2 p d2 d4 (sub (neg_axis c) q' 0 b') =
       sub (neg_axis c) (sub_at 2 p d2 d4 q') 0
           (sub_at 2 p (d2 + (if Nat.eqb (neg_axis c) 2 then 1 else 0)) d4 b')).
-    { destruct Hdisp as [[Eds Edt] | [Eds Edt]];
+    { pose proof Hargs_ok as Hargs_q; rewrite Eargs in Hargs_q.
+      destruct Hdisp as [[Eds Edt] | [Eds Edt]];
         unfold neg_axis in *; rewrite Eds in *; simpl in *.
-      - inversion Hargs_ok as [| ? ? [mq [nq Hq_sc]] _]; subst.
+      - inversion Hargs_q as [| ? ? [mq [nq Hq_sc]] _]; subst.
         pose proof (pstep_H_scoped q q' Hq 1 1 mq 1 nq Hq_sc) as Hq'_sc.
         apply H_scoped_stage_irrel with (l3' := 0) (n' := 0) in Hq'_sc.
         replace (d2 + 1) with (S d2) by lia.
@@ -1037,22 +1064,24 @@ Proof.
   - rewrite compl_prepend; cbn zeta.
     pose proof (Forall2_length_eq Hargs) as Hlen.
     pose proof (H_cell_same_header c c' Hhdr Hlen) as Hcc'.
-    rewrite <- Hcc' in Hc.
+    pose proof Hc as Hc_orig; rewrite Hcc' in Hc.
     pose proof (cell_subsort_ok_pstep c c' m m' Hhdr Hsub Hargs Hm) as Hsub'.
     assert (Hargs_compl : Forall2 pstep (c_args c') (map compl (c_args c))).
-    { clear IHm; induction IHargs as [|x y Hxy Hrest IH]; simpl; [constructor |].
+    { clear IHm; induction IHargs as [|x y xs' ys' Hxy Hrest IH]; simpl; [constructor |].
       constructor; [exact Hxy | exact IH]. }
     destruct (is_seal_b c) eqn:Es.
     + rewrite <- (same_header_is_seal c c' Hhdr) in Es |- *.
       exact (ps_seal_out c' m' (compl m) Hc Es Hsub' IHm).
     + destruct (is_neg_b c) eqn:Eneg.
       * destruct (peel_pos (neg_axis c) m) as [b |] eqn:Epm.
-        -- destruct (H_cell_neg_inv c (eq_trans (H_cell_same_header c c' Hhdr Hlen) Hc) Eneg)
+        -- destruct (H_cell_neg_inv c Hc_orig Eneg)
              as [_ [_ [_ [_ [_ [_ [Hlen1 _]]]]]]].
-           destruct (c_args c) as [|p0 [|? ?]]; [discriminate | | simpl in Hlen1; discriminate].
-           inversion Hargs as [| ? p0' Hp0 Hnil]; subst.
-           inversion Hnil; subst.
-           inversion Hargs_compl as [| ? ? IHp0 _]; subst.
+           destruct (c_args c) as [|p0 [|? ?]] eqn:Ec_args;
+             [discriminate | | simpl in Hlen1; discriminate].
+           rewrite Ec_args in Hargs, Hargs_compl.
+           destruct (Forall2_sing_inv p0 (c_args c') Hargs) as [p0' [Ec'_args Hp0]].
+           rewrite Ec'_args in Hargs_compl.
+           inversion Hargs_compl; subst.
            simpl.
            pose proof (proj1 (pstep_wf_struct m m' Hm)) as Hws_m.
            rewrite (peel_pos_compl (neg_axis c) m b Hws_m Epm).
@@ -1064,8 +1093,8 @@ Proof.
            ++ exact Hc.
            ++ congruence.
            ++ exact Hsub'.
-           ++ reflexivity.
-           ++ exact IHp0.
+           ++ exact Ec'_args.
+           ++ assumption.
            ++ exact IHm.
            ++ rewrite Epm'; discriminate.
            ++ rewrite <- Eax'; exact (peel_pos_compl (neg_axis c) m b Hws_m Epm).
@@ -1110,10 +1139,10 @@ Lemma msteps_one t u : pstep t u -> msteps t u.
 Proof. intros H; eapply ms_step; [exact H | apply ms_refl]. Qed.
 
 Lemma msteps_strip t u v :
-  pstep t u -> msteps t v -> exists w, msteps u w /\ pstep v w.
+  pstep t u -> msteps t v -> exists w, msteps u w /\ msteps v w.
 Proof.
   intros Htu Htv; revert u Htu; induction Htv as [t | t x v Htx Hxv IH]; intros u Htu.
-  - exists u; split; [apply ms_refl | exact Htu].
+  - exists u; split; [apply ms_refl | exact (msteps_one t u Htu)].
   - destruct (pstep_diamond t x u Htx Htu) as [y [Hxy Huy]].
     destruct (IH y Hxy) as [w [Hyw Hvw]].
     exists w; split; [eapply ms_step; [exact Huy | exact Hyw] | exact Hvw].
