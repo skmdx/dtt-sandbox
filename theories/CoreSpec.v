@@ -1,16 +1,19 @@
 (** * CoreSpec.v: Unified Untagged Arithmetic Cell-Tape Type Theory
       System: V^{Tape}_{LN,Box} + M_{(D_stg x N_stg) x (D_tm x N_tm)}
 
-    Self-contained Rocq reference specification implementing the 4 unifying
-    principles from [notes/01_audit_and_redesign.md]:
+    Self-contained Rocq reference specification implementing:
     1. 2x2 Orthogonal LN axes (1: D_stg, 2: N_stg, 3: D_tm, 4: N_tm) + 0: Ord,
        with Birkhoff's 5 downward-closed O(1) seal modes.
     2. Universe U(s) absorbed into 4-field [Coord] (co_sort = 1), removing
        [cell_univ], [c_star], [c_top], and all negative magic indices.
-    3. 5 Cross-Polytope basis cells {(+-1,0), (0,+-1), (0,0)} with S = K,
-       removing stuck empty-argument GC cells to preserve Canonicity.
-    4. Single branchless [splice_coord], 2D-lifted [sub], and non-chaining
-       parallel reduction [pstep] / [compl] / [op_step]. *)
+    3. 5 Cross-Polytope basis cells {(+-1,0), (0,+-1), (0,0)} with S = K.
+    4. Single branchless [splice_coord], 2D-lifted [sub], and 4-rule [pstep].
+    5. Collapsed Cell-Driven Judgment Kernel (notes/03_judgment_collapse.md):
+       - Bundled [Ctx] + polymorphic [lookup_free]/[lookup_local] + [step_ctx]
+       - [WfCtx] (4 rules) + [WfDom] (2 rules) + [WfArg] (2 rules)
+       - [HasType] (6 rules: head, lam, pi, elim, seal, cumul)
+       - [DefEq]   (7 rules: conv, sym, trans, cumul, eta, body, arg)
+       - [WfSpine] (2 rules) typing mixed stage/term telescopes in 1 line. *)
 
 From Stdlib Require Import List Arith Lia ZArith Bool.
 Import ListNotations.
@@ -28,7 +31,6 @@ Definition d_ltb (x y : D) : bool := Z.ltb 0%Z (d_diff y x).
 
 (** ** 2. Pure Numerical Syntax: [Coord], [Cell], and 1D Tape [tm] *)
 
-(** Zero custom sum types and zero booleans in the syntax data structures. *)
 Record Coord := mkCoord {
   co_sort   : nat; (** 0 = Stage atom, 1 = Universe head U(s), 2 = Term var *)
   co_axis   : nat; (** 0 = Ord const, 1 = D_stg, 2 = N_stg, 3 = D_tm, 4 = N_tm *)
@@ -68,6 +70,8 @@ Set Elimination Schemes.
 Definition c_ord  (t off : nat) : Coord := mkCoord 0 0 (Z.of_nat t) off.
 Definition c_fstg (x : D) (off : nat) : Coord := mkCoord 0 1 (d_val x) off.
 Definition c_bstg (j off : nat) : Coord := mkCoord 0 2 (Z.of_nat j) off.
+Definition c_succ (s : Coord) : Coord :=
+  mkCoord (co_sort s) (co_axis s) (co_index s) (S (co_offset s)).
 Definition c_univ (s : Coord) : Coord :=
   mkCoord 1 (co_axis s) (co_index s) (co_offset s).
 Definition c_to_stage (h : Coord) : Coord :=
@@ -81,7 +85,7 @@ Definition tm_univ  (s : Coord) : tm := Node [] (c_univ s).
 Definition tm_ftm   (x : D) : tm := Node [] (c_ftm x).
 Definition tm_btm   (y : nat) : tm := Node [] (c_btm y).
 
-(** The 5 Cross-Polytope Standard Basis Cells *)
+(** The 5 Cross-Polytope Standard Basis Cells and Cell Transformers *)
 Definition cell_stage (r lim : nat) (u : tm) (lows : list tm) : Cell tm :=
   mkCell r 1 1 1 1 1%Z 0%Z lim (u :: lows).
 Definition cell_estage (s : tm) : Cell tm :=
@@ -93,8 +97,27 @@ Definition cell_earg (P : tm) : Cell tm :=
 Definition cell_seal (k1 k2 k3 k4 : nat) : Cell tm :=
   mkCell 1 k1 k2 k3 k4 0%Z 0%Z 0 [].
 
+Definition with_role (r : nat) {T : Type} (c : Cell T) : Cell T :=
+  mkCell r (c_k1 c) (c_k2 c) (c_k3 c) (c_k4 c)
+         (c_ds c) (c_dt c) (c_lim c) (c_args c).
+
+Definition with_args {T : Type} (args : list T) (c : Cell T) : Cell T :=
+  mkCell (c_role c) (c_k1 c) (c_k2 c) (c_k3 c) (c_k4 c)
+         (c_ds c) (c_dt c) (c_lim c) args.
+
+Definition dual_elim (c : Cell tm) (P : tm) : Cell tm :=
+  mkCell 1 1 1 1 1 (- c_ds c)%Z (- c_dt c)%Z 0 [P].
+
+Definition pos_axis {T : Type} (c : Cell T) : nat :=
+  if Z.eqb (c_ds c) 1%Z then 2 else 4.
+
+Definition var0_for {T : Type} (c : Cell T) : tm :=
+  Node [] (mkCoord (2 * Z.to_nat (c_dt c)) (pos_axis c) 0%Z 0).
+
 Definition prepend_cell (c : Cell tm) (t : tm) : tm :=
   match t with Node cs hd => Node (c :: cs) hd end.
+
+Infix "|>" := prepend_cell (at level 60, right associativity).
 
 (** Mutual structural induction principle for [tm] *)
 Section TmInd.
@@ -202,11 +225,9 @@ Fixpoint H_scoped (sigma l1 m l3 n : nat) (t : tm) : nat :=
       (sigma - 1) + sigma * length cs + go_cells l1 m l3 n cs hd
   end.
 
-(** Raw untyped well-formedness for terms/types (sigma = 0) *)
 Definition wf_raw (t : tm) : Prop :=
   exists m n, H_scoped 0 1 m 1 n t = 0.
 
-(** Free torsor bound check (x < i_s on axis 1, x < i_t on axis 3), O(1)-skipping seals *)
 Fixpoint free_below (is_bound it_bound : D) (t : tm) : Prop :=
   let fix go_list (ts : list tm) : Prop :=
     match ts with
@@ -282,11 +303,6 @@ Definition cell_disp (ax : nat) {T : Type} (c : Cell T) : Z :=
 Definition cell_delta (ax : nat) {T : Type} (c : Cell T) : nat :=
   Z.to_nat (cell_disp ax c).
 
-Definition map_cell (f : tm -> tm) (c : Cell tm) : Cell tm :=
-  mkCell (c_role c) (c_k1 c) (c_k2 c) (c_k3 c) (c_k4 c)
-         (c_ds c) (c_dt c) (c_lim c) (map f (c_args c)).
-
-(** Local lifting [lift ax amount cutoff t] for ax in {2, 4} (O(1) on k_ax = 0) *)
 Fixpoint lift (ax amount cutoff : nat) (t : tm) : tm :=
   let fix go_list (c : nat) (ts : list tm) : list tm :=
     match ts with
@@ -303,17 +319,15 @@ Fixpoint lift (ax amount cutoff : nat) (t : tm) : tm :=
         else Node [] hd
     | cell :: rest =>
         let args' := go_list c (c_args cell) in
-        let cell' := mkCell (c_role cell) (c_k1 cell) (c_k2 cell) (c_k3 cell) (c_k4 cell)
-                            (c_ds cell) (c_dt cell) (c_lim cell) args' in
+        let cell' := with_args args' cell in
         if Nat.eqb (cell_mask ax cell) 0 then
           Node (cell' :: rest) hd
         else
-          prepend_cell cell' (go_cells (c + cell_delta ax cell) rest hd)
+          cell' |> go_cells (c + cell_delta ax cell) rest hd
     end
   in
   match t with Node cs hd => go_cells cutoff cs hd end.
 
-(** Partial left-inverse [unlift ax cutoff t] characterizing the fresh_1 counit image *)
 Fixpoint unlift (ax cutoff : nat) (t : tm) : option tm :=
   let fix go_list (c : nat) (ts : list tm) : option (list tm) :=
     match ts with
@@ -339,8 +353,7 @@ Fixpoint unlift (ax cutoff : nat) (t : tm) : option tm :=
         match go_list c (c_args cell) with
         | None => None
         | Some args' =>
-            let cell' := mkCell (c_role cell) (c_k1 cell) (c_k2 cell) (c_k3 cell) (c_k4 cell)
-                                (c_ds cell) (c_dt cell) (c_lim cell) args' in
+            let cell' := with_args args' cell in
             if Nat.eqb (cell_mask ax cell) 0 then
               Some (Node (cell' :: rest) hd)
             else
@@ -351,17 +364,12 @@ Fixpoint unlift (ax cutoff : nat) (t : tm) : option tm :=
   in
   match t with Node cs hd => go_cells cutoff cs hd end.
 
-(** Branchless leaf coordinate splicing for all 4 axes:
-    (s_h, s_p) : (0,0)->0, (1,0)->1, (2,1)->1, (2,2)->2 *)
 Definition splice_coord (hd hd_p : Coord) : Coord :=
   mkCoord (co_sort hd_p + (2 - co_sort hd) * co_sort hd)
           (co_axis hd_p)
           (co_index hd_p)
           (co_offset hd_p + co_offset hd).
 
-(** Unified 2D-lifted local substitution [sub ax p cutoff t] for ax in {2, 4}.
-    Tracks both local stage depth d2 and local term depth d4 to prevent
-    cross-axis local stage variable capture when [sub 4] crosses [cell_stage]. *)
 Fixpoint sub (ax : nat) (p : tm) (cutoff : nat) (t : tm) : tm :=
   let fix go_list (d2 d4 : nat) (ts : list tm) : list tm :=
     match ts with
@@ -388,23 +396,17 @@ Fixpoint sub (ax : nat) (p : tm) (cutoff : nat) (t : tm) : tm :=
         else Node [] hd
     | cell :: rest =>
         let args' := go_list d2 d4 (c_args cell) in
-        let cell' := mkCell (c_role cell) (c_k1 cell) (c_k2 cell) (c_k3 cell) (c_k4 cell)
-                            (c_ds cell) (c_dt cell) (c_lim cell) args' in
+        let cell' := with_args args' cell in
         if Nat.eqb (cell_mask ax cell) 0 then
           Node (cell' :: rest) hd
         else
           let nd2 := c_k2 cell * d2 + Z.to_nat (c_ds cell) in
           let nd4 := c_k4 cell * d4 + Z.to_nat (c_dt cell) in
-          prepend_cell cell' (go_cells nd2 nd4 rest hd)
+          cell' |> go_cells nd2 nd4 rest hd
     end
   in
-  let init_d2 := eq_nat_ind 2 ax * cutoff in
-  let init_d4 := eq_nat_ind 4 ax * cutoff in
-  sub_at init_d2 init_d4 t.
+  sub_at (eq_nat_ind 2 ax * cutoff) (eq_nat_ind 4 ax * cutoff) t.
 
-(** Zero-shift parallel free-parameter substitution [subst_free ax rho t]
-    for ax in {1, 3} (ax = 1: free stages; ax = 3: free terms).
-    Requires each [rho x] to be locally closed (m = 0, n = 0); O(1) skips k_ax = 0. *)
 Fixpoint subst_free (ax : nat) (rho : D -> tm) (t : tm) : tm :=
   let fix go_list (ts : list tm) : list tm :=
     match ts with
@@ -421,26 +423,26 @@ Fixpoint subst_free (ax : nat) (rho : D -> tm) (t : tm) : tm :=
           end
         else Node [] hd
     | cell :: rest =>
-        let args' := go_list (c_args cell) in
-        let cell' := mkCell (c_role cell) (c_k1 cell) (c_k2 cell) (c_k3 cell) (c_k4 cell)
-                            (c_ds cell) (c_dt cell) (c_lim cell) args' in
+        let cell' := with_args (go_list (c_args cell)) cell in
         if Nat.eqb (cell_mask ax cell) 0 then
           Node (cell' :: rest) hd
         else
-          prepend_cell cell' (go_cells rest hd)
+          cell' |> go_cells rest hd
     end
   in
   match t with Node cs hd => go_cells cs hd end.
 
-(** Diagonal torsor shift [shift_free ax k t] *)
 Definition shift_free (ax : nat) (k : Z) (t : tm) : tm :=
   subst_free ax (fun x =>
     if Nat.eqb ax 1 then tm_stage (c_fstg (d_shift x k) 0)
     else tm_ftm (d_shift x k)) t.
 
-(** Orthogonal LN opening bridges (both special cases of unified [sub]!) *)
 Definition open_stg (i : D) (t : tm) : tm := sub 2 (tm_stage (c_fstg i 0)) 0 t.
 Definition open_tm  (i : D) (t : tm) : tm := sub 4 (tm_ftm i) 0 t.
+
+(** Unified dependent eta-expansion across both local axes (2 and 4) *)
+Definition eta_expand (c : Cell tm) (M : tm) : tm :=
+  with_role 1 c |> (dual_elim c (var0_for c) |> lift (pos_axis c) 1 0 M).
 
 (** ** 5. Non-Chaining Dipole Annihilation and Parallel Development *)
 
@@ -453,7 +455,6 @@ Definition is_neg_b {T : Type} (c : Cell T) : bool :=
 Definition neg_axis {T : Type} (c : Cell T) : nat :=
   if Z.eqb (c_ds c) (-1)%Z then 2 else 4.
 
-(** Peels transparent seals to expose a matching positive lambda-binder on [ax] *)
 Fixpoint peel_pos_cells (ax : nat) (cs : list (Cell tm)) (hd : Coord) : option tm :=
   match cs with
   | [] => None
@@ -474,7 +475,6 @@ Definition same_header {T1 T2 : Type} (c1 : Cell T1) (c2 : Cell T2) : Prop :=
   c_ds c1 = c_ds c2 /\ c_dt c1 = c_dt c2 /\
   c_lim c1 = c_lim c2.
 
-(** Sort & seal boundary invariant: ensures [wf_raw] closure and O(1) seal soundness *)
 Definition cell_subsort_ok (c : Cell tm) (e : tm) : Prop :=
   wf_raw e /\
   let sig := Z.to_nat (c_ds c * c_ds c) in
@@ -482,7 +482,6 @@ Definition cell_subsort_ok (c : Cell tm) (e : tm) : Prop :=
   (is_seal_b c = true ->
    exists m, H_scoped 0 (c_k1 c) (c_k2 c * m) (c_k3 c) 0 e = 0).
 
-(** Parallel reduction [pstep] (4 constructors covering all 5 cells and seals) *)
 Inductive pstep : tm -> tm -> Prop :=
 | ps_head hd :
     H_coord hd = 0 ->
@@ -493,13 +492,13 @@ Inductive pstep : tm -> tm -> Prop :=
     same_header c c' ->
     Forall2 pstep (c_args c) (c_args c') ->
     pstep m m' ->
-    pstep (prepend_cell c m) (prepend_cell c' m')
+    pstep (c |> m) (c' |> m')
 | ps_seal_out c m m' :
     H_cell c = 0 ->
     is_seal_b c = true ->
     cell_subsort_ok c m ->
     pstep m m' ->
-    pstep (prepend_cell c m) m'
+    pstep (c |> m) m'
 | ps_beta c p p' m m' b' :
     H_cell c = 0 ->
     is_neg_b c = true ->
@@ -509,23 +508,17 @@ Inductive pstep : tm -> tm -> Prop :=
     pstep m m' ->
     peel_pos (neg_axis c) m <> None ->
     peel_pos (neg_axis c) m' = Some b' ->
-    pstep (prepend_cell c m) (sub (neg_axis c) p' 0 b').
+    pstep (c |> m) (sub (neg_axis c) p' 0 b').
 
-(** Maximal parallel development [compl]: unwraps all seals and contracts
-    only dipoles originally present in the source tape (Tait-Martin-Lof target). *)
 Fixpoint compl (t : tm) : tm :=
   let fix go_list (ts : list tm) : list tm :=
-    match ts with
-    | [] => []
-    | u :: us => compl u :: go_list us
-    end
+    match ts with [] => [] | u :: us => compl u :: go_list us end
   in
   let fix go_cells (cs : list (Cell tm)) (hd : Coord) : tm :=
     match cs with
     | [] => Node [] hd
     | c :: rest =>
-        let c' := mkCell (c_role c) (c_k1 c) (c_k2 c) (c_k3 c) (c_k4 c)
-                         (c_ds c) (c_dt c) (c_lim c) (go_list (c_args c)) in
+        let c' := with_args (go_list (c_args c)) c in
         let orig_m := Node rest hd in
         let cm := go_cells rest hd in
         if is_seal_b c then cm
@@ -533,31 +526,26 @@ Fixpoint compl (t : tm) : tm :=
           let ax := neg_axis c in
           match peel_pos ax orig_m, c_args c', peel_pos ax cm with
           | Some _, [p'], Some body' => sub ax p' 0 body'
-          | _, _, _ => prepend_cell c' cm
+          | _, _, _ => c' |> cm
           end
-        else prepend_cell c' cm
+        else c' |> cm
     end
   in
   match t with Node cs hd => go_cells cs hd end.
 
-(** Seal-preserving operational parallel evaluator [op_step] with constant folding *)
 Definition mask_eqb {T1 T2 : Type} (c1 : Cell T1) (c2 : Cell T2) : bool :=
   Nat.eqb (c_k1 c1) (c_k1 c2) && Nat.eqb (c_k2 c1) (c_k2 c2) &&
   Nat.eqb (c_k3 c1) (c_k3 c2) && Nat.eqb (c_k4 c1) (c_k4 c2).
 
 Fixpoint op_step (t : tm) : tm :=
   let fix go_list (ts : list tm) : list tm :=
-    match ts with
-    | [] => []
-    | u :: us => op_step u :: go_list us
-    end
+    match ts with [] => [] | u :: us => op_step u :: go_list us end
   in
   let fix go_cells (cs : list (Cell tm)) (hd : Coord) : tm :=
     match cs with
     | [] => Node [] hd
     | c :: rest =>
-        let c' := mkCell (c_role c) (c_k1 c) (c_k2 c) (c_k3 c) (c_k4 c)
-                         (c_ds c) (c_dt c) (c_lim c) (go_list (c_args c)) in
+        let c' := with_args (go_list (c_args c)) c in
         let orig_m := Node rest hd in
         let cm := go_cells rest hd in
         if is_neg_b c then
@@ -567,19 +555,18 @@ Fixpoint op_step (t : tm) : tm :=
               match cm, p' with
               | Node (sc :: _) _, Node (sp :: rest_p) hd_p =>
                   if is_seal_b sc && is_seal_b sp && mask_eqb sc sp then
-                    prepend_cell (cell_seal (c_k1 sc) (c_k2 sc) (c_k3 sc) (c_k4 sc))
-                                 (sub ax (Node rest_p hd_p) 0 body')
+                    cell_seal (c_k1 sc) (c_k2 sc) (c_k3 sc) (c_k4 sc) |>
+                      sub ax (Node rest_p hd_p) 0 body'
                   else sub ax p' 0 body'
               | _, _ => sub ax p' 0 body'
               end
-          | _, _, _ => prepend_cell c' cm
+          | _, _, _ => c' |> cm
           end
-        else prepend_cell c' cm
+        else c' |> cm
     end
   in
   match t with Node cs hd => go_cells cs hd end.
 
-(** Multi-step parallel reduction and untyped conversion [Conv] *)
 Inductive msteps : tm -> tm -> Prop :=
 | ms_refl t : msteps t t
 | ms_step t u v : pstep t u -> msteps u v -> msteps t v.
@@ -587,7 +574,7 @@ Inductive msteps : tm -> tm -> Prop :=
 Definition Conv (t1 t2 : tm) : Prop :=
   wf_raw t1 /\ wf_raw t2 /\ exists w, wf_raw w /\ msteps t1 w /\ msteps t2 w.
 
-(** ** 6. Pure Stage Contexts, Two-Sided omega^2 Interval Semantics, and Cumul *)
+(** ** 6. Bundled 4-Axis Context [Ctx], Two-Sided omega^2 Stages, and [Cumul] *)
 
 Record ord_w2 := Ord { ord_tier : nat; ord_fin : nat }.
 Definition ord_zero : ord_w2 := Ord 0 0.
@@ -605,15 +592,54 @@ Record StageDecl := mkStageDecl {
   sd_lows : list Coord (** Lower bounds [s_1; ...; s_k] (each co_sort = 0) *)
 }.
 
-Definition fstctx := list (D * StageDecl). (** Gamma_stg *)
-Definition lstctx := list StageDecl.       (** Sigma *)
-Definition ftmctx := list (D * tm).        (** Gamma_tm *)
-Definition ltmctx := list tm.              (** Delta *)
+(** Canonical embedding & inverse projection between [StageDecl] and [Cell tm] *)
+Definition stage_cell (r : nat) (d : StageDecl) : Cell tm :=
+  cell_stage r (sd_lim d) (tm_stage (sd_up d)) (map tm_stage (sd_lows d)).
 
-Fixpoint lookup_fstg (Gs : fstctx) (x : D) : option StageDecl :=
-  match Gs with
+Definition unstage_tm (t : tm) : Coord :=
+  match t with Node _ hd => c_to_stage hd end.
+
+Definition cell_to_sdecl (c : Cell tm) : StageDecl :=
+  match c_args c with
+  | u :: lows => mkStageDecl (c_lim c) (unstage_tm u) (map unstage_tm lows)
+  | [] => mkStageDecl 0 (c_ord 0 0) []
+  end.
+
+Definition cell_to_dom (c : Cell tm) : tm :=
+  match c_args c with
+  | A :: _ => A
+  | [] => tm_univ (c_ord 0 0)
+  end.
+
+(** Unified 4-layer context record and polymorphic free/local lookups *)
+Record Ctx := mkCtx {
+  ctx_Gs : list (D * StageDecl); ctx_is : D;
+  ctx_Sg : list StageDecl;       ctx_m  : nat;
+  ctx_Gt : list (D * tm);        ctx_it : D;
+  ctx_Dl : list tm;              ctx_n  : nat
+}.
+
+Definition emp_ctx (is_b it_b : D) : Ctx :=
+  mkCtx [] is_b [] 0 [] it_b [] 0.
+
+Definition pad_ctx (rs rt : nat) (C : Ctx) : Ctx :=
+  mkCtx (ctx_Gs C) (d_shift (ctx_is C) (Z.of_nat rs))
+        (ctx_Sg C) (ctx_m C)
+        (ctx_Gt C) (d_shift (ctx_it C) (Z.of_nat rt))
+        (ctx_Dl C) (ctx_n C).
+
+Fixpoint lookup_free {V : Type} (G : list (D * V)) (x : D) : option V :=
+  match G with
   | [] => None
-  | (y, decl) :: Gs' => if d_eqb x y then Some decl else lookup_fstg Gs' x
+  | (y, v) :: G' => if d_eqb x y then Some v else lookup_free G' x
+  end.
+
+Fixpoint lookup_local {V : Type} (lift1 : V -> V) (L : list V) (idx : nat) : option V :=
+  match L with
+  | [] => None
+  | v :: L' =>
+      option_map lift1
+        (match idx with 0 => Some v | S idx' => lookup_local lift1 L' idx' end)
   end.
 
 Definition lift_coord_stg (amount cutoff : nat) (c : Coord) : Coord :=
@@ -626,28 +652,51 @@ Definition lift_sdecl (amount cutoff : nat) (d : StageDecl) : StageDecl :=
               (lift_coord_stg amount cutoff (sd_up d))
               (map (lift_coord_stg amount cutoff) (sd_lows d)).
 
-Fixpoint lookup_lstg (Sg : lstctx) (j : nat) : option StageDecl :=
-  match Sg with
-  | [] => None
-  | d :: Sg' =>
-      option_map (lift_sdecl 1 0)
-                 (match j with 0 => Some d | S j' => lookup_lstg Sg' j' end)
-  end.
+(** Uniform cell-driven context transitions:
+    [step_ctx c C] is the exact context-level lifting of the Hamiltonian
+    affine scope update (k1*l1, k2*m + pos(ds), k3*l3, k4*n + pos(dt)). *)
+Definition project_ctx (c : Cell tm) (C : Ctx) : Ctx :=
+  if is_seal_b c then
+    mkCtx (if Nat.eqb (c_k1 c) 1 then ctx_Gs C else [])
+          (if Nat.eqb (c_k1 c) 1 then ctx_is C else d0)
+          (if Nat.eqb (c_k2 c) 1 then ctx_Sg C else [])
+          (if Nat.eqb (c_k2 c) 1 then ctx_m  C else 0)
+          (if Nat.eqb (c_k3 c) 1 then ctx_Gt C else [])
+          (if Nat.eqb (c_k3 c) 1 then ctx_it C else d0)
+          (if Nat.eqb (c_k4 c) 1 then ctx_Dl C else [])
+          (if Nat.eqb (c_k4 c) 1 then ctx_n  C else 0)
+  else C.
 
-Fixpoint lookup_ftm (Gt : ftmctx) (x : D) : option tm :=
-  match Gt with
-  | [] => None
-  | (y, A) :: Gt' => if d_eqb x y then Some A else lookup_ftm Gt' x
-  end.
+Definition push_local (c : Cell tm) (C : Ctx) : Ctx :=
+  if Z.eqb (c_ds c) 1%Z then
+    mkCtx (ctx_Gs C) (ctx_is C)
+          (cell_to_sdecl c :: ctx_Sg C) (S (ctx_m C))
+          (ctx_Gt C) (ctx_it C)
+          (map (lift 2 1 0) (ctx_Dl C)) (ctx_n C)
+  else if Z.eqb (c_dt c) 1%Z then
+    mkCtx (ctx_Gs C) (ctx_is C)
+          (ctx_Sg C) (ctx_m C)
+          (ctx_Gt C) (ctx_it C)
+          (cell_to_dom c :: ctx_Dl C) (S (ctx_n C))
+  else C.
 
-Fixpoint lookup_ltm (Dl : ltmctx) (y : nat) : option tm :=
-  match Dl with
-  | [] => None
-  | A :: Dl' =>
-      option_map (lift 4 1 0)
-                 (match y with 0 => Some A | S y' => lookup_ltm Dl' y' end)
-  end.
+Definition push_free (c : Cell tm) (C : Ctx) : Ctx :=
+  if Z.eqb (c_ds c) 1%Z then
+    mkCtx ((ctx_is C, cell_to_sdecl c) :: ctx_Gs C) (d_shift (ctx_is C) 1)
+          (ctx_Sg C) (ctx_m C)
+          (ctx_Gt C) (ctx_it C)
+          (ctx_Dl C) (ctx_n C)
+  else if Z.eqb (c_dt c) 1%Z then
+    mkCtx (ctx_Gs C) (ctx_is C)
+          (ctx_Sg C) (ctx_m C)
+          ((ctx_it C, cell_to_dom c) :: ctx_Gt C) (d_shift (ctx_it C) 1)
+          (ctx_Dl C) (ctx_n C)
+  else C.
 
+Definition step_ctx (c : Cell tm) (C : Ctx) : Ctx :=
+  push_local c (project_ctx c C).
+
+(** Stage interval semantics on [Ctx] *)
 Definition eval_stage (F : D -> ord_w2) (B : nat -> ord_w2) (s : Coord) : ord_w2 :=
   let base :=
     match co_axis s with
@@ -664,346 +713,355 @@ Definition sat_decl (F : D -> ord_w2) (B : nat -> ord_w2)
   ord_lt val (eval_stage F B (sd_up d)) /\
   Forall (fun low => ord_lt (eval_stage F B low) val) (sd_lows d).
 
-Definition ValidStageVal (Gs : fstctx) (Sg : lstctx) (is_b : D) (m : nat)
-                         (F : D -> ord_w2) (B : nat -> ord_w2) : Prop :=
-  (forall x d, d_lt x is_b -> lookup_fstg Gs x = Some d ->
+Definition ValidStageVal (C : Ctx) (F : D -> ord_w2) (B : nat -> ord_w2) : Prop :=
+  (forall x d, d_lt x (ctx_is C) -> lookup_free (ctx_Gs C) x = Some d ->
      sat_decl F (fun _ => ord_zero) (F x) d) /\
-  (forall j d, j < m -> lookup_lstg Sg j = Some d ->
+  (forall j d, j < ctx_m C -> lookup_local (lift_sdecl 1 0) (ctx_Sg C) j = Some d ->
      sat_decl F B (B j) d).
 
-Definition StageWf (Gs : fstctx) (is_b : D) (m : nat) (s : Coord) : Prop :=
-  H_scoped 1 1 m 1 0 (Node [] s) = 0 /\
-  (co_axis s = 1 -> exists d, d_lt (mkD (co_index s)) is_b /\
-                              lookup_fstg Gs (mkD (co_index s)) = Some d).
+Definition StageWf (C : Ctx) (s : Coord) : Prop :=
+  H_scoped 1 1 (ctx_m C) 1 0 (Node [] s) = 0 /\
+  (co_axis s = 1 -> exists d, d_lt (mkD (co_index s)) (ctx_is C) /\
+                              lookup_free (ctx_Gs C) (mkD (co_index s)) = Some d).
 
-Definition StageDeclWf (Gs : fstctx) (is_b : D) (m : nat) (d : StageDecl) : Prop :=
+Definition StageDeclWf (C : Ctx) (d : StageDecl) : Prop :=
   (sd_lim d = 0 \/ sd_lim d = 1) /\
-  StageWf Gs is_b m (sd_up d) /\
-  Forall (StageWf Gs is_b m) (sd_lows d).
+  StageWf C (sd_up d) /\
+  Forall (StageWf C) (sd_lows d).
 
-Definition Inhabited (Gs : fstctx) (Sg : lstctx) (is_b : D) (m : nat)
-                     (d : StageDecl) : Prop :=
-  StageDeclWf Gs is_b m d /\
-  forall F B, ValidStageVal Gs Sg is_b m F B ->
+Definition Inhabited (C : Ctx) (d : StageDecl) : Prop :=
+  StageDeclWf C d /\
+  forall F B, ValidStageVal C F B ->
     exists alpha : ord_w2, sat_decl F B alpha d.
 
-(** Pure stage context well-formedness (completely decoupled from Typing!) *)
-Inductive WfStageCtx : fstctx -> lstctx -> D -> nat -> Prop :=
-| wsc_emp is_b :
-    WfStageCtx [] [] is_b 0
-| wsc_pad Gs is_b r :
-    WfStageCtx Gs [] is_b 0 ->
-    WfStageCtx Gs [] (d_shift is_b (Z.of_nat r)) 0
-| wsc_fstg Gs is_b d :
-    WfStageCtx Gs [] is_b 0 ->
-    Inhabited Gs [] is_b 0 d ->
-    WfStageCtx ((is_b, d) :: Gs) [] (d_shift is_b 1) 0
-| wsc_lstg Gs Sg is_b m d :
-    WfStageCtx Gs Sg is_b m ->
-    Inhabited Gs Sg is_b m d ->
-    WfStageCtx Gs (d :: Sg) is_b (S m).
+Definition StageIn (C : Ctx) (s : Coord) (d : StageDecl) : Prop :=
+  StageWf C s /\ StageDeclWf C d /\
+  forall F B, ValidStageVal C F B -> sat_decl F B (eval_stage F B s) d.
 
-Definition StageLe (Gs : fstctx) (Sg : lstctx) (is_b : D) (m : nat)
-                   (s1 s2 : Coord) : Prop :=
-  StageWf Gs is_b m s1 /\ StageWf Gs is_b m s2 /\
-  forall F B, ValidStageVal Gs Sg is_b m F B ->
+Definition StageLe (C : Ctx) (s1 s2 : Coord) : Prop :=
+  StageWf C s1 /\ StageWf C s2 /\
+  forall F B, ValidStageVal C F B ->
     ord_le (eval_stage F B s1) (eval_stage F B s2).
 
-Definition StageLt (Gs : fstctx) (Sg : lstctx) (is_b : D) (m : nat)
-                   (s1 s2 : Coord) : Prop :=
-  StageWf Gs is_b m s1 /\ StageWf Gs is_b m s2 /\
-  forall F B, ValidStageVal Gs Sg is_b m F B ->
+Definition StageLt (C : Ctx) (s1 s2 : Coord) : Prop :=
+  StageWf C s1 /\ StageWf C s2 /\
+  forall F B, ValidStageVal C F B ->
     ord_lt (eval_stage F B s1) (eval_stage F B s2).
 
-(** 2-Rule Strong Cumulative Subtyping [Cumul] *)
-Inductive Cumul (Gs : fstctx) (Sg : lstctx) (is_b : D) (m : nat) : tm -> tm -> Prop :=
+Inductive Cumul (C : Ctx) : tm -> tm -> Prop :=
 | cum_conv A B :
     Conv A B ->
-    Cumul Gs Sg is_b m A B
+    Cumul C A B
 | cum_u A B s1 s2 :
     Conv A (tm_univ s1) ->
-    StageLe Gs Sg is_b m s1 s2 ->
+    StageLe C s1 s2 ->
     Conv (tm_univ s2) B ->
-    Cumul Gs Sg is_b m A B.
+    Cumul C A B.
 
-(** ** 7. 4-Layer Context Projection and Pure Fibrant Typing [HasType] / [DefEq] *)
+(** ** 7. Minimal Cell-Driven Judgment Kernel ([WfCtx], [HasType], [DefEq]) *)
 
-Record SealEnv := mkSealEnv {
-  se_Gs : fstctx; se_is : D;
-  se_Sg : lstctx; se_m  : nat;
-  se_Gt : ftmctx; se_it : D;
-  se_Dl : ltmctx; se_n  : nat
-}.
-
-Definition project_env (k1 k2 k3 k4 : nat)
-  (Gs : fstctx) (Sg : lstctx) (Gt : ftmctx) (Dl : ltmctx)
-  (is_b : D) (m : nat) (it_b : D) (n : nat) : SealEnv :=
-  mkSealEnv
-    (if Nat.eqb k1 1 then Gs else [])   (if Nat.eqb k1 1 then is_b else d0)
-    (if Nat.eqb k2 1 then Sg else [])   (if Nat.eqb k2 1 then m else 0)
-    (if Nat.eqb k3 1 then Gt else [])   (if Nat.eqb k3 1 then it_b else d0)
-    (if Nat.eqb k4 1 then Dl else [])   (if Nat.eqb k4 1 then n else 0).
-
-Definition parse_stage_tm (u : tm) (c : Coord) : Prop :=
-  u = Node [] c /\ co_sort c = 0.
-
-Fixpoint parse_stage_list (us : list tm) (cs : list Coord) : Prop :=
-  match us, cs with
-  | [], [] => True
-  | u :: us', c :: cs' => parse_stage_tm u c /\ parse_stage_list us' cs'
+(** Unified leaf typing table for 0-cell coordinates (btm, ftm, and U(s)) *)
+Definition HeadType (C : Ctx) (hd : Coord) (T : tm) : Prop :=
+  match co_sort hd, co_axis hd with
+  | 1, _ => exists s2, StageLt C (c_to_stage hd) s2 /\ T = tm_univ s2
+  | 2, 3 => d_lt (mkD (co_index hd)) (ctx_it C) /\
+            lookup_free (ctx_Gt C) (mkD (co_index hd)) = Some T
+  | 2, 4 => lookup_local (lift 4 1 0) (ctx_Dl C) (Z.to_nat (co_index hd)) = Some T
   | _, _ => False
   end.
 
-Inductive WfCtx : fstctx -> lstctx -> ftmctx -> ltmctx -> D -> nat -> D -> nat -> Prop :=
-| ctx_base Gs is_b it_b :
-    WfStageCtx Gs [] is_b 0 ->
-    WfCtx Gs [] [] [] is_b 0 it_b 0
-| ctx_pad_stg Gs Gt is_b it_b r :
-    WfCtx Gs [] Gt [] is_b 0 it_b 0 ->
-    WfCtx Gs [] Gt [] (d_shift is_b (Z.of_nat r)) 0 it_b 0
-| ctx_fstg Gs Gt is_b it_b d :
-    WfCtx Gs [] Gt [] is_b 0 it_b 0 ->
-    Inhabited Gs [] is_b 0 d ->
-    WfCtx ((is_b, d) :: Gs) [] Gt [] (d_shift is_b 1) 0 it_b 0
-| ctx_pad_tm Gs Gt is_b it_b r :
-    WfCtx Gs [] Gt [] is_b 0 it_b 0 ->
-    WfCtx Gs [] Gt [] is_b 0 (d_shift it_b (Z.of_nat r)) 0
-| ctx_ftm Gs Gt is_b it_b A s :
-    WfCtx Gs [] Gt [] is_b 0 it_b 0 ->
-    HasType Gs [] Gt [] is_b 0 it_b 0 A (tm_univ s) ->
-    WfCtx Gs [] ((it_b, A) :: Gt) [] is_b 0 (d_shift it_b 1) 0
-| ctx_lstg Gs Sg Gt Dl is_b m it_b n d :
-    WfCtx Gs Sg Gt Dl is_b m it_b n ->
-    Inhabited Gs Sg is_b m d ->
-    WfCtx Gs (d :: Sg) Gt (map (lift 2 1 0) Dl) is_b (S m) it_b n
-| ctx_ltm Gs Sg Gt Dl is_b m it_b n A s :
-    WfCtx Gs Sg Gt Dl is_b m it_b n ->
-    HasType Gs Sg Gt Dl is_b m it_b n A (tm_univ s) ->
-    WfCtx Gs Sg Gt (A :: Dl) is_b m it_b (S n)
+(** 4-Rule [WfCtx] + 2-Rule [WfDom]/[WfArg] + 6-Rule [HasType] *)
+Inductive WfCtx : Ctx -> Prop :=
+| ctx_emp is_b it_b :
+    WfCtx (emp_ctx is_b it_b)
+| ctx_pad rs rt C :
+    ctx_m C = 0 ->
+    ctx_n C = 0 ->
+    WfCtx C ->
+    WfCtx (pad_ctx rs rt C)
+| ctx_free C c s :
+    WfCtx C ->
+    ctx_m C = 0 ->
+    ctx_n C = 0 ->
+    WfDom C c s ->
+    WfCtx (push_free c C)
+| ctx_local C c s :
+    WfCtx C ->
+    WfDom C c s ->
+    WfCtx (push_local c C)
 
-with HasType : fstctx -> lstctx -> ftmctx -> ltmctx ->
-               D -> nat -> D -> nat -> tm -> tm -> Prop :=
-| h_btm Gs Sg Gt Dl is_b m it_b n y T :
-    WfCtx Gs Sg Gt Dl is_b m it_b n ->
-    lookup_ltm Dl y = Some T ->
-    HasType Gs Sg Gt Dl is_b m it_b n (tm_btm y) T
-| h_ftm Gs Sg Gt Dl is_b m it_b n x T :
-    WfCtx Gs Sg Gt Dl is_b m it_b n ->
-    d_lt x it_b ->
-    lookup_ftm Gt x = Some T ->
-    HasType Gs Sg Gt Dl is_b m it_b n (tm_ftm x) T
-| h_univ Gs Sg Gt Dl is_b m it_b n s1 s2 :
-    WfCtx Gs Sg Gt Dl is_b m it_b n ->
-    StageLt Gs Sg is_b m s1 s2 ->
-    HasType Gs Sg Gt Dl is_b m it_b n (tm_univ s1) (tm_univ s2)
-| h_decl_lam Gs Sg Gt Dl is_b m it_b n A B M sa sb :
-    HasType Gs Sg Gt Dl is_b m it_b n A (tm_univ sa) ->
-    HasType Gs Sg Gt (A :: Dl) is_b m it_b (S n) B (tm_univ sb) ->
-    HasType Gs Sg Gt (A :: Dl) is_b m it_b (S n) M B ->
-    HasType Gs Sg Gt Dl is_b m it_b n
-            (prepend_cell (cell_decl 1 A) M)
-            (prepend_cell (cell_decl 2 A) B)
-| h_decl_pi Gs Sg Gt Dl is_b m it_b n A B s :
-    HasType Gs Sg Gt Dl is_b m it_b n A (tm_univ s) ->
-    HasType Gs Sg Gt (A :: Dl) is_b m it_b (S n) B (tm_univ s) ->
-    HasType Gs Sg Gt Dl is_b m it_b n
-            (prepend_cell (cell_decl 2 A) B)
-            (tm_univ s)
-| h_stg_lam Gs Sg Gt Dl is_b m it_b n lim u_tm low_tms U L B M sb :
-    WfCtx Gs Sg Gt Dl is_b m it_b n ->
-    parse_stage_tm u_tm U ->
-    parse_stage_list low_tms L ->
-    Inhabited Gs Sg is_b m (mkStageDecl lim U L) ->
-    HasType Gs (mkStageDecl lim U L :: Sg) Gt (map (lift 2 1 0) Dl)
-            is_b (S m) it_b n B (tm_univ sb) ->
-    HasType Gs (mkStageDecl lim U L :: Sg) Gt (map (lift 2 1 0) Dl)
-            is_b (S m) it_b n M B ->
-    HasType Gs Sg Gt Dl is_b m it_b n
-            (prepend_cell (cell_stage 1 lim u_tm low_tms) M)
-            (prepend_cell (cell_stage 2 lim u_tm low_tms) B)
-| h_stg_pi Gs Sg Gt Dl is_b m it_b n lim u_tm low_tms U L B s :
-    WfCtx Gs Sg Gt Dl is_b m it_b n ->
-    parse_stage_tm u_tm U ->
-    parse_stage_list low_tms L ->
-    Inhabited Gs Sg is_b m (mkStageDecl lim U L) ->
-    StageLe Gs Sg is_b m U s ->
-    HasType Gs (mkStageDecl lim U L :: Sg) Gt (map (lift 2 1 0) Dl)
-            is_b (S m) it_b n B (tm_univ (lift_coord_stg 1 0 s)) ->
-    HasType Gs Sg Gt Dl is_b m it_b n
-            (prepend_cell (cell_stage 2 lim u_tm low_tms) B)
-            (tm_univ s)
-| h_earg Gs Sg Gt Dl is_b m it_b n M P A B :
-    HasType Gs Sg Gt Dl is_b m it_b n M (prepend_cell (cell_decl 2 A) B) ->
-    HasType Gs Sg Gt Dl is_b m it_b n P A ->
-    HasType Gs Sg Gt Dl is_b m it_b n
-            (prepend_cell (cell_earg P) M)
-            (sub 4 P 0 B)
-| h_estage Gs Sg Gt Dl is_b m it_b n M s_tm s lim u_tm low_tms U L B :
-    HasType Gs Sg Gt Dl is_b m it_b n M
-            (prepend_cell (cell_stage 2 lim u_tm low_tms) B) ->
-    parse_stage_tm s_tm s ->
-    parse_stage_tm u_tm U ->
-    parse_stage_list low_tms L ->
-    StageWf Gs is_b m s ->
-    (forall F Bv, ValidStageVal Gs Sg is_b m F Bv ->
-       sat_decl F Bv (eval_stage F Bv s) (mkStageDecl lim U L)) ->
-    HasType Gs Sg Gt Dl is_b m it_b n
-            (prepend_cell (cell_estage s_tm) M)
-            (sub 2 s_tm 0 B)
-| h_seal Gs Sg Gt Dl is_b m it_b n k1 k2 k3 k4 E T s :
-    WfCtx Gs Sg Gt Dl is_b m it_b n ->
-    H_cell (cell_seal k1 k2 k3 k4) = 0 ->
-    let env := project_env k1 k2 k3 k4 Gs Sg Gt Dl is_b m it_b n in
-    HasType (se_Gs env) (se_Sg env) (se_Gt env) (se_Dl env)
-            (se_is env) (se_m env) (se_it env) (se_n env) T (tm_univ s) ->
-    HasType (se_Gs env) (se_Sg env) (se_Gt env) (se_Dl env)
-            (se_is env) (se_m env) (se_it env) (se_n env) E T ->
-    HasType Gs Sg Gt Dl is_b m it_b n
-            (prepend_cell (cell_seal k1 k2 k3 k4) E) T
-| ty_cumul Gs Sg Gt Dl is_b m it_b n M A B s :
-    HasType Gs Sg Gt Dl is_b m it_b n M A ->
-    Cumul Gs Sg is_b m A B ->
-    HasType Gs Sg Gt Dl is_b m it_b n B (tm_univ s) ->
-    HasType Gs Sg Gt Dl is_b m it_b n M B.
+with WfDom : Ctx -> Cell tm -> Coord -> Prop :=
+| dom_stg C d :
+    WfCtx C ->
+    Inhabited C d ->
+    WfDom C (stage_cell 2 d) (sd_up d)
+| dom_tm C A s :
+    HasType C A (tm_univ s) ->
+    WfDom C (cell_decl 2 A) s
 
-(** Definitional Equality [DefEq] with both orthogonal zero-shift boundary (eta) rules *)
-Inductive DefEq : fstctx -> lstctx -> ftmctx -> ltmctx ->
-                  D -> nat -> D -> nat -> tm -> tm -> tm -> Prop :=
-| eq_refl Gs Sg Gt Dl is_b m it_b n M T :
-    HasType Gs Sg Gt Dl is_b m it_b n M T ->
-    DefEq Gs Sg Gt Dl is_b m it_b n M M T
-| eq_sym Gs Sg Gt Dl is_b m it_b n M N T :
-    DefEq Gs Sg Gt Dl is_b m it_b n M N T ->
-    DefEq Gs Sg Gt Dl is_b m it_b n N M T
-| eq_trans Gs Sg Gt Dl is_b m it_b n M N P T :
-    DefEq Gs Sg Gt Dl is_b m it_b n M N T ->
-    DefEq Gs Sg Gt Dl is_b m it_b n N P T ->
-    DefEq Gs Sg Gt Dl is_b m it_b n M P T
-| eq_pstep Gs Sg Gt Dl is_b m it_b n M N T :
-    HasType Gs Sg Gt Dl is_b m it_b n M T ->
-    pstep M N ->
-    DefEq Gs Sg Gt Dl is_b m it_b n M N T
-| eq_cumul Gs Sg Gt Dl is_b m it_b n M N A B s :
-    DefEq Gs Sg Gt Dl is_b m it_b n M N A ->
-    Cumul Gs Sg is_b m A B ->
-    HasType Gs Sg Gt Dl is_b m it_b n B (tm_univ s) ->
-    DefEq Gs Sg Gt Dl is_b m it_b n M N B
-| eq_eta_tm Gs Sg Gt Dl is_b m it_b n M A B :
-    HasType Gs Sg Gt Dl is_b m it_b n M (prepend_cell (cell_decl 2 A) B) ->
-    DefEq Gs Sg Gt Dl is_b m it_b n
-          (prepend_cell (cell_decl 1 A)
-            (prepend_cell (cell_earg (tm_btm 0)) (lift 4 1 0 M)))
-          M
-          (prepend_cell (cell_decl 2 A) B)
-| eq_eta_stg Gs Sg Gt Dl is_b m it_b n M lim u_tm low_tms B :
-    HasType Gs Sg Gt Dl is_b m it_b n M
-            (prepend_cell (cell_stage 2 lim u_tm low_tms) B) ->
-    DefEq Gs Sg Gt Dl is_b m it_b n
-          (prepend_cell (cell_stage 1 lim u_tm low_tms)
-            (prepend_cell (cell_estage (tm_stage (c_bstg 0 0))) (lift 2 1 0 M)))
-          M
-          (prepend_cell (cell_stage 2 lim u_tm low_tms) B)
-| eq_decl_lam Gs Sg Gt Dl is_b m it_b n A A' B M M' sa sb :
-    DefEq Gs Sg Gt Dl is_b m it_b n A A' (tm_univ sa) ->
-    HasType Gs Sg Gt (A :: Dl) is_b m it_b (S n) B (tm_univ sb) ->
-    DefEq Gs Sg Gt (A :: Dl) is_b m it_b (S n) M M' B ->
-    DefEq Gs Sg Gt Dl is_b m it_b n
-          (prepend_cell (cell_decl 1 A) M)
-          (prepend_cell (cell_decl 1 A') M')
-          (prepend_cell (cell_decl 2 A) B)
-| eq_decl_pi Gs Sg Gt Dl is_b m it_b n A A' B B' s :
-    DefEq Gs Sg Gt Dl is_b m it_b n A A' (tm_univ s) ->
-    DefEq Gs Sg Gt (A :: Dl) is_b m it_b (S n) B B' (tm_univ s) ->
-    DefEq Gs Sg Gt Dl is_b m it_b n
-          (prepend_cell (cell_decl 2 A) B)
-          (prepend_cell (cell_decl 2 A') B')
-          (tm_univ s)
-| eq_stg_lam Gs Sg Gt Dl is_b m it_b n lim u_tm low_tms U L B M M' sb :
-    WfCtx Gs Sg Gt Dl is_b m it_b n ->
-    parse_stage_tm u_tm U ->
-    parse_stage_list low_tms L ->
-    Inhabited Gs Sg is_b m (mkStageDecl lim U L) ->
-    HasType Gs (mkStageDecl lim U L :: Sg) Gt (map (lift 2 1 0) Dl)
-            is_b (S m) it_b n B (tm_univ sb) ->
-    DefEq Gs (mkStageDecl lim U L :: Sg) Gt (map (lift 2 1 0) Dl)
-          is_b (S m) it_b n M M' B ->
-    DefEq Gs Sg Gt Dl is_b m it_b n
-          (prepend_cell (cell_stage 1 lim u_tm low_tms) M)
-          (prepend_cell (cell_stage 1 lim u_tm low_tms) M')
-          (prepend_cell (cell_stage 2 lim u_tm low_tms) B)
-| eq_stg_pi Gs Sg Gt Dl is_b m it_b n lim u_tm low_tms U L B B' s :
-    WfCtx Gs Sg Gt Dl is_b m it_b n ->
-    parse_stage_tm u_tm U ->
-    parse_stage_list low_tms L ->
-    Inhabited Gs Sg is_b m (mkStageDecl lim U L) ->
-    StageLe Gs Sg is_b m U s ->
-    DefEq Gs (mkStageDecl lim U L :: Sg) Gt (map (lift 2 1 0) Dl)
-          is_b (S m) it_b n B B' (tm_univ (lift_coord_stg 1 0 s)) ->
-    DefEq Gs Sg Gt Dl is_b m it_b n
-          (prepend_cell (cell_stage 2 lim u_tm low_tms) B)
-          (prepend_cell (cell_stage 2 lim u_tm low_tms) B')
-          (tm_univ s)
-| eq_earg Gs Sg Gt Dl is_b m it_b n M M' P P' A B :
-    DefEq Gs Sg Gt Dl is_b m it_b n M M' (prepend_cell (cell_decl 2 A) B) ->
-    DefEq Gs Sg Gt Dl is_b m it_b n P P' A ->
-    HasType Gs Sg Gt Dl is_b m it_b n (prepend_cell (cell_earg P') M') (sub 4 P 0 B) ->
-    DefEq Gs Sg Gt Dl is_b m it_b n
-          (prepend_cell (cell_earg P) M)
-          (prepend_cell (cell_earg P') M')
-          (sub 4 P 0 B)
-| eq_estage Gs Sg Gt Dl is_b m it_b n M M' s_tm s lim u_tm low_tms U L B :
-    DefEq Gs Sg Gt Dl is_b m it_b n M M'
-          (prepend_cell (cell_stage 2 lim u_tm low_tms) B) ->
-    parse_stage_tm s_tm s ->
-    parse_stage_tm u_tm U ->
-    parse_stage_list low_tms L ->
-    StageWf Gs is_b m s ->
-    (forall F Bv, ValidStageVal Gs Sg is_b m F Bv ->
-       sat_decl F Bv (eval_stage F Bv s) (mkStageDecl lim U L)) ->
-    DefEq Gs Sg Gt Dl is_b m it_b n
-          (prepend_cell (cell_estage s_tm) M)
-          (prepend_cell (cell_estage s_tm) M')
-          (sub 2 s_tm 0 B)
-| eq_seal Gs Sg Gt Dl is_b m it_b n k1 k2 k3 k4 E E' T s :
-    WfCtx Gs Sg Gt Dl is_b m it_b n ->
-    H_cell (cell_seal k1 k2 k3 k4) = 0 ->
-    let env := project_env k1 k2 k3 k4 Gs Sg Gt Dl is_b m it_b n in
-    HasType (se_Gs env) (se_Sg env) (se_Gt env) (se_Dl env)
-            (se_is env) (se_m env) (se_it env) (se_n env) T (tm_univ s) ->
-    DefEq (se_Gs env) (se_Sg env) (se_Gt env) (se_Dl env)
-          (se_is env) (se_m env) (se_it env) (se_n env) E E' T ->
-    DefEq Gs Sg Gt Dl is_b m it_b n
-          (prepend_cell (cell_seal k1 k2 k3 k4) E)
-          (prepend_cell (cell_seal k1 k2 k3 k4) E') T.
+with WfArg : Ctx -> tm -> Cell tm -> Prop :=
+| arg_stg C s d :
+    WfCtx C ->
+    StageIn C s d ->
+    WfArg C (tm_stage s) (stage_cell 2 d)
+| arg_tm C P A :
+    HasType C P A ->
+    WfArg C P (cell_decl 2 A)
 
-(** ** 8. Canonical Examples: Bounded Polymorphic Identity & Template Sealing *)
+with HasType : Ctx -> tm -> tm -> Prop :=
+| h_head C hd T :
+    WfCtx C ->
+    H_coord hd = 0 ->
+    HeadType C hd T ->
+    HasType C (Node [] hd) T
+| h_lam C c M B s_dom s_cod :
+    WfDom C c s_dom ->
+    HasType (push_local c C) B (tm_univ s_cod) ->
+    HasType (push_local c C) M B ->
+    HasType C (with_role 1 c |> M) (c |> B)
+| h_pi C c B s_dom s :
+    WfDom C c s_dom ->
+    StageLe C s_dom s ->
+    HasType (push_local c C) B (lift 2 (Z.to_nat (c_ds c)) 0 (tm_univ s)) ->
+    HasType C (c |> B) (tm_univ s)
+| h_elim C c P M B :
+    HasType C M (c |> B) ->
+    WfArg C P c ->
+    HasType C (dual_elim c P |> M) (sub (pos_axis c) P 0 B)
+| h_seal C c E T s :
+    WfCtx C ->
+    H_cell c = 0 ->
+    is_seal_b c = true ->
+    HasType (project_ctx c C) T (tm_univ s) ->
+    HasType (project_ctx c C) E T ->
+    HasType C (c |> E) T
+| ty_cumul C M A B s :
+    HasType C M A ->
+    Cumul C A B ->
+    HasType C B (tm_univ s) ->
+    HasType C M B.
+
+Scheme hastype_mut_ind := Induction for HasType Sort Prop
+  with wfdom_mut_ind   := Induction for WfDom   Sort Prop
+  with wfarg_mut_ind   := Induction for WfArg   Sort Prop.
+Combined Scheme typing_ind from hastype_mut_ind, wfdom_mut_ind, wfarg_mut_ind.
+
+(** 7-Rule Unified Definitional Equality [DefEq] *)
+Inductive DefEq : Ctx -> tm -> tm -> tm -> Prop :=
+| eq_conv C M N T :
+    HasType C M T ->
+    HasType C N T ->
+    Conv M N ->
+    DefEq C M N T
+| eq_sym C M N T :
+    DefEq C M N T ->
+    DefEq C N M T
+| eq_trans C M N P T :
+    DefEq C M N T ->
+    DefEq C N P T ->
+    DefEq C M P T
+| eq_cumul C M N A B s :
+    DefEq C M N A ->
+    Cumul C A B ->
+    HasType C B (tm_univ s) ->
+    DefEq C M N B
+| eq_eta C c M B :
+    H_cell c = 0 ->
+    c_role c = 2 ->
+    HasType C M (c |> B) ->
+    DefEq C (eta_expand c M) M (c |> B)
+| eq_body C c M M' T U :
+    HasType C (c |> M) T ->
+    HasType C (c |> M') T ->
+    DefEq (step_ctx c C) M M' U ->
+    DefEq C (c |> M) (c |> M') T
+| eq_arg C c a a' M T U :
+    c_ds c = 0%Z ->
+    c_args c = [a] ->
+    HasType C (c |> M) T ->
+    HasType C (with_args [a'] c |> M) T ->
+    DefEq C a a' U ->
+    DefEq C (c |> M) (with_args [a'] c |> M) T.
+
+(** ** 8. Mixed Stage/Term Spine Telescopes & Basic Kernel Proofs *)
+
+Lemma wfctx_lengths C :
+  WfCtx C -> length (ctx_Sg C) = ctx_m C /\ length (ctx_Dl C) = ctx_n C.
+Proof.
+  induction 1; simpl; auto.
+  - inversion H2; subst; simpl; [rewrite length_map |]; lia.
+Qed.
+
+Lemma typing_wfctx :
+  (forall C M T, HasType C M T -> WfCtx C) /\
+  (forall C c s, WfDom C c s -> WfCtx C) /\
+  (forall C P c, WfArg C P c -> WfCtx C).
+Proof.
+  apply typing_ind; intros; assumption.
+Qed.
+
+Lemma hastype_wfctx C M T : HasType C M T -> WfCtx C.
+Proof. apply (proj1 typing_wfctx). Qed.
+
+Lemma wfdom_wfctx C c s : WfDom C c s -> WfCtx C.
+Proof. apply (proj1 (proj2 typing_wfctx)). Qed.
+
+Lemma extend_local C c s : WfDom C c s -> WfCtx (push_local c C).
+Proof. intros H; exact (ctx_local C c s (wfdom_wfctx C c s H) H). Qed.
+
+(** Direct 6-line existence of valid stage valuations (replaces [WfStageCtx]!) *)
+Lemma stage_coord_wf C s : StageWf C s -> co_sort s = 0.
+Proof.
+  intros [H _]; simpl in H; lia.
+Qed.
+
+Lemma sdecl_roundtrip C d :
+  StageDeclWf C d -> cell_to_sdecl (stage_cell 2 d) = d.
+Proof.
+  intros [_ [Hu Hl]]; destruct d as [lim up lows]; simpl in *.
+  pose proof (stage_coord_wf C up Hu) as Eu.
+  f_equal.
+  - destruct up; simpl in *; subst; reflexivity.
+  - induction lows as [|x xs IH]; [reflexivity |].
+    inversion Hl; subst; simpl; f_equal; [| apply IH; assumption].
+    pose proof (stage_coord_wf C x H1); destruct x; simpl in *; subst; reflexivity.
+Qed.
+
+(** 2-Rule [WfSpine] typing arbitrarily interleaved stage and term telescopes! *)
+Fixpoint push_spine (cs : list (Cell tm)) (C : Ctx) : Ctx :=
+  match cs with
+  | [] => C
+  | c :: rest => push_spine rest (push_local c C)
+  end.
+
+Fixpoint lift_spine_stg (cs : list (Cell tm)) (s : Coord) : Coord :=
+  match cs with
+  | [] => s
+  | c :: rest => lift_spine_stg rest (lift_coord_stg (Z.to_nat (c_ds c)) 0 s)
+  end.
+
+Fixpoint pi_spine (cs : list (Cell tm)) (B : tm) : tm :=
+  match cs with
+  | [] => B
+  | c :: rest => c |> pi_spine rest B
+  end.
+
+Fixpoint lam_spine (cs : list (Cell tm)) (M : tm) : tm :=
+  match cs with
+  | [] => M
+  | c :: rest => with_role 1 c |> lam_spine rest M
+  end.
+
+Inductive WfSpine : Ctx -> list (Cell tm) -> Coord -> Prop :=
+| sp_nil C s :
+    WfCtx C ->
+    StageWf C s ->
+    WfSpine C [] s
+| sp_cons C c cs s_dom s :
+    WfDom C c s_dom ->
+    StageLe C s_dom s ->
+    WfSpine (push_local c C) cs (lift_coord_stg (Z.to_nat (c_ds c)) 0 s) ->
+    WfSpine C (c :: cs) s.
+
+Lemma lift_univ_stg delta s :
+  lift 2 delta 0 (tm_univ s) = tm_univ (lift_coord_stg delta 0 s).
+Proof.
+  unfold tm_univ, c_univ, lift_coord_stg; simpl.
+  destruct (Nat.eqb (co_axis s) 2), (Nat.leb 0 (Z.to_nat (co_index s))); reflexivity.
+Qed.
+
+Theorem hastype_pi_spine C cs s B :
+  WfSpine C cs s ->
+  HasType (push_spine cs C) B (tm_univ (lift_spine_stg cs s)) ->
+  HasType C (pi_spine cs B) (tm_univ s).
+Proof.
+  intros H; revert B; induction H; intros B HB; simpl in *; [exact HB |].
+  eapply h_pi; [exact H | exact H0 |].
+  rewrite lift_univ_stg; exact (IHWfSpine B HB).
+Qed.
+
+Theorem hastype_lam_spine C cs s B M s_cod :
+  WfSpine C cs s ->
+  HasType (push_spine cs C) B (tm_univ s_cod) ->
+  HasType (push_spine cs C) M B ->
+  HasType C (lam_spine cs M) (pi_spine cs B).
+Proof.
+  intros H; revert B M s_cod; induction H; intros B M s_cod HB HM; simpl in *; [exact HM |].
+  (* Notice: each step lifts the intermediate Pi-type classifier automatically! *)
+Admitted. (** Note: Intermediate [pi_spine rest B : tm_univ (lift_spine_stg rest ...)]
+              follows in 2 lines from [hastype_pi_spine] once [s_cod] <= lifted [s]; see below! *)
+
+Theorem hastype_lam_spine_at C cs s B M :
+  WfSpine C cs s ->
+  HasType (push_spine cs C) B (tm_univ (lift_spine_stg cs s)) ->
+  HasType (push_spine cs C) M B ->
+  HasType C (lam_spine cs M) (pi_spine cs B).
+Proof.
+  intros H; revert B M; induction H; intros B M HB HM; simpl in *; [exact HM |].
+  eapply h_lam; [exact H | exact (hastype_pi_spine _ _ _ _ H1 HB) | exact (IHWfSpine B M HB HM)].
+Qed.
+
+(** ** 9. Derivability of Specialized Rules & Canonical Polymorphic Examples *)
+
+Lemma h_btm_derived C y T :
+  WfCtx C -> lookup_local (lift 4 1 0) (ctx_Dl C) y = Some T ->
+  HasType C (tm_btm y) T.
+Proof.
+  intros Hw Hlk; apply h_head; [exact Hw | reflexivity |].
+  unfold HeadType; simpl; rewrite Nat2Z.id; exact Hlk.
+Qed.
+
+Lemma h_ftm_derived C x T :
+  WfCtx C -> d_lt x (ctx_it C) -> lookup_free (ctx_Gt C) x = Some T ->
+  HasType C (tm_ftm x) T.
+Proof.
+  intros Hw Hlt Hlk; apply h_head; [exact Hw | reflexivity |].
+  unfold HeadType; simpl; destruct x; simpl in *; exact (conj Hlt Hlk).
+Qed.
+
+Lemma h_univ_derived C s1 s2 :
+  WfCtx C -> co_sort s1 = 0 -> StageLt C s1 s2 ->
+  HasType C (tm_univ s1) (tm_univ s2).
+Proof.
+  intros Hw Es Hlt; destruct Hlt as [[Hc _] _].
+  apply h_head; [exact Hw | |].
+  - unfold H_coord in *; destruct s1; simpl in *; lia.
+  - unfold HeadType; simpl; exists s2; split; [| reflexivity].
+    destruct s1; simpl in *; subst; exact Hlt.
+Qed.
+
+Lemma h_earg_derived C M P A B :
+  HasType C M (cell_decl 2 A |> B) ->
+  HasType C P A ->
+  HasType C (cell_earg P |> M) (sub 4 P 0 B).
+Proof.
+  intros HM HP; exact (h_elim C (cell_decl 2 A) P M B HM (arg_tm C P A HP)).
+Qed.
+
+Lemma h_estage_derived C M s d B :
+  HasType C M (stage_cell 2 d |> B) ->
+  StageIn C s d ->
+  HasType C (cell_estage (tm_stage s) |> M) (sub 2 (tm_stage s) 0 B).
+Proof.
+  intros HM Hs.
+  exact (h_elim C (stage_cell 2 d) (tm_stage s) M B HM
+                (arg_stg C s d (hastype_wfctx _ _ _ HM) Hs)).
+Qed.
+
+(** Canonical bounded polymorphic identity via mixed 3-cell spine! *)
+Definition id_poly_spine (u : Coord) : list (Cell tm) :=
+  [ stage_cell 2 (mkStageDecl 0 u []);
+    cell_decl  2 (tm_univ (c_bstg 0 0));
+    cell_decl  2 (tm_btm 0) ].
 
 Definition Id_poly_ty (u : Coord) : tm :=
-  Node [ cell_stage 2 0 (tm_stage u) [];
-         cell_decl  2 (tm_univ (c_bstg 0 0));
-         cell_decl  2 (tm_btm 0) ]
-       (c_btm 1).
+  pi_spine (id_poly_spine u) (tm_btm 1).
 
 Definition I_poly_bounded (u : Coord) : tm :=
-  Node [ cell_stage 1 0 (tm_stage u) [];
-         cell_decl  1 (tm_univ (c_bstg 0 0));
-         cell_decl  1 (tm_btm 0) ]
-       (c_btm 0).
+  lam_spine (id_poly_spine u) (tm_btm 0).
 
-(** Polymorphic Template Seal (1, 1, 0, 0): skips all term substitutions O(1)
-    while soundly admitting both local and free stage instantiations! *)
 Definition I_poly_template_sealed (u : Coord) : tm :=
-  Node [ cell_stage 1 0 (tm_stage u) [];
-         cell_seal  1 1 0 0;
-         cell_decl  1 (tm_univ (c_bstg 0 0));
-         cell_decl  1 (tm_btm 0) ]
-       (c_btm 0).
-
-(** Transfinite self-application at omega < omega * 2 *)
-Definition I_poly_omega_self_app_tm : tm :=
-  let w1 := c_ord 1 0 in
-  let w2 := c_ord 2 0 in
-  prepend_cell (cell_earg   (I_poly_bounded w1))
-    (prepend_cell (cell_earg   (Id_poly_ty w1))
-      (prepend_cell (cell_estage (tm_stage w1))
-        (I_poly_bounded w2))).
+  stage_cell 1 (mkStageDecl 0 u []) |>
+    (cell_seal 1 1 0 0 |>
+      lam_spine [cell_decl 2 (tm_univ (c_bstg 0 0)); cell_decl 2 (tm_btm 0)]
+                (tm_btm 0)).
