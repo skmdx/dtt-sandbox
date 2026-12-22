@@ -22,6 +22,9 @@ theories/SurfaceInstantiation.v
 theories/SurfaceInstantiationReduction.v
 theories/SurfaceFundamental.v
 theories/CanonicityRegression.v
+theories/NativeOrdinalTower.v
+theories/NativeReducibility.v
+theories/NativeReducibilityTower.v
 theories/CoreSpec.v
 theories/ScopeSub.v
 theories/Confluence.v
@@ -37,3 +40,7 @@ theories/NativeTypingScopeTransfer.v
 theories/Canonicity.v
 theories/SurfaceReductionReflection.v
 theories/SurfaceCanonicityFull.v
+theories/NativeLocalInstantiation.v
+theories/NativeReducibilityTransfer.v
+theories/NativeCoherence.v
+theories/NativeSemanticElimination.v

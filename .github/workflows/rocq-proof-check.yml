@@ -39,7 +39,7 @@ jobs:
               work=$(mktemp -d)
               mkdir -p "$work/theories"
               cd "$work"
-              modules=(AlgebraicScope AlgebraicSyntax AlgebraicKernel AlgebraicRegression SurfaceDTT SurfaceElaboration SurfaceRegression NativeCanonicityScope NativeCanonicityShapes NativeCanonicity NativeCanonicityProgress NativeStageValuation NativeUniverseCanonicity NativeTypingScope NativePiInversion SurfaceCanonicity SurfaceReducibility SurfaceCoherence SurfaceInstantiation SurfaceInstantiationReduction SurfaceFundamental CanonicityRegression)
+              modules=(AlgebraicScope AlgebraicSyntax AlgebraicKernel AlgebraicRegression SurfaceDTT SurfaceElaboration SurfaceRegression NativeCanonicityScope NativeCanonicityShapes NativeCanonicity NativeCanonicityProgress NativeStageValuation NativeUniverseCanonicity NativeTypingScope NativePiInversion SurfaceCanonicity SurfaceReducibility SurfaceCoherence SurfaceInstantiation SurfaceInstantiationReduction SurfaceFundamental CanonicityRegression NativeOrdinalTower NativeReducibility NativeReducibilityTower)
               for module in "${modules[@]}"; do
                 cp "/source/theories/$module.v" theories/
                 rocq c -Q theories VTape "theories/$module.v"
@@ -57,7 +57,7 @@ jobs:
               cd "$work"
               rocq -v
               mapfile -t modules < <(sed -n "s|^theories/\(.*\)\.v$|\1|p" _CoqProject)
-              test "${#modules[@]}" -eq 37
+              test "${#modules[@]}" -eq 44
               for module in "${modules[@]}"; do
                 echo "=== COMPILE: $module ==="
                 rocq c -Q theories VTape "theories/$module.v"
@@ -75,7 +75,7 @@ jobs:
               done
               echo "=== NAMED THEOREM ASSUMPTIONS ==="
               cat > ClosureCheck.v <<EOF
-          Require Import VTape.Confluence VTape.Issue1Regression VTape.KernelEquivalence VTape.AlgebraicBridgeRegression VTape.AlgebraicBridge VTape.AlgebraicEquivalence VTape.AlgebraicScope VTape.AlgebraicRegression VTape.NativeOperationsEquivalence VTape.NativeKernelEquivalence VTape.SurfaceRegression VTape.NativeCanonicityScope VTape.NativeCanonicityShapes VTape.NativeCanonicityProgress VTape.NativeStageValuation VTape.NativeTypingScopeTransfer VTape.NativePiInversion VTape.Canonicity VTape.SurfaceReducibility VTape.SurfaceReductionReflection VTape.SurfaceInstantiation VTape.SurfaceInstantiationReduction VTape.SurfaceFundamental VTape.SurfaceCanonicityFull VTape.CanonicityRegression.
+          Require Import VTape.Confluence VTape.Issue1Regression VTape.KernelEquivalence VTape.AlgebraicBridgeRegression VTape.AlgebraicBridge VTape.AlgebraicEquivalence VTape.AlgebraicScope VTape.AlgebraicRegression VTape.NativeOperationsEquivalence VTape.NativeKernelEquivalence VTape.SurfaceRegression VTape.NativeCanonicityScope VTape.NativeCanonicityShapes VTape.NativeCanonicityProgress VTape.NativeStageValuation VTape.NativeTypingScopeTransfer VTape.NativePiInversion VTape.Canonicity VTape.SurfaceReducibility VTape.SurfaceReductionReflection VTape.SurfaceInstantiation VTape.SurfaceInstantiationReduction VTape.SurfaceFundamental VTape.SurfaceCanonicityFull VTape.CanonicityRegression VTape.NativeOrdinalTower VTape.NativeReducibility VTape.NativeReducibilityTower VTape.NativeLocalInstantiation VTape.NativeReducibilityTransfer VTape.NativeCoherence VTape.NativeSemanticElimination.
           Print Assumptions msteps_confluence.
           Print Assumptions conv_trans.
           Print Assumptions conv_decl_pi_inj.
@@ -242,7 +242,42 @@ jobs:
           Print Assumptions VTape.CanonicityRegression.stage_applied_typed.
           Print Assumptions VTape.CanonicityRegression.native_head_eval_stage.
           Print Assumptions VTape.CanonicityRegression.native_head_eval_surface.
+          Print Assumptions VTape.NativeOrdinalTower.ord_lt_well_founded.
+          Print Assumptions VTape.NativeOrdinalTower.tower_lookup_lower.
+          Print Assumptions VTape.NativeOrdinalTower.tower_lookup_not_lower.
+          Print Assumptions VTape.NativeOrdinalTower.tower_unfold.
+          Print Assumptions VTape.NativeOrdinalTower.tower_unique.
+          Print Assumptions VTape.NativeReducibility.native_redty_type_head.
+          Print Assumptions VTape.NativeReducibility.native_redty_good.
+          Print Assumptions VTape.NativeReducibility.native_redty_mono.
+          Print Assumptions VTape.NativeReducibility.native_product_lambda.
+          Print Assumptions VTape.NativeReducibility.native_good_seal.
+          Print Assumptions VTape.NativeReducibility.native_redty_zero.
+          Print Assumptions VTape.NativeReducibilityTower.native_lower_lookup.
+          Print Assumptions VTape.NativeReducibilityTower.native_redty_at_mono.
+          Print Assumptions VTape.NativeReducibilityTower.native_redty_at_universe_inv.
+          Print Assumptions VTape.NativeReducibilityTower.native_semantic_type0_empty.
+          Print Assumptions VTape.NativeReducibilityTower.native_redty_at_zero.
+          Print Assumptions VTape.NativeLocalInstantiation.close_locals_scoped.
+          Print Assumptions VTape.NativeLocalInstantiation.instantiate_stage_leaf_eval.
+          Print Assumptions VTape.NativeLocalInstantiation.instantiate_term_var.
+          Print Assumptions VTape.NativeLocalInstantiation.native_sub_conv_closed.
+          Print Assumptions VTape.NativeReducibilityTransfer.native_redty_at_good_proven.
+          Print Assumptions VTape.NativeReducibilityTransfer.native_closed_stage_argument_exists.
+          Print Assumptions VTape.NativeReducibilityTransfer.native_stage_function_interpreted.
+          Print Assumptions VTape.NativeReducibilityTransfer.native_stage_function_member.
+          Print Assumptions VTape.NativeReducibilityTransfer.native_stage_application_member.
+          Print Assumptions VTape.NativeReducibilityTransfer.native_universe_fundamental.
+          Print Assumptions VTape.NativeReducibilityTransfer.native_canonicity_from_semantic_fundamental.
+          Print Assumptions VTape.NativeCoherence.native_redty_view.
+          Print Assumptions VTape.NativeCoherence.native_redty_coherence_proven.
+          Print Assumptions VTape.NativeLocalInstantiation.close_locals_conv.
+          Print Assumptions VTape.NativeCoherence.native_semantic_cumul_closed.
+          Print Assumptions VTape.NativeSemanticElimination.native_redty_forward.
+          Print Assumptions VTape.NativeSemanticElimination.native_redty_conv.
+          Print Assumptions VTape.NativeSemanticElimination.native_closed_pi_sub.
+          Print Assumptions VTape.NativeSemanticElimination.native_semantic_elimination.
           EOF
               rocq c -Q theories VTape ClosureCheck.v 2>&1 | tee closure.log
-              test "$(grep -Fxc "Closed under the global context" closure.log)" -eq 166
+              test "$(grep -Fxc "Closed under the global context" closure.log)" -eq 201
             '
