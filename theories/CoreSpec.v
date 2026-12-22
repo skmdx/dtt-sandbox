@@ -195,9 +195,9 @@ Definition H_cell {T : Type} (c : Cell T) : nat :=
   let L  := Z.of_nat (c_lim c) in
   let A  := length (c_args c) in
   let AZ := Z.of_nat A in
-  let K  := k1 * k2 * k3 * k4 in
-  let S  := ds * ds + dt * dt in
-  let Q  := ds + dt in
+  let K  := (k1 * k2 * k3 * k4)%Z in
+  let S  := (ds * ds + dt * dt)%Z in
+  let Q  := (ds + dt)%Z in
   sqZ (k1 * (k1 - 1)) + sqZ (k2 * (k2 - 1)) +
   sqZ (k3 * (k3 - 1)) + sqZ (k4 * (k4 - 1)) +
   sqZ (L * (L - 1)) +
