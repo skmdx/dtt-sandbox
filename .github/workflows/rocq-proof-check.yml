@@ -9,6 +9,7 @@ on:
       - 'ci/rocq-surface-elaboration'
       - 'ci/rocq-canonicity'
       - 'ci/rocq-sn-consistency'
+      - 'ci/rocq-subject-reduction'
   workflow_dispatch:
 permissions:
   contents: read
@@ -58,7 +59,7 @@ jobs:
               cd "$work"
               rocq -v
               mapfile -t modules < <(sed -n "s|^theories/\(.*\)\.v$|\1|p" _CoqProject)
-              test "${#modules[@]}" -eq 83
+              test "${#modules[@]}" -eq 110
               for module in "${modules[@]}"; do
                 echo "=== COMPILE: $module ==="
                 rocq c -Q theories VTape "theories/$module.v"
@@ -76,7 +77,7 @@ jobs:
               done
               echo "=== NAMED THEOREM ASSUMPTIONS ==="
               cat > ClosureCheck.v <<EOF
-          Require Import VTape.Confluence VTape.Issue1Regression VTape.KernelEquivalence VTape.AlgebraicBridgeRegression VTape.AlgebraicBridge VTape.AlgebraicEquivalence VTape.AlgebraicScope VTape.AlgebraicRegression VTape.NativeOperationsEquivalence VTape.NativeKernelEquivalence VTape.SurfaceRegression VTape.NativeCanonicityScope VTape.NativeCanonicityShapes VTape.NativeCanonicityProgress VTape.NativeStageValuation VTape.NativeTypingScopeTransfer VTape.NativePiInversion VTape.Canonicity VTape.SurfaceReducibility VTape.SurfaceReductionReflection VTape.SurfaceInstantiation VTape.SurfaceInstantiationReduction VTape.SurfaceFundamental VTape.SurfaceCanonicityFull VTape.CanonicityRegression VTape.NativeOrdinalTower VTape.NativeReducibility VTape.NativeReducibilityTower VTape.NativeLocalInstantiation VTape.NativeReducibilityTransfer VTape.NativeCoherence VTape.NativeSemanticElimination VTape.NativeClosureCongruence VTape.NativeInstantiationAlgebra VTape.NativeStageInstantiation VTape.NativeSemanticEnvironmentBase VTape.NativeSemanticEnvironmentPush VTape.NativeClosureLawsProof VTape.NativeFundamental VTape.NativeFundamentalConsequences VTape.NativeCanonicityFull VTape.NativeConsistency VTape.NativeStrictReduction VTape.NativeStrictReductionRegression VTape.NativeContractEnumeration VTape.NativeWeakCandidatesNotSN VTape.NativeStrongNormalization VTape.NativeSNSubstitution VTape.NativeSNArgCoherence VTape.NativeSNInterpretation VTape.NativeOpenClosure VTape.NativeSNRules VTape.NativeSNFundamental VTape.NativeFreeStageClosure VTape.SurfaceStrongNormalization VTape.SurfaceOpenSubstitution VTape.SurfaceStrongReducibility VTape.SurfaceStrongFundamental VTape.NativeFreeStageEvaluation VTape.NativeFreeStageTyping VTape.NativeFreeTermEnvironment VTape.NativeFreeTermSNIntroduction VTape.NativeFreeTermSNFundamental VTape.NativeSNFull.
+          Require Import VTape.Confluence VTape.Issue1Regression VTape.KernelEquivalence VTape.AlgebraicBridgeRegression VTape.AlgebraicBridge VTape.AlgebraicEquivalence VTape.AlgebraicScope VTape.AlgebraicRegression VTape.NativeOperationsEquivalence VTape.NativeKernelEquivalence VTape.SurfaceRegression VTape.NativeCanonicityScope VTape.NativeCanonicityShapes VTape.NativeCanonicityProgress VTape.NativeStageValuation VTape.NativeTypingScopeTransfer VTape.NativePiInversion VTape.Canonicity VTape.SurfaceReducibility VTape.SurfaceReductionReflection VTape.SurfaceInstantiation VTape.SurfaceInstantiationReduction VTape.SurfaceFundamental VTape.SurfaceCanonicityFull VTape.CanonicityRegression VTape.NativeOrdinalTower VTape.NativeReducibility VTape.NativeReducibilityTower VTape.NativeLocalInstantiation VTape.NativeReducibilityTransfer VTape.NativeCoherence VTape.NativeSemanticElimination VTape.NativeClosureCongruence VTape.NativeInstantiationAlgebra VTape.NativeStageInstantiation VTape.NativeSemanticEnvironmentBase VTape.NativeSemanticEnvironmentPush VTape.NativeClosureLawsProof VTape.NativeFundamental VTape.NativeFundamentalConsequences VTape.NativeCanonicityFull VTape.NativeConsistency VTape.NativeStrictReduction VTape.NativeStrictReductionRegression VTape.NativeContractEnumeration VTape.NativeWeakCandidatesNotSN VTape.NativeStrongNormalization VTape.NativeSNSubstitution VTape.NativeSNArgCoherence VTape.NativeSNInterpretation VTape.NativeOpenClosure VTape.NativeSNRules VTape.NativeSNFundamental VTape.NativeFreeStageClosure VTape.SurfaceStrongNormalization VTape.SurfaceOpenSubstitution VTape.SurfaceStrongReducibility VTape.SurfaceStrongFundamental VTape.NativeFreeStageEvaluation VTape.NativeFreeStageTyping VTape.NativeFreeTermEnvironment VTape.NativeFreeTermSNIntroduction VTape.NativeFreeTermSNFundamental VTape.NativeSNFull VTape.NativeContextProjection VTape.NativeConversionDecision VTape.NativeDifferenceLogic VTape.NativeOpenSubCongruence VTape.NativeStageBounds VTape.NativeTermWeakening VTape.NativeTypingInversion VTape.NativeContextEmbedding VTape.NativeCumulativity VTape.NativeRankSkeleton VTape.NativeStageDecision VTape.NativeStageWeakening VTape.NativeTypeValidityBounds VTape.NativeContextConversion VTape.NativeStageSlice VTape.NativeTermSubstitutionTyped VTape.NativeTypeValidity VTape.NativeTypingCertificates VTape.NativeCertificateEnumeration VTape.NativeLookupValidity VTape.NativeStageSubAlgebra VTape.NativeDirectSubjectReduction VTape.NativeStageSubContext VTape.NativeStageSubstitutionTyped VTape.NativeSubjectReduction VTape.NativeFormationDecision VTape.NativeSubjectReductionRegression.
           Print Assumptions msteps_confluence.
           Print Assumptions conv_trans.
           Print Assumptions conv_decl_pi_inj.
@@ -413,7 +414,62 @@ jobs:
           Print Assumptions VTape.NativeSNFull.native_full_eval_terminates.
           Print Assumptions VTape.NativeSNFull.native_full_normal_form.
           Print Assumptions VTape.NativeSNFull.native_unique_full_normal_form.
+          Print Assumptions VTape.NativeContextProjection.native_project_wf.
+          Print Assumptions VTape.NativeContextEmbedding.native_embedding_typing.
+          Print Assumptions VTape.NativeContextEmbedding.native_seal_erasure_typing.
+          Print Assumptions VTape.NativeTermWeakening.native_term_weakening.
+          Print Assumptions VTape.NativeTermWeakening.native_term_weakening_here.
+          Print Assumptions VTape.NativeStageWeakening.native_stage_weakening.
+          Print Assumptions VTape.NativeStageWeakening.native_stage_weakening_here.
+          Print Assumptions VTape.NativeContextConversion.native_context_conversion_proven.
+          Print Assumptions VTape.NativeTermSubstitutionTyped.native_typed_term_substitution_unconditional.
+          Print Assumptions VTape.NativeStageSubstitutionTyped.native_typed_stage_substitution.
+          Print Assumptions VTape.NativeStageSlice.stage_slice_push_stage.
+          Print Assumptions VTape.NativeStageSlice.stage_inhabited_slice.
+          Print Assumptions VTape.NativeStageSubContext.stage_sub_context_here.
+          Print Assumptions VTape.NativeStageSubContext.stage_sub_context_push.
+          Print Assumptions VTape.NativeStageSubContext.stage_sub_head.
+          Print Assumptions VTape.NativeOpenSubCongruence.open_sub_conv_general.
+          Print Assumptions VTape.NativeOpenSubCongruence.open_sub_arg_step_conv.
+          Print Assumptions VTape.NativeSubjectReduction.native_typed_substitution.
+          Print Assumptions VTape.NativeSubjectReduction.native_type_validity_proven.
+          Print Assumptions VTape.NativeSubjectReduction.native_contract_subject_reduction_proven.
+          Print Assumptions VTape.NativeSubjectReduction.native_subject_reduction.
+          Print Assumptions VTape.NativeSubjectReduction.native_subject_reduction_steps.
+          Print Assumptions VTape.NativeSubjectReduction.native_contract_subject_reduction_steps.
+          Print Assumptions VTape.NativeSubjectReduction.native_cumul_dec_certified.
+          Print Assumptions VTape.NativeDifferenceLogic.exists_nat_correct.
+          Print Assumptions VTape.NativeDifferenceLogic.forall_nat_correct.
+          Print Assumptions VTape.NativeDifferenceLogic.valid_formula_correct.
+          Print Assumptions VTape.NativeStageDecision.native_stage_leb_spec.
+          Print Assumptions VTape.NativeStageDecision.native_stage_ltb_spec.
+          Print Assumptions VTape.NativeStageDecision.native_stage_inb_spec.
+          Print Assumptions VTape.NativeStageDecision.native_inhabitedb_spec.
+          Print Assumptions VTape.NativeStageDecision.stage_wfb_spec.
+          Print Assumptions VTape.NativeStageDecision.stage_decl_wfb_spec.
+          Print Assumptions VTape.NativeConversionDecision.native_typed_conv_dec.
+          Print Assumptions VTape.NativeConversionDecision.native_typed_cumul_dec.
+          Print Assumptions VTape.NativeConversionDecision.native_normalize_acc.
+          Print Assumptions VTape.NativeTypingCertificates.native_typing_certificate_correct.
+          Print Assumptions VTape.NativeTypingCertificates.native_context_certificate_correct.
+          Print Assumptions VTape.NativeTypingCertificates.native_check_certificate_correct.
+          Print Assumptions VTape.NativeTypingCertificates.native_check_typing_certificate_spec.
+          Print Assumptions VTape.NativeCertificateEnumeration.enum_certificate_complete.
+          Print Assumptions VTape.NativeCertificateEnumeration.native_typing_semidecidable.
+          Print Assumptions VTape.NativeCertificateEnumeration.native_judgment_semidecidable.
+          Print Assumptions VTape.NativeCertificateEnumeration.native_typing_semidecision_eventually.
+          Print Assumptions VTape.NativeFormationDecision.native_formation_dec.
+          Print Assumptions VTape.NativeFormationDecision.native_formation_univ_dec.
+          Print Assumptions VTape.NativeFormationDecision.native_formation_target_dec.
+          Print Assumptions VTape.NativeFormationDecision.native_normal_check_dec.
+          Print Assumptions VTape.NativeRankSkeleton.rank_skeleton_successors.
+          Print Assumptions VTape.NativeRankSkeleton.rank_skeleton_same_sn.
+          Print Assumptions VTape.NativeRankSkeleton.typed_rank_skeleton_normalization.
+          Print Assumptions VTape.NativeSubjectReductionRegression.no_principal_cumulative_type.
+          Print Assumptions VTape.NativeSubjectReductionRegression.stage_beta_preserves_type.
+          Print Assumptions VTape.NativeSubjectReductionRegression.certificate_positive.
+          Print Assumptions VTape.NativeSubjectReductionRegression.certificate_negative.
           EOF
               rocq c -Q theories VTape ClosureCheck.v 2>&1 | tee closure.log
-              test "$(grep -Fxc "Closed under the global context" closure.log)" -eq 336
+              test "$(grep -Fxc "Closed under the global context" closure.log)" -eq 391
             '
