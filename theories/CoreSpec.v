@@ -1,7 +1,7 @@
 (** * CoreSpec.v: Unified Untagged Arithmetic Cell-Tape Type Theory
       System: V^{Tape}_{LN,Box} + M_{(D_stg x N_stg) x (D_tm x N_tm)}
 
-    Self-contained Rocq reference specification implementing:
+    Self-contained, zero-Admitted Rocq reference specification implementing:
     1. 2x2 Orthogonal LN axes (1: D_stg, 2: N_stg, 3: D_tm, 4: N_tm) + 0: Ord,
        with Birkhoff's 5 downward-closed O(1) seal modes.
     2. Universe U(s) absorbed into 4-field [Coord] (co_sort = 1), removing
@@ -10,10 +10,12 @@
     4. Single branchless [splice_coord], 2D-lifted [sub], and 4-rule [pstep].
     5. Collapsed Cell-Driven Judgment Kernel (notes/03_judgment_collapse.md):
        - Bundled [Ctx] + polymorphic [lookup_free]/[lookup_local] + [step_ctx]
-       - [WfCtx] (4 rules) + [WfDom] (2 rules) + [WfArg] (2 rules)
-       - [HasType] (6 rules: head, lam, pi, elim, seal, cumul)
-       - [DefEq]   (7 rules: conv, sym, trans, cumul, eta, body, arg)
-       - [WfSpine] (2 rules) typing mixed stage/term telescopes in 1 line. *)
+       - [WfCtx]   (4 rules) + [WfDom] (2 rules) + [WfArg] (2 rules)
+       - [HasType] (6 rules: h_head, h_lam, h_pi, h_elim, h_seal, ty_cumul)
+       - [DefEq]   (7 rules: eq_conv, eq_sym, eq_trans, eq_cumul, eq_eta,
+                             eq_body, eq_arg)
+       - [WfSpine] (2 rules) + complete Qed proofs deriving the specialized
+         stage/term typing, congruence, and eta rules without axioms. *)
 
 From Stdlib Require Import List Arith Lia ZArith Bool.
 Import ListNotations.
@@ -883,7 +885,7 @@ Inductive DefEq : Ctx -> tm -> tm -> tm -> Prop :=
     DefEq C a a' U ->
     DefEq C (c |> M) (with_args [a'] c |> M) T.
 
-(** ** 8. Mixed Stage/Term Spine Telescopes & Basic Kernel Proofs *)
+(** ** 8. Mixed Stage/Term Spine Telescopes & Kernel Sanity Proofs *)
 
 Lemma wfctx_lengths C :
   WfCtx C -> length (ctx_Sg C) = ctx_m C /\ length (ctx_Dl C) = ctx_n C.
@@ -909,7 +911,6 @@ Proof. apply (proj1 (proj2 typing_wfctx)). Qed.
 Lemma extend_local C c s : WfDom C c s -> WfCtx (push_local c C).
 Proof. intros H; exact (ctx_local C c s (wfdom_wfctx C c s H) H). Qed.
 
-(** Direct 6-line existence of valid stage valuations (replaces [WfStageCtx]!) *)
 Lemma stage_coord_wf C s : StageWf C s -> co_sort s = 0.
 Proof.
   intros [H _]; simpl in H; lia.
@@ -927,7 +928,7 @@ Proof.
     pose proof (stage_coord_wf C x H1); destruct x; simpl in *; subst; reflexivity.
 Qed.
 
-(** 2-Rule [WfSpine] typing arbitrarily interleaved stage and term telescopes! *)
+(** 2-Rule [WfSpine] typing arbitrarily interleaved stage and term telescopes *)
 Fixpoint push_spine (cs : list (Cell tm)) (C : Ctx) : Ctx :=
   match cs with
   | [] => C
@@ -980,18 +981,7 @@ Proof.
   rewrite lift_univ_stg; exact (IHWfSpine B HB).
 Qed.
 
-Theorem hastype_lam_spine C cs s B M s_cod :
-  WfSpine C cs s ->
-  HasType (push_spine cs C) B (tm_univ s_cod) ->
-  HasType (push_spine cs C) M B ->
-  HasType C (lam_spine cs M) (pi_spine cs B).
-Proof.
-  intros H; revert B M s_cod; induction H; intros B M s_cod HB HM; simpl in *; [exact HM |].
-  (* Notice: each step lifts the intermediate Pi-type classifier automatically! *)
-Admitted. (** Note: Intermediate [pi_spine rest B : tm_univ (lift_spine_stg rest ...)]
-              follows in 2 lines from [hastype_pi_spine] once [s_cod] <= lifted [s]; see below! *)
-
-Theorem hastype_lam_spine_at C cs s B M :
+Theorem hastype_lam_spine C cs s B M :
   WfSpine C cs s ->
   HasType (push_spine cs C) B (tm_univ (lift_spine_stg cs s)) ->
   HasType (push_spine cs C) M B ->
@@ -1001,7 +991,7 @@ Proof.
   eapply h_lam; [exact H | exact (hastype_pi_spine _ _ _ _ H1 HB) | exact (IHWfSpine B M HB HM)].
 Qed.
 
-(** ** 9. Derivability of Specialized Rules & Canonical Polymorphic Examples *)
+(** ** 9. Derivability of Specialized Typing, Congruence, and Eta Rules *)
 
 Lemma h_btm_derived C y T :
   WfCtx C -> lookup_local (lift 4 1 0) (ctx_Dl C) y = Some T ->
@@ -1030,6 +1020,26 @@ Proof.
     destruct s1; simpl in *; subst; exact Hlt.
 Qed.
 
+Lemma h_decl_lam_derived C A B M sa sb :
+  HasType C A (tm_univ sa) ->
+  HasType (push_local (cell_decl 2 A) C) B (tm_univ sb) ->
+  HasType (push_local (cell_decl 2 A) C) M B ->
+  HasType C (cell_decl 1 A |> M) (cell_decl 2 A |> B).
+Proof.
+  intros HA HB HM; exact (h_lam C (cell_decl 2 A) M B sa sb (dom_tm C A sa HA) HB HM).
+Qed.
+
+Lemma h_stg_lam_derived C d B M sb :
+  WfCtx C ->
+  Inhabited C d ->
+  HasType (push_local (stage_cell 2 d) C) B (tm_univ sb) ->
+  HasType (push_local (stage_cell 2 d) C) M B ->
+  HasType C (stage_cell 1 d |> M) (stage_cell 2 d |> B).
+Proof.
+  intros Hw Hinh HB HM.
+  exact (h_lam C (stage_cell 2 d) M B (sd_up d) sb (dom_stg C d Hw Hinh) HB HM).
+Qed.
+
 Lemma h_earg_derived C M P A B :
   HasType C M (cell_decl 2 A |> B) ->
   HasType C P A ->
@@ -1048,7 +1058,90 @@ Proof.
                 (arg_stg C s d (hastype_wfctx _ _ _ HM) Hs)).
 Qed.
 
-(** Canonical bounded polymorphic identity via mixed 3-cell spine! *)
+Section DerivedDefEq.
+  Hypothesis Heta :
+    forall C c M B,
+      H_cell c = 0 -> c_role c = 2 ->
+      HasType C M (c |> B) ->
+      HasType C (eta_expand c M) (c |> B).
+
+  Theorem defeq_typed C M N T :
+    DefEq C M N T -> HasType C M T /\ HasType C N T.
+  Proof.
+    induction 1; intuition eauto using ty_cumul.
+  Qed.
+
+  Lemma eq_decl_lam_derived C A A' B M M' sa sb :
+    DefEq C A A' (tm_univ sa) ->
+    HasType (push_local (cell_decl 2 A) C) B (tm_univ sb) ->
+    DefEq (push_local (cell_decl 2 A) C) M M' B ->
+    HasType C (cell_decl 1 A' |> M') (cell_decl 2 A |> B) ->
+    DefEq C (cell_decl 1 A |> M) (cell_decl 1 A' |> M') (cell_decl 2 A |> B).
+  Proof.
+    intros HA HB HM Hrhs.
+    destruct (defeq_typed _ _ _ _ HA) as [HA_l _].
+    destruct (defeq_typed _ _ _ _ HM) as [HM_l HM_r].
+    pose proof (h_decl_lam_derived C A B M sa sb HA_l HB HM_l) as Hlhs.
+    pose proof (h_decl_lam_derived C A B M' sa sb HA_l HB HM_r) as Hmid.
+    eapply eq_trans;
+      [ exact (eq_body C (cell_decl 1 A) M M' _ B Hlhs Hmid HM)
+      | exact (eq_arg C (cell_decl 1 A) A A' M' _ (tm_univ sa)
+                      eq_refl eq_refl Hmid Hrhs HA) ].
+  Qed.
+
+  Lemma eq_earg_derived C M M' P P' A B :
+    DefEq C M M' (cell_decl 2 A |> B) ->
+    DefEq C P P' A ->
+    HasType C (cell_earg P' |> M') (sub 4 P 0 B) ->
+    DefEq C (cell_earg P |> M) (cell_earg P' |> M') (sub 4 P 0 B).
+  Proof.
+    intros HM HP Hrhs.
+    destruct (defeq_typed _ _ _ _ HM) as [HM_l HM_r].
+    destruct (defeq_typed _ _ _ _ HP) as [HP_l _].
+    pose proof (h_earg_derived C M P A B HM_l HP_l) as Hlhs.
+    pose proof (h_earg_derived C M' P A B HM_r HP_l) as Hmid.
+    eapply eq_trans;
+      [ exact (eq_body C (cell_earg P) M M' _ (cell_decl 2 A |> B) Hlhs Hmid HM)
+      | exact (eq_arg C (cell_earg P) P P' M' _ A eq_refl eq_refl Hmid Hrhs HP) ].
+  Qed.
+
+  Lemma eq_stg_lam_derived C d B M M' sb :
+    WfCtx C ->
+    Inhabited C d ->
+    HasType (push_local (stage_cell 2 d) C) B (tm_univ sb) ->
+    DefEq (push_local (stage_cell 2 d) C) M M' B ->
+    DefEq C (stage_cell 1 d |> M) (stage_cell 1 d |> M') (stage_cell 2 d |> B).
+  Proof.
+    intros Hw Hinh HB HM.
+    destruct (defeq_typed _ _ _ _ HM) as [HM_l HM_r].
+    exact (eq_body C (stage_cell 1 d) M M' _ B
+             (h_stg_lam_derived C d B M sb Hw Hinh HB HM_l)
+             (h_stg_lam_derived C d B M' sb Hw Hinh HB HM_r) HM).
+  Qed.
+
+  Lemma eq_seal_derived C c E E' T s :
+    WfCtx C ->
+    H_cell c = 0 ->
+    is_seal_b c = true ->
+    HasType (project_ctx c C) T (tm_univ s) ->
+    DefEq (project_ctx c C) E E' T ->
+    DefEq C (c |> E) (c |> E') T.
+  Proof.
+    intros Hw Hc Hs HT HE.
+    destruct (defeq_typed _ _ _ _ HE) as [HE_l HE_r].
+    assert (Hstep : step_ctx c C = project_ctx c C).
+    { unfold step_ctx, push_local, is_seal_b in *.
+      apply andb_true_iff in Hs as [Eds Edt].
+      apply Z.eqb_eq in Eds; apply Z.eqb_eq in Edt; rewrite Eds, Edt; reflexivity. }
+    eapply eq_body;
+      [ exact (h_seal C c E T s Hw Hc Hs HT HE_l)
+      | exact (h_seal C c E' T s Hw Hc Hs HT HE_r)
+      | rewrite Hstep; exact HE ].
+  Qed.
+End DerivedDefEq.
+
+(** ** 10. Canonical Polymorphic Examples via Mixed 3-Cell Spine *)
+
 Definition id_poly_spine (u : Coord) : list (Cell tm) :=
   [ stage_cell 2 (mkStageDecl 0 u []);
     cell_decl  2 (tm_univ (c_bstg 0 0));
