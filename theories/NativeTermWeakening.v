@@ -231,7 +231,7 @@ Proof.
        (lift Term 1 (k+term_delta d) B)=Some(lift Term 1 k B')).
     rewrite termweak_domain_axis,term_delta_axis.
     exact (lift_term_sub_legacy (domain_axis d) P B B' k HP HBstr Es).
-  - intros k C C' A B r [Hweak HW] HC HB.
+  - intros k C C' M A B r [Hweak HW] HM HC HB.
     eapply native_cumul_lift_term; eauto.
   - intros k C C' mode E T r [Hweak HW] HC HT HE.
     right; split; [eapply termweak_project; exact Hweak|].
@@ -583,7 +583,7 @@ Proof.
       (lift Stage 1 (k+domain_delta d) B)=Some(lift Stage 1 k B')).
    rewrite stageweak_domain_axis,stage_delta_axis.
    exact (lift_stage_sub_legacy (domain_axis d) P B B' k HBstr Es).
- - intros k C C' A B r [Hweak HW] HC HB. eapply native_cumul_lift_stage; eauto.
+ - intros k C C' M A B r [Hweak HW] HM HC HB. eapply native_cumul_lift_stage; eauto.
  - intros k C C' mode E T r [Hweak HW] HC HT HE.
    destruct (seal_mask mode (Local Stage)) eqn:Hkeep.
    + left; exists k; split.

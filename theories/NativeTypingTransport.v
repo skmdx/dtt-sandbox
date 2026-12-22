@@ -57,8 +57,8 @@ Section SharedTransport.
       R s C C' -> HasType C M (domain_cell Pi d |>> B) -> Check C d (inr P) ->
       sub (domain_axis d) P 0 B=Some B' ->
       sub (domain_axis (transport_domain f h s d)) (f s P) 0 (f (under s d) B)=Some (f s B');
-    ttl_cumul : forall s C C' A B r,
-      R s C C' -> Cumul C A B -> HasType C B (univ r) ->
+    ttl_cumul : forall s C C' M A B r,
+      R s C C' -> HasType C M A -> Cumul C A B -> HasType C B (univ r) ->
       Cumul C' (f s A) (f s B);
     ttl_seal : forall s C C' mode E T r,
       R s C C' -> WfCtx C ->

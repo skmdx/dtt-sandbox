@@ -704,7 +704,18 @@ jobs:
           Print Assumptions VTape.NativeAssignmentBinder.assignment_transport_laws.
           Print Assumptions VTape.NativeAssignmentBinder.seal_assignment_typing_conditional.
           Print Assumptions VTape.NativeAssignmentBinder.seal_assignment_check_conditional.
+          Print Assumptions VTape.NativeAssignmentBinder.grade_assignment_beta_exchange.
+          Print Assumptions VTape.NativeAssignmentBinder.seal_assignment_beta_law.
+          Print Assumptions VTape.NativeAssignmentBinder.grade_assignment_step.
+          Print Assumptions VTape.NativeAssignmentBinder.grade_assignment_steps.
+          Print Assumptions VTape.NativeAssignmentBinder.grade_assignment_conv.
+          Print Assumptions VTape.NativeAssignmentBinder.assignment_cumul_typed.
+          Print Assumptions VTape.NativeAssignmentBinder.assignment_residual_laws_proven.
+          Print Assumptions VTape.NativeAssignmentBinder.seal_assignment_typing.
+          Print Assumptions VTape.NativeAssignmentBinder.seal_assignment_check.
+          Print Assumptions VTape.NativeAssignmentBinder.seal_assignment_typing_map.
+          Print Assumptions VTape.NativeAssignmentBinder.UntypedCumulativityRegression.untyped_left_cumul_transport_false.
           EOF
               rocq c -Q theories VTape ClosureCheck.v 2>&1 | tee closure.log
-              test "$(grep -Fxc "Closed under the global context" closure.log)" -eq 608
+              test "$(grep -Fxc "Closed under the global context" closure.log)" -eq 619
             '

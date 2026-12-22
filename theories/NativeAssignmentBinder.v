@@ -1061,8 +1061,8 @@ Record AssignmentResidualLaws : Prop := {
    sub (domain_axis d) P 0 B=Some B' ->
    sub (domain_axis (assignment_domain_map rho d)) (assignment_tm_map rho P) 0
       (assignment_tm_map (assignment_binder_state rho d) B)=Some (assignment_tm_map rho B');
- assignment_residual_cumul : forall rho C D A B r,
-   SealCompatibleAssignment C D rho -> Cumul C A B -> HasType C B (univ r) ->
+ assignment_residual_cumul : forall rho C D M A B r,
+   SealCompatibleAssignment C D rho -> HasType C M A -> Cumul C A B -> HasType C B (univ r) ->
    Cumul D (assignment_tm_map rho A) (assignment_tm_map rho B)
 }.
 
@@ -1116,3 +1116,605 @@ Print Assumptions assignment_pi_type_law.
 Print Assumptions assignment_transport_laws.
 Print Assumptions seal_assignment_typing_conditional.
 
+(** Regression for the original, over-broad cumulative transport law:
+    a raw left endpoint may mention an undeclared free key, causing the
+    checked edit to fail even though its source and typed right endpoint
+    are convertible. The actual typing rule provides a typed left endpoint. *)
+From Stdlib Require Import ZArith.
+From VTape Require Import NativeParallelDevelopment.
+Module UntypedCumulativityRegression.
+Definition X := var (FVar d0).
+Definition z := var (FVar (d_shift d0 1)).
+Definition U0 := univ (seal_cex_rank 0).
+Definition malformed := mkCell (Negative Term) [] |>> U0.
+Definition rho : Assignment :=
+  fun a => match a as b return Ref -> AssignmentImage b with
+  | Stage => fun v => mkStage (StageVar v) 0
+  | Term => fun v => match v with
+    | FVar x => if d_eqb x d0 then U0 else malformed
+    | BVar _ => malformed
+    end
+  end.
+Definition A := cell_apply Term z |>> domain_cell Lambda seal_cex_domain |>> X.
+Definition C := seal_cex_source.
+Lemma U0_has_type D : WfCtx D -> HasType D U0 seal_cex_type.
+Proof.
+ intro HD; apply h_head; [exact HD|].
+ exists (seal_cex_rank 1); split; [|reflexivity].
+ split; [split; [reflexivity|exact I]|split; [split; [reflexivity|exact I]|]].
+ intros F B _; vm_compute; auto.
+Qed.
+Lemma rho_compatible_projection mode : TypedAssignment (project_ctx (Seal mode) C) (project_ctx (Seal mode) C) rho.
+Proof.
+ assert (HW : WfCtx (project_ctx (Seal mode) C)) by (apply native_project_wf,seal_cex_source_wf).
+ split; [exact HW|split; [exact HW|]].
+ intros a v d E. destruct mode as [[s t]|]; try destruct s,t;
+ destruct a,v as [x|i]; try destruct i;
+ cbn [C seal_cex_source seal_cex_empty seal_cex_domain push_free pad_ctx pad_layer emp_ctx append_free project_ctx project_layer seal_mask declared_lookup declared_layer lookup_free lookup_local stages terms free_decls local_decls] in E;
+ try discriminate;
+ try (change ((if d_eqb x d0 then Some seal_cex_type else None)=Some d) in E;
+ destruct (d_eqb x d0) eqn:Ex; inversion E; subst d;
+ exists seal_cex_type; split; [reflexivity|cbn [rho]; rewrite Ex; apply U0_has_type; exact HW]).
+Qed.
+Lemma rho_compatible : SealCompatibleAssignment C C rho.
+Proof.
+ split; [change (TypedAssignment (project_ctx (Seal (Some (true,true))) C) (project_ctx (Seal (Some (true,true))) C) rho); apply rho_compatible_projection|apply rho_compatible_projection].
+Qed.
+Lemma X_typed : HasType C X seal_cex_type.
+Proof. apply h_head; [apply seal_cex_source_wf|vm_compute; split; [auto|reflexivity]]. Qed.
+Lemma A_raw : raw_wf A.
+Proof. exists 0,0; reflexivity. Qed.
+Lemma X_raw : raw_wf X.
+Proof. exists 0,0; reflexivity. Qed.
+Lemma A_step : Step A X.
+Proof.
+ unfold A.
+ eapply (step_cell (Negative Term) [z] [z] _ _ X).
+ - reflexivity.
+ - split; [exists 0,0; reflexivity|split].
+   + constructor; [exists 0,0; reflexivity|constructor].
+   + discriminate.
+ - constructor; [apply step_leaf|constructor].
+ - apply raw_wf_reflexive_native; exists 0,0; reflexivity.
+ - right; right; exists Term,z,z,X; repeat split; reflexivity || discriminate.
+Qed.
+Lemma A_steps : Steps A X.
+Proof. eapply steps_next; [apply A_step|constructor]. Qed.
+Lemma source_cumul : Cumul C A X.
+Proof. left; split; [apply A_raw|split; [apply X_raw|exists X; split; [apply X_raw|split; [apply A_steps|constructor]]]]. Qed.
+Lemma X_step N : Step X N -> N=X.
+Proof.
+ intro H; inversion H; try reflexivity. destruct m; discriminate.
+Qed.
+Lemma X_steps_aux M N : Steps M N -> M=X -> N=X.
+Proof. induction 1; intro E; [exact E|subst t; apply IHSteps; now apply X_step]. Qed.
+Lemma X_steps N : Steps X N -> N = X.
+Proof. intro H; eapply X_steps_aux; [exact H|reflexivity]. Qed.
+Lemma A_not_universe s : ~ Conv A (univ s).
+Proof.
+ intros [_ [_ [w [_ [H HU]]]]].
+ apply steps_universe in HU; subst w.
+ destruct (native_raw_confluence _ _ _ A_raw A_steps H) as [v [HX Hv]].
+ apply X_steps in HX; apply steps_universe in Hv; rewrite HX in Hv; discriminate.
+Qed.
+Lemma target_not_cumul : ~ Cumul C (assignment_tm_map rho A) (assignment_tm_map rho X).
+Proof.
+ change (~ Cumul C A U0).
+ intros [H|[s [t [H _]]]]; [exact (A_not_universe _ H)|exact (A_not_universe _ H)].
+Qed.
+Theorem untyped_left_cumul_transport_false :
+ ~ (forall rho C D A B r,
+   SealCompatibleAssignment C D rho -> Cumul C A B -> HasType C B (univ r) ->
+   Cumul D (assignment_tm_map rho A) (assignment_tm_map rho B)).
+Proof.
+ intro L; apply target_not_cumul.
+ eapply L; [apply rho_compatible|apply source_cumul|apply X_typed].
+Qed.
+End UntypedCumulativityRegression.
+Print Assumptions UntypedCumulativityRegression.untyped_left_cumul_transport_false.
+
+(** Grade-safe interchange of simultaneous assignment and binder section. *)
+Lemma binder_cut_add_depth_at a x k :
+ run_action (binder_cut a) x k = add_depth a 1 x k.
+Proof.
+ destruct a,k as [[]|[]]; unfold run_action,binder_cut,initial_cut,add_depth;
+ cbn [keep increment bit axis_eqb scope_axis_eqb]; lia.
+Qed.
+
+Lemma grade_assignment_image_structural x y rho a v :
+ GradeScopedAssignment x y rho -> ref_scoped a x v=true ->
+ structuralb (image_as_tm a (rho a v))=true.
+Proof. intros HR H; eapply scoped_structural; exact (HR a v H). Qed.
+
+Lemma assignment_beta_compose_lift_cancel a b rho (U:AssignmentImage a) v w :
+ assignment_under a rho b v=lift_assignment_element a b (rho b w) ->
+ structuralb (image_as_tm b (rho b w))=true ->
+ assignment_compose (assignment_under a rho) (assignment_extend a assignment_identity U) b v = rho b w.
+Proof.
+ intros E HS. apply assignment_compose_image_exact.
+ rewrite E,lift_assignment_element_exact,assignment_extend_identity_sub.
+ now apply native_sub_lift_cancel_direct.
+Qed.
+
+Lemma assignment_beta_compose_old a b rho (u U:AssignmentImage a) v w :
+ assignment_extend a assignment_identity u b v=reference_element b w ->
+ assignment_under a rho b v=lift_assignment_element a b (rho b w) ->
+ structuralb (image_as_tm b (rho b w))=true ->
+ assignment_compose (assignment_under a rho) (assignment_extend a assignment_identity U) b v =
+ assignment_compose (assignment_extend a assignment_identity u) rho b v.
+Proof.
+ intros E F HS. rewrite (assignment_compose_reference _ _ _ _ _ E HS).
+ now apply assignment_beta_compose_lift_cancel.
+Qed.
+
+Lemma grade_assignment_beta_composed_images x y rho a (u U:AssignmentImage a) :
+ GradeScopedAssignment x y rho ->
+ structuralb (image_as_tm a U)=true ->
+ assignment_apply rho (image_as_tm a u)=Some (image_as_tm a U) ->
+ forall b v, ref_scoped b (run_action (binder_cut a) x) v=true ->
+ assignment_compose (assignment_under a rho) (assignment_extend a assignment_identity U) b v =
+ assignment_compose (assignment_extend a assignment_identity u) rho b v.
+Proof.
+ intros HR HU E b [z|[|i]] HS.
+ - eapply assignment_beta_compose_old with (w:=FVar z).
+   + destruct a,b; reflexivity.
+   + apply assignment_under_free.
+   + eapply grade_assignment_image_structural; [exact HR|].
+     now rewrite binder_cut_ref_free in HS.
+ - destruct (axis_eqb a b) eqn:K.
+   + assert (a=b) by (destruct a,b; try discriminate; reflexivity). subst b.
+     transitivity U.
+     * destruct a; eapply assignment_compose_reference with (w:=BVar 0); [reflexivity|exact HU|reflexivity|exact HU].
+     * symmetry. apply assignment_compose_image_exact.
+       destruct a; exact E.
+   + assert (NE:a<>b) by (intro F; subst; destruct b; discriminate).
+     eapply assignment_beta_compose_old with (w:=BVar 0).
+     * destruct a,b; try contradiction; reflexivity.
+     * now apply assignment_under_other.
+     * eapply grade_assignment_image_structural; [exact HR|].
+       now rewrite binder_cut_ref_other in HS by exact NE.
+ - destruct (axis_eqb a b) eqn:K.
+   + assert (a=b) by (destruct a,b; try discriminate; reflexivity). subst b.
+     eapply assignment_beta_compose_old with (w:=BVar i).
+     * destruct a; reflexivity.
+     * apply assignment_under_succ.
+     * eapply grade_assignment_image_structural; [exact HR|].
+       now apply binder_cut_ref_old_same in HS.
+   + assert (NE:a<>b) by (intro F; subst; destruct b; discriminate).
+     eapply assignment_beta_compose_old with (w:=BVar (S i)).
+     * destruct a,b; try contradiction; reflexivity.
+     * now apply assignment_under_other.
+     * eapply grade_assignment_image_structural; [exact HR|].
+       now rewrite binder_cut_ref_other in HS by exact NE.
+Qed.
+
+Lemma grade_assignment_binder_section x a (u:AssignmentImage a) :
+ scoped a x (image_as_tm a u)=true ->
+ GradeScopedAssignment (run_action (binder_cut a) x) x (assignment_extend a assignment_identity u).
+Proof.
+ intros H b v Hv. apply (grade_assignment_section x a u H b v).
+ destruct v; cbn [ref_scoped] in *; now rewrite <- binder_cut_add_depth_at.
+Qed.
+
+Theorem grade_assignment_beta_exchange x y rho a (u U:AssignmentImage a) b M :
+ GradeScopedAssignment x y rho ->
+ scoped a x (image_as_tm a u)=true ->
+ assignment_apply rho (image_as_tm a u)=Some (image_as_tm a U) ->
+ scoped b (run_action (binder_cut a) x) M=true ->
+ bind_opt (assignment_apply (assignment_under a rho) M) (sub a (image_as_tm a U) 0) =
+ bind_opt (sub a (image_as_tm a u) 0 M) (assignment_apply rho).
+Proof.
+ intros HR Hu E HM.
+ assert (HU:scoped a y (image_as_tm a U)=true).
+ { destruct (grade_assignment_preserves_scope _ _ _ _ _ HR Hu) as [W [EW HW]].
+   rewrite E in EW; inversion EW; now subst W. }
+ transitivity (assignment_apply (assignment_compose (assignment_under a rho)
+       (assignment_extend a assignment_identity U)) M).
+ - rewrite <- (grade_assignment_fusion _ _ _
+      (assignment_under a rho) (assignment_extend a assignment_identity U) b M
+      (grade_scoped_under _ _ _ a HR) (grade_assignment_binder_section y a U HU) HM).
+   destruct (assignment_apply (assignment_under a rho) M); cbn [bind_opt];
+   [symmetry; apply assignment_extend_identity_sub|reflexivity].
+ - rewrite (assignment_apply_scoped_agree _ _ _ _ _ HM
+     (grade_assignment_beta_composed_images x y rho a u U HR (scoped_structural _ _ _ HU) E)).
+   rewrite <- (grade_assignment_fusion _ _ _
+      (assignment_extend a assignment_identity u) rho b M
+      (grade_assignment_binder_section x a u Hu) HR HM).
+   now rewrite assignment_extend_identity_sub.
+Qed.
+
+Print Assumptions grade_assignment_beta_exchange.
+
+Lemma assignment_apply_complete_supported C rho M :
+ FreeSupported C M ->
+ assignment_apply (complete_assignment C rho) M=assignment_apply rho M.
+Proof.
+ intro HS; unfold assignment_apply,boundary_apply.
+ now rewrite complete_assignment_raw.
+Qed.
+
+Lemma assignment_checked_image C d P :
+ Check C d (inr P) ->
+ exists u:AssignmentImage (domain_axis d),
+   P=image_as_tm (domain_axis d) u /\ scoped (domain_axis d) (cdepth C) P=true.
+Proof.
+ intro HP.
+ pose proof (proj1 (proj2 (typing_scope_mutual native_lift_stage_scoped native_lift_term_scoped
+                  native_sub_stage_scoped native_sub_term_scoped)) C d (inr P) HP) as HPs.
+ destruct HPs as [_ [_ HPs]].
+ destruct d; cbn [domain_axis] in *.
+ - destruct (scoped_stage_atom_shape _ _ HPs) as [u [Eu _]].
+   exists u; split; assumption.
+ - exists P; split; [reflexivity|exact HPs].
+Qed.
+
+Lemma assignment_mapped_image rho x y a (u:AssignmentImage a) :
+ GradeScopedAssignment x y rho ->
+ scoped a x (image_as_tm a u)=true ->
+ exists U:AssignmentImage a,
+   assignment_apply rho (image_as_tm a u)=Some (image_as_tm a U).
+Proof.
+ intros HR Hu.
+ destruct (grade_assignment_preserves_scope _ _ _ _ _ HR Hu) as [Q [EQ HQ]].
+ destruct a.
+ - destruct (scoped_stage_atom_shape _ _ HQ) as [s [-> _]].
+   exists s; exact EQ.
+ - exists Q; exact EQ.
+Qed.
+
+Theorem seal_assignment_beta_law rho C D d P M B B' :
+ SealCompatibleAssignment C D rho ->
+ HasType C M (domain_cell Pi d |>> B) -> Check C d (inr P) ->
+ sub (domain_axis d) P 0 B=Some B' ->
+ sub (domain_axis (assignment_domain_map rho d)) (assignment_tm_map rho P) 0
+      (assignment_tm_map (assignment_binder_state rho d) B)=Some (assignment_tm_map rho B').
+Proof.
+ intros HR HM HP E.
+ destruct (native_type_validity_proven _ _ _ HM) as [r HT].
+ destruct (pi_formation C d B (univ r) HT) as [sd [s [HD [_ HB]]]].
+ pose proof (h_elim C d P M B B' HM HP E) as HApp.
+ destruct (native_type_validity_proven _ _ _ HApp) as [r' HB'].
+ assert (HS_P:FreeSupported C P) by (exact (proj1 typing_free_support_mutual C d (inr P) HP)).
+ assert (HS_B:FreeSupported C B).
+ { eapply free_supported_mono; [apply free_declared_local|exact (typed_free_support _ _ _ HB)]. }
+ assert (HS_Body:scoped Term (run_action (binder_cut (domain_axis d)) (cdepth C)) B=true).
+ { eapply scoped_mono_native; [|exact (proj1 (proj2 (native_typing_scope _ _ _ HB)))].
+   intro k; rewrite <- depth_push_local. destruct d; destruct k as [[]|[]]; reflexivity. }
+ pose proof (complete_assignment_grade_scoped _ _ _ HR) as HG.
+ destruct (assignment_checked_image _ _ _ HP) as [u [Eu Hsu]].
+ rewrite Eu in Hsu.
+ destruct (assignment_mapped_image _ _ _ _ u HG Hsu) as [U EU].
+ pose proof (grade_assignment_beta_exchange _ _ _ _ u U Term B HG Hsu EU HS_Body) as Hbeta.
+ rewrite <- Eu in Hbeta,EU.
+ rewrite E in Hbeta; cbn [bind_opt] in Hbeta.
+ rewrite assignment_apply_complete_supported in EU by exact HS_P.
+ rewrite assignment_apply_under_complete in Hbeta by exact HS_B.
+ rewrite (complete_assignment_typed _ _ _ _ HB') in Hbeta.
+ assert (EB : assignment_apply (assignment_binder_state rho d) B =
+            Some (assignment_tm_map (assignment_binder_state rho d) B)).
+ { destruct d; eapply assignment_under_typed_total; eauto. }
+ assert (EB' : assignment_apply rho B'=Some (assignment_tm_map rho B')) by (eapply assignment_tm_map_typed; eauto).
+ change (assignment_apply (assignment_binder_state rho d) B) with
+   (assignment_apply (assignment_under (domain_axis d) rho) B) in EB.
+ rewrite EB, EB' in Hbeta; cbn [bind_opt] in Hbeta.
+ assert (Eax : domain_axis (assignment_domain_map rho d)=domain_axis d) by (destruct d; reflexivity).
+ rewrite Eax,(assignment_tm_map_exact _ _ _ EU).
+ exact Hbeta.
+Qed.
+
+Print Assumptions seal_assignment_beta_law.
+
+(** Parallel reduction and conversion commute with every grade-safe assignment. *)
+From VTape Require Import NativeCanonicity.
+Definition reduction_under sh rho :=
+  match sh with Positive b _ => assignment_under (binder_axis b) rho | _ => rho end.
+
+Lemma reduction_positive_depth bin r x i :
+ run_action (shape_action (Positive bin r)) x i =
+ run_action (binder_cut (binder_axis bin)) x i.
+Proof. destruct bin; destruct i as [[]|[]]; reflexivity. Qed.
+
+Lemma reduction_grade_depth_mono rho x y X Y :
+ depth_le X x -> depth_le y Y -> GradeScopedAssignment x y rho ->
+ GradeScopedAssignment X Y rho.
+Proof.
+ intros HX HY HR a v Hv.
+ assert (Hvx : ref_scoped a x v=true) by (apply (ref_scoped_mono _ _ _ _ HX Hv)).
+ specialize (HR _ _ Hvx).
+ eapply scoped_mono_native; [|exact HR]. intros k; unfold grade_depth; destruct (below k (reference_grade a v)); auto.
+Qed.
+
+Lemma reduction_grade_under rho x y sh :
+ GradeScopedAssignment x y rho ->
+ GradeScopedAssignment (run_action (shape_action sh) x) (run_action (shape_action sh) y) (reduction_under sh rho).
+Proof.
+ intros HR; destruct sh as [m|bin r|a].
+ - apply grade_assignment_restrict; exact HR.
+ - cbn [reduction_under]. eapply reduction_grade_depth_mono; [| |apply grade_scoped_under; exact HR].
+   + intro i; rewrite reduction_positive_depth; lia.
+   + intro i; rewrite reduction_positive_depth; lia.
+ - cbn [reduction_under]. eapply reduction_grade_depth_mono; [| |exact HR].
+   + intro i; rewrite negative_action_depth_eq; lia.
+   + intro i; rewrite negative_action_depth_eq; lia.
+Qed.
+
+Lemma reduction_assignment_total rho x y b M :
+ GradeScopedAssignment x y rho -> scoped b x M=true ->
+ assignment_apply rho M=Some (assignment_tm_map rho M) /\ scoped b y (assignment_tm_map rho M)=true.
+Proof.
+ intros HR HM. destruct (grade_assignment_preserves_scope _ _ _ _ _ HR HM) as [U [E H]].
+ unfold assignment_tm_map; now rewrite E.
+Qed.
+
+Lemma reduction_tail_raw rho x y sh M :
+ GradeScopedAssignment x y rho ->
+ scoped Term (run_action (shape_action sh) x) M=true ->
+ fusion_edit rho (compose_action (shape_action sh) identity_action) M =
+ fusion_edit (reduction_under sh rho) identity_action M.
+Proof.
+ intros HR HM; destruct sh as [mode|bin r|a]; cbn [reduction_under].
+ - rewrite (fusion_edit_path_eq rho M _ (compose_action identity_action (seal_action mode))).
+   + apply fusion_edit_projected with (x:=x) (b:=Term); [apply grade_identity_path|].
+     eapply scoped_mono_native; [|exact HM]; intro i; rewrite run_identity; reflexivity.
+   + split; intros i; cbn [compose_action keep increment identity_action seal_action shape_action]; rewrite ?andb_true_r,?Nat.mul_0_r,?Nat.add_0_r; reflexivity.
+ - rewrite (fusion_edit_path_eq rho M _ (compose_action identity_action (binder_cut (binder_axis bin)))).
+   + symmetry. eapply fusion_edit_under with (x:=x) (y:=y) (b:=Term); eauto using grade_identity_path.
+     eapply scoped_mono_native; [|exact HM]; intro i; rewrite run_identity,reduction_positive_depth; lia.
+   + destruct bin; split; intros [[]|[]]; reflexivity.
+ - apply fusion_edit_path_eq. destruct a; split; intros [[]|[]]; reflexivity.
+Qed.
+
+Lemma reduction_cell_map rho x y sh xs M :
+ GradeScopedAssignment x y rho -> scoped Term x (mkCell sh xs |>> M)=true ->
+ assignment_tm_map rho (mkCell sh xs |>> M) =
+ mkCell sh (map (assignment_tm_map rho) xs) |>> assignment_tm_map (reduction_under sh rho) M.
+Proof.
+ intros HR HS. rewrite scoped_prepend in HS. cbn [shape args] in HS.
+ apply andb_true_iff in HS as [H HM]; apply andb_true_iff in H as [Harity Hxs].
+ pose proof (reduction_grade_under _ _ _ sh HR) as Hunder.
+ destruct (reduction_assignment_total _ _ _ _ _ Hunder HM) as [Em Hm].
+ apply assignment_raw_from_checked in Em.
+ assert (Exs : map_opt (fusion_edit rho identity_action) xs=Some (map (assignment_tm_map rho) xs)).
+ { apply map_opt_map_some,Forall_forall; intros u Hu.
+   apply assignment_raw_from_checked.
+   apply forallb_forall with (x:=u) in Hxs; auto.
+   exact (proj1 (reduction_assignment_total _ _ _ _ _ HR Hxs)). }
+ assert (Hstr:forallb structuralb (map (assignment_tm_map rho) xs)=true).
+ { apply forallb_forall; intros u Hu. apply in_map_iff in Hu as [v [<- Hv]].
+   apply forallb_forall with (x:=v) in Hxs; auto.
+   exact (scoped_structural _ _ _ (proj2 (reduction_assignment_total _ _ _ _ _ HR Hxs))). }
+ apply assignment_tm_map_exact.
+ unfold assignment_apply,boundary_apply; rewrite <- fusion_edit_exact,fusion_edit_prepend.
+ cbn [args shape]; rewrite Exs. cbn [bind_opt].
+ rewrite (reduction_tail_raw _ _ _ _ _ HR HM),Em.
+ unfold checked; cbn [option_map bind_opt with_args].
+ rewrite structuralb_prepend. cbn [with_args shape args]. rewrite length_map,Harity,Hstr,(scoped_structural _ _ _ Hm). reflexivity.
+Qed.
+
+Lemma reduction_peel_map rho x y a M B :
+ GradeScopedAssignment x y rho -> scoped Term x M=true ->
+ peel a M=Some B ->
+ peel a (assignment_tm_map rho M)=Some (assignment_tm_map (assignment_under a rho) B).
+Proof.
+ revert rho x y B. induction M as [h|c M Ha IH] using tape_ind; intros rho x y B HR HM E; [discriminate|].
+ destruct c as [sh xs]. rewrite (reduction_cell_map _ _ _ _ _ _ HR HM).
+ rewrite scoped_prepend in HM. apply andb_true_iff in HM as [_ HM].
+ rewrite !peel_prepend in *; cbn [shape] in *.
+ destruct sh as [mode|bin r|b]; try discriminate.
+ - cbn [reduction_under]. eapply IH; [apply grade_assignment_restrict; exact HR|exact HM|exact E].
+ - destruct r; try discriminate. destruct (axis_eqb a (binder_axis bin)) eqn:Ea; try discriminate.
+   assert (Eaxis:a=binder_axis bin) by (destruct a,bin; try discriminate; reflexivity).
+   inversion E; subst B a; reflexivity.
+Qed.
+
+Lemma reduction_map_args_scope rho x y b xs :
+ GradeScopedAssignment x y rho -> forallb (scoped b x) xs=true ->
+ forallb (scoped b y) (map (assignment_tm_map rho) xs)=true.
+Proof.
+ intros HR Hs; apply forallb_forall; intros u Hu.
+ apply in_map_iff in Hu as [v [<- Hv]].
+ apply forallb_forall with (x:=v) in Hs; auto.
+ exact (proj2 (reduction_assignment_total _ _ _ _ _ HR Hs)).
+Qed.
+
+Lemma reduction_args_scope_preserve xs ys : Forall2 Step xs ys ->
+ forall b x, forallb (scoped b x) xs=true -> forallb (scoped b x) ys=true.
+Proof.
+ intro H; apply scoped_args_step_preserve.
+ induction H; constructor; eauto using native_step_scope_direct.
+Qed.
+
+Lemma reduction_args_steps rho x y b xs ys :
+ GradeScopedAssignment x y rho -> free_small y ->
+ Forall2 (fun M N => forall rho x y b, GradeScopedAssignment x y rho -> free_small y ->
+   scoped b x M=true -> Step (assignment_tm_map rho M) (assignment_tm_map rho N)) xs ys ->
+ forallb (scoped b x) xs=true ->
+ Forall2 Step (map (assignment_tm_map rho) xs) (map (assignment_tm_map rho) ys).
+Proof.
+ intros HR HY H; induction H; cbn [map forallb]; intro HS; [constructor|].
+ apply andb_true_iff in HS as [Hs Hxs]; constructor; eauto.
+Qed.
+
+Theorem grade_assignment_step :
+ forall rho x y b M N, GradeScopedAssignment x y rho -> free_small y ->
+ scoped b x M=true -> Step M N ->
+ Step (assignment_tm_map rho M) (assignment_tm_map rho N).
+Proof.
+ intros rho x y b M N HR HY HS Hstep. revert rho x y b HR HY HS.
+ induction Hstep as [hd|sh xs ys M N out Ha Hside Hargs IHargs Hstep IH Hr] using Step_ind_full;
+   intros rho x y b HR HY HS.
+ - apply (scoped_reflexive_native _ b y HY (proj2 (reduction_assignment_total _ _ _ _ _ HR HS))).
+ - destruct b; [destruct M; discriminate|].
+   rewrite (reduction_cell_map _ _ _ _ _ _ HR HS).
+   rewrite scoped_prepend in HS. cbn [shape args] in HS.
+   apply andb_true_iff in HS as [HC HM]; apply andb_true_iff in HC as [_ Hxs].
+   pose proof (reduction_grade_under _ _ _ sh HR) as Hunder.
+   pose proof (free_small_action sh y HY) as Hsmall.
+   pose proof (IH _ _ _ Term Hunder Hsmall HM) as Htail.
+   pose proof (reduction_args_steps rho x y _ _ _ HR HY IHargs Hxs) as Hargstep.
+   pose proof (reduction_map_args_scope _ _ _ _ _ HR Hxs) as Hxmap.
+   pose proof (proj2 (reduction_assignment_total _ _ _ _ _ Hunder HM)) as Hmmap.
+   pose proof (native_step_scope_direct _ _ Hstep _ _ HM) as HN.
+   assert (Hys:forallb (scoped (argument_sort sh) x) ys=true).
+   { eapply reduction_args_scope_preserve; eauto. }
+   eapply (step_cell sh (map (assignment_tm_map rho) xs) (map (assignment_tm_map rho) ys)
+     (assignment_tm_map (reduction_under sh rho) M) (assignment_tm_map (reduction_under sh rho) N)).
+   + rewrite length_map; exact Ha.
+   + assert (Hsc : scoped Term y (mkCell sh (map (assignment_tm_map rho) xs) |>> assignment_tm_map (reduction_under sh rho) M)=true).
+     { rewrite scoped_prepend; cbn [shape args]; rewrite length_map,Ha,Hxmap,Hmmap; reflexivity. }
+     exact (proj2 (scoped_cell_side_native _ _ _ HY Hsc)).
+   + exact Hargstep.
+   + exact Htail.
+   + destruct Hr as [->|[[Hseal ->]|[a [p [q [B [Hsh [Hxs' [Hys' [Hpeel0 [Hpeel Hsub]]]]]]]]]]].
+     * left; rewrite (reduction_cell_map _ x y _ _ _ HR); [reflexivity|].
+       rewrite scoped_prepend; cbn [shape args]; rewrite <- (scoped_step_length _ _ Hargs),Ha,Hys,HN; reflexivity.
+     * destruct sh as [mode|bin r|ax]; try discriminate. right; left; split; reflexivity.
+     * subst sh xs ys. cbn [map reduction_under] in *.
+       assert (Hm : scoped Term x M=true).
+       { eapply scoped_mono_native; [|exact HM]. intro i; rewrite negative_action_depth_eq; lia. }
+       assert (Hn : scoped Term x N=true).
+       { eapply scoped_mono_native; [|exact HN]. intro i; rewrite negative_action_depth_eq; lia. }
+       assert (Hq : scoped a x q=true).
+       { cbn [forallb] in Hys. rewrite andb_true_r in Hys. destruct a; exact Hys. }
+       destruct (peel a M) as [B0|] eqn:E0; [|contradiction].
+       pose proof (reduction_peel_map _ _ _ _ _ _ HR Hm E0) as Emap0.
+       pose proof (reduction_peel_map _ _ _ _ _ _ HR Hn Hpeel) as Emap.
+       right; right; exists a,(assignment_tm_map rho p),(assignment_tm_map rho q),
+          (assignment_tm_map (assignment_under a rho) B).
+       repeat split; auto; [congruence|].
+       assert (HB : scoped Term (run_action (binder_cut a) x) B=true).
+       { eapply scoped_mono_native; [|eapply scoped_peel_native; eauto].
+         intro i; rewrite binder_cut_add_depth_at; lia. }
+       pose proof (grade_scoped_under _ _ _ a HR) as Hbunder.
+       destruct (reduction_assignment_total _ _ _ _ _ Hbunder HB) as [EB HBmap].
+       destruct (reduction_assignment_total _ _ _ _ _ HR Hq) as [Eq Hqmap].
+       assert (Ho:scoped Term x out=true).
+       { eapply native_sub_scope_zero; [exact Hq| |exact Hsub].
+         eapply scoped_mono_native; [|exact HB]; intro i; rewrite binder_cut_add_depth_at; lia. }
+       destruct (reduction_assignment_total _ _ _ _ _ HR Ho) as [Eout Hout].
+       destruct a.
+       -- destruct (scoped_stage_atom_shape _ _ Hq) as [u [Eu _]].
+          destruct (scoped_stage_atom_shape _ _ Hqmap) as [U [EU _]].
+          assert (Eq':assignment_apply rho (image_as_tm Stage u)=Some (image_as_tm Stage U)) by (cbn [image_as_tm]; rewrite <- Eu,<- EU; exact Eq).
+          assert (Hq':scoped Stage x (image_as_tm Stage u)=true) by (cbn [image_as_tm]; rewrite <- Eu; exact Hq).
+          pose proof (grade_assignment_beta_exchange _ _ _ Stage u U Term B HR Hq' Eq' HB) as E.
+          cbn [image_as_tm] in E. rewrite <- Eu,<- EU,EB,Hsub in E. cbn [bind_opt] in E. rewrite Eout in E. exact E.
+       -- pose proof (grade_assignment_beta_exchange _ _ _ Term q (assignment_tm_map rho q) Term B HR Hq Eq HB) as E.
+          cbn [image_as_tm] in E. rewrite EB,Hsub in E. cbn [bind_opt] in E. rewrite Eout in E. exact E.
+Qed.
+
+Print Assumptions grade_assignment_step.
+
+(** Completion has the same meaning for each declared well-formed stage. *)
+Lemma complete_assignment_stage_map C rho s :
+  StageWf C s ->
+  assignment_stage_map (complete_assignment C rho) s = assignment_stage_map rho s.
+Proof.
+  destruct s as [[n|[x|i]] k]; intro H; [reflexivity| |reflexivity].
+  destruct H as [_ [d [_ HD]]].
+  cbn [assignment_stage_map base offset].
+  rewrite (complete_assignment_declared C rho Stage (FVar x) d HD).
+  reflexivity.
+Qed.
+
+Lemma complete_assignment_tm_map C rho M T :
+  HasType C M T ->
+  assignment_tm_map (complete_assignment C rho) M = assignment_tm_map rho M.
+Proof. intro H; unfold assignment_tm_map; now rewrite (complete_assignment_typed C rho M T H). Qed.
+
+Lemma grade_assignment_tm_map_scoped rho x y b M :
+  GradeScopedAssignment x y rho -> scoped b x M=true ->
+  scoped b y (assignment_tm_map rho M)=true.
+Proof.
+  intros HR HM.
+  destruct (grade_assignment_preserves_scope rho x y b M HR HM) as [N [EN HN]].
+  now rewrite (assignment_tm_map_exact rho M N EN).
+Qed.
+
+ Lemma grade_assignment_steps rho x y b M N :
+  GradeScopedAssignment x y rho -> free_small y ->
+  scoped b x M=true -> Steps M N ->
+  Steps (assignment_tm_map rho M) (assignment_tm_map rho N).
+ Proof.
+   intros HR Hy HM HS; revert HM; induction HS; intro HM.
+   - constructor.
+   - eapply steps_next.
+     + eapply grade_assignment_step; eauto.
+     + apply IHHS. eapply native_step_scope_direct; eauto.
+ Qed.
+
+ Lemma grade_assignment_conv rho x y M N :
+  GradeScopedAssignment x y rho -> free_small y ->
+  scoped Term x M=true -> scoped Term x N=true ->
+  Conv M N -> Conv (assignment_tm_map rho M) (assignment_tm_map rho N).
+ Proof.
+   intros HR Hy HM HN [_ [_ [W [_ [HMW HNW]]]]].
+   assert (HW : scoped Term x W=true)
+     by (eapply native_parallel_steps_scoped; eauto).
+   split; [eapply scoped_to_raw; [exact Hy|eapply grade_assignment_tm_map_scoped; eauto]|].
+   split; [eapply scoped_to_raw; [exact Hy|eapply grade_assignment_tm_map_scoped; eauto]|].
+   exists (assignment_tm_map rho W); split.
+   - eapply scoped_to_raw; [exact Hy|eapply grade_assignment_tm_map_scoped; eauto].
+   - split; eapply grade_assignment_steps; eauto.
+ Qed.
+
+ Theorem assignment_cumul_typed rho C D M A B r :
+   SealCompatibleAssignment C D rho -> HasType C M A ->
+   Cumul C A B -> HasType C B (univ r) ->
+   Cumul D (assignment_tm_map rho A) (assignment_tm_map rho B).
+ Proof.
+   intros HR HM HC HB.
+   destruct (native_type_validity_proven C M A HM) as [s HA].
+   pose proof (complete_assignment_grade_scoped C D rho HR) as Hg.
+   pose proof (proj1 (proj2 (native_typing_scope _ _ _ HA))) as HAs.
+   pose proof (proj1 (proj2 (native_typing_scope _ _ _ HB))) as HBs.
+   rewrite <- (complete_assignment_tm_map C rho A (univ s) HA).
+   rewrite <- (complete_assignment_tm_map C rho B (univ r) HB).
+   destruct HC as [HC | [p [q [HAp [Hpq HqB]]]]].
+   - left; eapply grade_assignment_conv; eauto using cdepth_small.
+   - assert (Hp : scoped Term (cdepth C) (univ p)=true).
+     { exact (stage_wf_scope C p (proj1 Hpq)). }
+     assert (Hq : scoped Term (cdepth C) (univ q)=true).
+     { exact (stage_wf_scope C q (proj1 (proj2 Hpq))). }
+     pose proof (grade_assignment_conv _ _ _ _ _ Hg (cdepth_small D) HAs Hp HAp) as H1.
+     pose proof (grade_assignment_conv _ _ _ _ _ Hg (cdepth_small D) Hq HBs HqB) as H2.
+     rewrite assignment_tm_map_universe, (complete_assignment_stage_map C rho p (proj1 Hpq)) in H1.
+     rewrite assignment_tm_map_universe, (complete_assignment_stage_map C rho q (proj1 (proj2 Hpq))) in H2.
+     right; exists (assignment_stage_map rho p), (assignment_stage_map rho q).
+     split; [exact H1|split; [|exact H2]].
+     eapply stage_action_le; [apply typed_assignment_stage_action; exact (proj1 HR)|exact Hpq].
+ Qed.
+
+Print Assumptions assignment_cumul_typed.
+
+(** The common typing transport now has both local laws as theorems. *)
+Theorem assignment_residual_laws_proven : AssignmentResidualLaws.
+Proof.
+ constructor.
+ - exact seal_assignment_beta_law.
+ - exact assignment_cumul_typed.
+Qed.
+
+Theorem seal_assignment_typing rho C D M T :
+ SealCompatibleAssignment C D rho -> HasType C M T ->
+ exists N U, assignment_apply rho M=Some N /\ assignment_apply rho T=Some U /\ HasType D N U.
+Proof. exact (seal_assignment_typing_conditional assignment_residual_laws_proven rho C D M T). Qed.
+
+Theorem seal_assignment_check rho C D d q :
+ SealCompatibleAssignment C D rho -> Check C d q ->
+ Check D (assignment_domain_map rho d) (transport_query assignment_tm_map assignment_stage_map rho q).
+Proof. exact (seal_assignment_check_conditional assignment_residual_laws_proven rho C D d q). Qed.
+
+Corollary seal_assignment_typing_map rho C D M T :
+ SealCompatibleAssignment C D rho -> HasType C M T ->
+ HasType D (assignment_tm_map rho M) (assignment_tm_map rho T).
+Proof.
+ intros HR HT.
+ destruct (seal_assignment_typing rho C D M T HR HT) as [N [U [EM [ET H]]]].
+ now rewrite (assignment_tm_map_exact _ _ _ EM), (assignment_tm_map_exact _ _ _ ET).
+Qed.
+
+Print Assumptions assignment_residual_laws_proven.
+Print Assumptions seal_assignment_typing.
+Print Assumptions seal_assignment_check.
+Print Assumptions seal_assignment_typing_map.

@@ -448,7 +448,7 @@ Proof.
    pose proof (stage_subst_beta p k (domain_axis d) P B B' (stage_sub_check_image _ _ _ HD) Hstr E) as E'.
    assert (Hdel : bump Stage (domain_axis d)=domain_delta d) by (destruct d; reflexivity).
    now rewrite Hdel in E'.
- - intros [p k] C C' A B r [HR HW] HC HB; eapply stage_sub_cumul; eauto.
+ - intros [p k] C C' M A B r [HR HW] HM HC HB; eapply stage_sub_cumul; eauto.
  - intros [p k] C C' mode E T r [HR HW] HC HT HE.
    pose proof (proj1 (stage_sub_typed_struct _ _ _ (h_seal C mode E T r HC HT HE))) as Hstr.
    destruct (seal_mask mode (Local Stage)) eqn:Hkeep.

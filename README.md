@@ -18,8 +18,8 @@
 | 無矛盾性 | 最下位宇宙の非可住性、体系内部の空型の存在 |
 | 経路・境界・フレーム代数 | スコープ経路の合成、参照の由来と境界編集、型付きフレーム列の合同 |
 | 所属・文脈拡張 | グレード付き所属と射影、形成・所属判断の既存核との同値、型付き再添字付けと生成変数 |
-| 型保存 | 型付き代入、型妥当性、真の縮約・並列簡約とその閉包。弱化・文脈変換・埋込・代入の共通型判断移送 |
-| 割当の可視性 | グレード整合的な割当のスコープ保存・同時代入の合成、シール整合割当の型付き項でのスコープ保存、シールに整合的な生成再添字付け（任意の型付き割当の型保存は反例あり） |
+| 型保存 | 型付き代入、型妥当性、真の縮約・並列簡約とその閉包。弱化・文脈変換・埋込・代入・シール整合割当の共通型判断移送 |
+| 割当の可視性 | グレード整合的な割当のスコープ保存・同時代入の合成、シール整合割当の型保存、シールに整合的な生成再添字付け（任意の型付き割当の型保存は反例あり） |
 | 決定手続き | ステージ側条件、型付き項の変換・累積性、整形式文脈での正規項・正規型の型検査、ステージ宣言のみの文脈整形式性 |
 | 証明書検査 | 文脈・引数・型判断の有限導出証明書の検査と半決定可能性 |
 
@@ -33,7 +33,7 @@
 | [NativeTypingScope.v](theories/NativeTypingScope.v), [NativeBoundary.v](theories/NativeBoundary.v) | スコープ保存、経路の由来、境界編集 |
 | [NativeMembership.v](theories/NativeMembership.v), [NativeComprehension.v](theories/NativeComprehension.v) | グレード付き宣言・所属・文脈内包、参照割当 |
 | [NativeAssignmentFusion.v](theories/NativeAssignmentFusion.v), [NativeRawAssignmentFusion.v](theories/NativeRawAssignmentFusion.v) | グレード整合性、割当合成、引き上げ・切断・両軸カットオフの代入代数 |
-| [NativeTypedAssignment.v](theories/NativeTypedAssignment.v), [NativeAssignmentBinder.v](theories/NativeAssignmentBinder.v) | 型付き割当、シール整合条件、宣言支持、束縛拡張と局所輸送則 |
+| [NativeTypedAssignment.v](theories/NativeTypedAssignment.v), [NativeAssignmentBinder.v](theories/NativeAssignmentBinder.v) | 型付き割当、シール整合条件、宣言支持、束縛拡張、割当のβ交換・簡約保存・一般型保存 |
 | [NativeMembershipTransport.v](theories/NativeMembershipTransport.v), [NativeTypingTransport.v](theories/NativeTypingTransport.v) | 型付き射影・切断の再添字付け、共通型判断輸送 |
 | [NativeParallelDevelopment.v](theories/NativeParallelDevelopment.v), [NativeStrictReduction.v](theories/NativeStrictReduction.v), [NativeFrameAlgebra.v](theories/NativeFrameAlgebra.v) | 代入と並列簡約、完全展開・合流性、真正縮約と型付きフレーム |
 | [NativeSNFundamental.v](theories/NativeSNFundamental.v), [NativeSNFull.v](theories/NativeSNFull.v) | 強正規化の意味論と任意文脈の終了性 |

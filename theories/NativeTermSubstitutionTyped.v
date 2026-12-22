@@ -472,7 +472,7 @@ Proof.
       apply ts_action_good; eauto using tsc_arg_raw,tsub_pi_body_structural.
     + apply ts_action_good; eauto using tsc_arg_raw.
       exact (raw_wf_structural _ (proj2 (native_typing_raw_wf _ _ _ (h_elim C d P M B B' HM HP HS)))).
-  - intros C C' A B r HR HC HB.
+  - intros C C' M A B r HR HM HC HB.
     assert (HA : raw_wf A).
     { destruct HC as [[HA _]|[s [t [[HA _] _]]]]; exact HA. }
     eapply tsc_cumul; eauto; apply ts_action_good; eauto using tsc_arg_raw,raw_wf_structural.

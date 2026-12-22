@@ -52,16 +52,17 @@
 
 ステージの弱化・代入断面・文脈埋込における従来の評価引き戻しは、それぞれ `stageweak_membership_action`、`stage_slice_membership_action`、`embedding_membership_action` として共通の作用を実際に使用する。再添字付けでのランク・宣言の変換も `reindex_path_stage_action` を通じて同じ作用から得られる。
 
-**範囲:** 自由参照のスコープ検査は宣言数ではなく有無を用い、自由座標のキーとカーソルは別に保存される。抽象グレード代数は新しいシールを追加しない。割当の種類は保証されても任意の像のスコープや型は保証されない。型付き保存は整形式の前提をもつ上記生成経路に対する定理であり、任意の割当の型保存や全ての文脈射の完全な特徴付けを主張しない。
+**範囲:** 自由参照のスコープ検査は宣言数ではなく有無を用い、自由座標のキーとカーソルは別に保存される。抽象グレード代数は新しいシールを追加しない。割当の種類は保証されても任意の像のスコープや型は保証されない。上記の生成経路の型保存に加え、以下のシール整合割当に対する保存を証明している。シール整合性のない任意の割当や全ての文脈射の完全な特徴付けを主張しない。
 
 
-型付き割当 `TypedAssignment C D rho` は、C の宣言検索に成功する各参照について、D において宣言を再添字付けした型・ステージ域に像が所属することを保証する。一般の型付き割当の型保存は、シール下で可視性を失う像の反例により偽である。上記の型判断保存は証明済みの生成子の経路についての結果である。局所拡張の内包則・対の一意性はその点ごとの割当等式について証明した。
+型付き割当 `TypedAssignment C D rho` は、C の宣言検索に成功する各参照について、D において宣言を再添字付けした型・ステージ域に像が所属することを保証する。一般の型付き割当の型保存は、シール下で可視性を失う像の反例により偽である。シール整合性を追加した場合は、生成子の経路に限らず任意の割当に対して型判断保存が成立する。局所拡張の内包則・対の一意性はその点ごとの割当等式について証明した。
 
-### 割当の可視性とスコープ保存
+### 割当の可視性・スコープ保存・型保存
 
 | モジュール・主要定理 | 検証内容 |
 | --- | --- |
 | `NativeTypedAssignment.unrestricted_typed_assignment_fails_seal_transport` | 整形式な文脈間の型付き割当と型付き項でも、シール下の編集結果がいかなる型も持たなくなる反例 |
+| `NativeAssignmentBinder.seal_assignment_typing` / `seal_assignment_check` | 任意のシール整合割当に対する実行成功・型判断および検査判断の保存、追加の局所保存則の仮定なし |
 | `seal_compatible_identity` / `seal_compatible_project_closed` / `seal_compatible_pointwise` | 全射影下で型付き割当であるという追加条件の恒等・射影・点ごとの等式に関する閉性 |
 | `seal_compatible_projection` / `seal_compatible_section` / `seal_compatible_restriction_inclusion` | 型付き再添字付けの全生成子がシール整合的な条件を満たす |
 | `retained_stage_section_positive` | 局所ステージを保持するシール下でも、自由ステージ像への切断が実際に実行される正の例 |
@@ -73,7 +74,7 @@
 | `seal_compatible_scope_on_covered_refs` | スコープ上利用可能な参照が実際に宣言されているという追加条件のもとで、シール整合割当が生スコープを保存する |
 | `NativeTypedAssignment.typed_assignment_stage_action` / `typed_assignment_stage_formation` / `typed_assignment_stage_member` | 任意の型付き割当から一つの妥当な評価の引き戻しを構成し、ステージの形成・所属・順序を保存する |
 
-`SealCompatibleAssignment` は型付きの宣言参照に関する全射影での条件であり、`GradeScopedAssignment` は生スコープ内の参照全てに関する別の条件である。実際の宣言への参照については主下方閉集合への射影からグレード制約を導出できる。生の自由参照のスコープ検査自体はキーの宣言存在を検査しないため、この区別は重要である。ステージの意味論的所属は任意の型付き割当について保存するが、任意のシール整合的割当の一般の項型保存は未証明。一方、グレード整合的割当に限って、像の合成だけでなく実際の編集の合成が成立する。
+`SealCompatibleAssignment` は型付きの宣言参照に関する全射影での条件であり、`GradeScopedAssignment` は生スコープ内の参照全てに関する別の条件である。実際の宣言への参照については主下方閉集合への射影からグレード制約を導出できる。生の自由参照のスコープ検査自体はキーの宣言存在を検査しないため、この区別は重要である。ステージの意味論的所属は任意の型付き割当について保存し、任意のシール整合的割当の一般の項型保存も成立する。一方、グレード整合的割当に限って、像の合成だけでなく実際の編集の合成が成立する。
 
 - `grade_assignment_fusion`: `GradeScopedAssignment x y rho`、`GradeScopedAssignment y z sigma`、`scoped b x M=true` から、`bind_opt (assignment_apply rho M) (assignment_apply sigma) = assignment_apply (assignment_compose rho sigma) M`。
 - `typed_free_support` と `seal_compatible_scope_typed`: 型付き項では全自由参照が宣言済み。未宣言自由キーに閉じた既定像を与えても型付き項の編集は変わらないため、シール整合性だけから型付き項の編集成功とスコープ保存を導ける。生構文一般の場合のキー範囲条件とは区別する。
@@ -106,7 +107,7 @@ HasType C M T  ->  Steps M N ->  HasType C N T
 - `term_weakening_mutual`、`stage_weakening_mutual`、`embedding_typing_mutual`、`local_change_typing_mutual`、`typed_term_substitution_mutual`、`stage_substitution_typing_mutual`: 既存の六つの相互帰納証明を共通定理のインスタンスに置き換えた。公開定理の命題は変えていない。
 - `NativeLiftAlgebra.native_lift_comm_same`、`native_lift_comm_distinct`: 任意の生項に対する同軸・異軸の lift の交換則（同軸ではカットオフの順序条件）。数値内部表現を経由せず直接証明する。
 
-共通移送定理の依存先は判断核であり、各アダプタへの循環依存はない。個別の証明義務は局所則に移されるので、ソース行数の減少は一般には保証されない。任意の型付き割当をこの枠に入れられるわけでもない。
+共通移送定理の依存先は判断核であり、各アダプタへの循環依存はない。個別の証明義務は局所則に移されるので、ソース行数の減少は一般には保証されない。シール整合条件を満たさない任意の型付き割当をこの枠に入れられるわけではない。
 
 ## Canonicity
 
@@ -202,7 +203,11 @@ Print Assumptions native_raw_normal_both_dec.
 
 束縛下のシール整合型付き割当は `seal_compatible_under` により閉じている。項の実行上の輸送則としてヘッド・適用・シールと、束縛・Π・宇宙ランクの構文的再構成則も証明した。
 `assignment_transport_laws` は割当に対する局所的なβ代入の交換および累積性の輸送という二つの条件のみから共通型輸送を構成する。
-`seal_assignment_typing_conditional` はこの二条件の下で一般の型保存を与える。両条件の無条件な証明は残る課題であり、一般の型保存を仮定していない。
+`seal_assignment_typing_conditional` はこの二条件の下で一般の型保存を与える。現在は両条件を定理として構成できるため、追加の輸送則を仮定しない `seal_assignment_typing` と `seal_assignment_check` が成立する。
+
+- `grade_assignment_beta_exchange`: 束縛下の割当と切断の交換を、合成像の一点ごとの等式から導く。
+- `grade_assignment_step`, `grade_assignment_steps`, `grade_assignment_conv`: グレード整合割当はスコープ内で並列簡約とその閉包・変換可能性を保存する（ターゲットの自由スコープは通常の0/1範囲）。
+- `assignment_cumul_typed`: 型付けされた両端点について補完割当と元の割当が一致すること、およびステージ順序の保存から累積性を導く。左辺の型付け証拠は実際の累積性規則から渡す。未宣言の自由キーを含む左辺まで要求した旧条件は偽である（`UntypedCumulativityRegression.untyped_left_cumul_transport_false`）。
 
 旧モジュールを直接 Import していた場合、次の移動先を用いる。主要な公開定理の命題は維持したが、論理名前空間は統合先に変更される。
 
