@@ -1,0 +1,49 @@
+name: Rocq proof check
+on:
+  push:
+    branches:
+      - 'ci/rocq-check-ce5d063'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout the pinned review branch
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Identify source and Rocq image
+        run: |
+          git rev-parse HEAD
+          docker pull rocq/rocq-prover:9.1
+          docker image inspect --format '{{index .RepoDigests 0}}' rocq/rocq-prover:9.1
+      - name: Full compilation and standalone kernel check
+        shell: bash
+        run: |
+          docker run --rm --network none --entrypoint opam \
+            -v "$PWD:/source:ro" rocq/rocq-prover:9.1 exec -- bash -euc '
+              work=$(mktemp -d)
+              cp -R /source/theories "$work/"
+              cp /source/_CoqProject "$work/"
+              cd "$work"
+              rocq -v
+              for module in CoreSpec ScopeSub Confluence Issue1Regression; do
+                echo "=== COMPILE: $module ==="
+                rocq c -Q theories VTape "theories/$module.v"
+              done
+              echo "=== STANDALONE KERNEL CHECK ==="
+              rocq check -silent -o -Q theories VTape VTape.CoreSpec VTape.ScopeSub VTape.Confluence VTape.Issue1Regression
+              echo "=== NAMED THEOREM ASSUMPTIONS ==="
+              cat > ClosureCheck.v <<EOF
+          Require Import VTape.Confluence VTape.Issue1Regression.
+          Print Assumptions msteps_confluence.
+          Print Assumptions lift_reg_S_typed.
+          Print Assumptions fixed_S_path_inner_to_U0.
+          Print Assumptions fixed_S_path_outer_to_U0.
+          Print Assumptions LegacyBuggyModel.legacy_non_confluent.
+          EOF
+              rocq c -Q theories VTape ClosureCheck.v
+            '
