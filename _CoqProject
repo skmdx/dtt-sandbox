@@ -5,3 +5,8 @@ theories/ScopeSub.v
 theories/Confluence.v
 theories/Issue1Regression.v
 theories/KernelEquivalence.v
+theories/AlgebraicScope.v
+theories/AlgebraicSyntax.v
+theories/AlgebraicEquivalence.v
+theories/AlgebraicKernel.v
+theories/AlgebraicRegression.v
