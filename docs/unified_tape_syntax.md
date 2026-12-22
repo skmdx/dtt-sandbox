@@ -22,8 +22,8 @@
 | **6. 空引数 GC セルと正規形** | なし（通常の関数適用のみ） | `cell_egen` / `cell_eterm_gc`（閉環境で `unlift = None` 停止し Canonicity 崩壊） | **空引数負セルを撤去（全負セルが実引数1個を保持し全域 `sub` で簡約）** | 閉じた幽霊正規形と `unlift` 保留分岐が消滅し、Canonicity と全域対消滅を回復 |
 | **7. $O(1)$ シールのモード束** | 2種：`SLocal`, `STotal` | 非単調を含む7種（`WfCtx` 破綻および `sub` のシール素通りバリア突破が発生） | **Birkhoff の下方閉5モード分配束**（多相テンプレート $(1,1,0,0)$ を含む） | 4本の2次等式のみで制限環境の無条件 `WfCtx` と全4軸代入のバリア突破ゼロが同時成立 |
 | **8. ハミルトニアン $\mathcal{H} = 0$** | 論理述語 `wf_raw /\ lc_at` | $\mathcal{H}_{\mathrm{bound}}$ の符号バグで $\mathcal{U}_0$ が違法化；$\mu_{\mathrm{off}}, \mu_{\mathrm{up}}, \chi_\star$ が複雑 | **ステップ補助関数ゼロの多項式＋線形 `monus` 式（`lia` 自動決定可能）** | 副次枝ソートモードが単項式 $\sigma_{\mathrm{arg}} = d_s^2 \in \{0,1\}$ に潰れ、欠落拘束がゼロになる |
-| **9. スコープ変換と単一代入** | 軸・構成子別実装 | 1軸閾値のみの `sub ax`（`sub_tm` が `cell_stage` を跨ぐと局所ステージ変数を捕獲） | **無分岐接合 `splice_coord` ＋ 2次元局所深さ $(\Delta_2, \Delta_4)$ 引き上げ単一 `sub`** | ステージ・宇宙ヘッド・項変数の全4軸代入が1組のコードで異軸捕獲ゼロ・完全可換に動作 |
-| **10. 並列簡約と合流性** | `pstep` 10規則 ＋ `compl` | ボトムアップ連鎖消滅と GC 保留タイミングが未分離 | **4規則 `pstep` ＋ 元テープ隣接双極子のみを縮約する15行 `compl` / `op_step`** | Rocq の構造的停止検査を無加工で通過し、Tait–Martin-Löf 三角性質が4ケース帰納法で完結 |
+| **9. スコープ変換と単一代入** | 軸・構成子別実装 | 1軸閾値のみの `sub ax`（`sub_tm` が `cell_stage` を跨ぐと局所ステージ変数を捕獲） | **無分岐接合 `splice_coord` ＋ 2次元局所深さ $(\Delta_2, \Delta_4)$ 引き上げ単一 `sub_at`/`sub`** | ステージ・宇宙ヘッド・項変数の全4軸代入が1組のコードで異軸捕獲ゼロ・完全可換に動作（`ScopeSub.v`） |
+| **10. 並列簡約と合流性** | `pstep` 10規則 ＋ `compl` | ボトムアップ連鎖消滅と GC 保留タイミングが未分離 | **4規則 `pstep` ＋ 元テープ隣接双極子のみを縮約する15行 `compl` / `op_step`** | Tait–Martin-Löf 三角定理 `pstep_compl` と Church–Rosser 合流性・宇宙非同値を完全形式化（`Confluence.v`） |
 | **11. 型判断と定義的等式の核** | `WfCtx` 4 ＋ `HasType` 9 ＋ `DefEq` 10（＋ `NoBound`/`admissible`） | 仮想構成子ごとに手書き展開（`HasType` 12 ＋ `DefEq` 多数） | **セル電荷駆動の極小核：`WfCtx` 4規則・`HasType` 6規則・`DefEq` 7規則** | `HeadType`・`dual_elim`・`step_ctx`・`eta_expand` によりステージと項の重複規則が全廃 |
 | **12. 前層様相意味論** | 4モード格子 $\mathcal{M}_{\mathbb{D} \times \mathbb{N}}$ | 3軸8モード立方体 $\mathcal{M}_{\mathbb{D} \times \mathbb{N}^2}$ | **直積平方16モード超立方体 $\mathcal{M}_{(\mathbb{D} \times \mathbb{N})^2} \cong \mathcal{M}_{\mathbb{D} \times \mathbb{N}} \times \mathcal{M}_{\mathbb{D} \times \mathbb{N}}$** | オリジナル `Modalities.v` の4モード前層構造を2コピー直積するだけで全随伴・様相則が導出 |
 
@@ -135,19 +135,20 @@ $$(l'_1,\; m',\; l'_3,\; n') \;:=\; \big(k_1 l_1,\;\; k_2 m + \mathrm{pos}(d_s),
 
 ---
 
-## 5. 4軸統一スコープ代数と非連鎖双極子並列簡約
+## 5. 4軸統一スコープ代数と非連鎖双極子並列簡約（`ScopeSub.v`・`Confluence.v`）
 
-1. **無分岐座標接合 `splice_coord` と2次元引き上げ単一 `sub`**：
+1. **無分岐座標接合 `splice_coord` / `splice_tm` と厳密 $\mathbb{Z}$-閾値 `lift` / 2次元引き上げ `sub_at`**：
    $$\mathrm{splice\_coord}(\mathit{hd}, \mathit{hd}_p) \;:=\; \big(s_p + (2 \stackrel{.}{-} s_h)s_h,\;\; a_p,\;\; i_p,\;\; \mathit{off}_p + \mathit{off}_h\big)$$
-   局所代入 `sub ax p cutoff t`（$\mathrm{ax} \in \{2, 4\}$）は $k_{\mathrm{ax}} = 0$ のシールを $O(1)$ スキップし、$k_{\mathrm{ax}} = 1$ のセルで2次元局所深さ $(\Delta_2, \Delta_4) \mapsto (k_2 \Delta_2 + \mathrm{pos}(d_s),\ k_4 \Delta_4 + \mathrm{pos}(d_t))$ を同時追跡し、一致葉で $\mathrm{lift}_2(\Delta_2, 0)(\mathrm{lift}_4(\Delta_4, 0)(p))$ を連接します。自由パラメータ並列代入 `subst_free ax rho t`（$\mathrm{ax} \in \{1, 3\}$）はシフト完全ゼロで $k_{\mathrm{ax}} = 0$ を $O(1)$ スキップします。
-2. **4規則並列簡約 `pstep` と極大開発 `compl` / 実行時評価器 `op_step`**：
-   `ps_head`・`ps_cell`・`ps_seal_out`・`ps_beta` の4規則のみで全計算を定義します。`compl` は元の未簡約テープで `peel_pos ax orig_m <> None` を満たす隣接双極子のみを1回縮約することで連鎖消滅を防ぎ、Tait–Martin-Löf の三角性質 `pstep t u -> pstep u (compl t)` と合流性を保証します。
+   - `lift ax amount cutoff t` および `unlift ax cutoff t` は、セル列走査で更新された局所カットオフ $c$ を整数環上で直接 $\mathrm{Z.of\_nat}(c) \le i_h$ として比較します。これにより未検証の生構文上でも負座標のクランプが発生せず、`unlift_lift`・`lift_lift`・異軸無条件交換律 `lift_comm_axes` が全生構文上で成立します（`theories/ScopeSub.v`）。
+   - 局所代入 `sub_at ax p d2 d4 t`（および `sub ax p cutoff t`、$\mathrm{ax} \in \{2, 4\}$）は $k_{\mathrm{ax}} = 0$ のシールを $O(1)$ スキップし、$k_{\mathrm{ax}} = 1$ のセルで2次元局所深さ $(\Delta_2, \Delta_4) \mapsto (k_2 \Delta_2 + \mathrm{pos}(d_s),\ k_4 \Delta_4 + \mathrm{pos}(d_t))$ を同時追跡し、一致葉で $\mathrm{ax} = 2$ なら $\mathrm{lift}_2(\Delta_2, 0)(p)$、$\mathrm{ax} = 4$ なら $\mathrm{lift}_2(\Delta_2, 0)(\mathrm{lift}_4(\Delta_4, 0)(p))$ を `splice_tm` で連接します。これに対し、スコープ保存（`H_scoped_sub_at_4`, `H_scoped_sub_at_2`）、弱化・依存 $\eta$ 消去則（`sub_lift_cancel`, `sub_var0_lift1_4`/`2`）、`lift`-`sub` 全4象限分配則、および4軸対 $(4,4), (2,2), (4,2), (2,4)$ すべての代入交換定理 `sub_at_sub_at_*` が公理ゼロで機械化されています（`theories/ScopeSub.v`）。
+2. **4規則並列簡約 `pstep` と Tait–Martin-Löf 合流性・宇宙／$\Pi$ 単射性**：
+   `ps_head`・`ps_cell`・`ps_seal_out`・`ps_beta` の4規則のみで全計算を定義し、`compl` は元の未簡約テープで `peel_pos ax orig_m <> None` を満たす隣接双極子のみを1回縮約します。`theories/Confluence.v` において、並列簡約のスコープ保存 `pstep_H_scoped`、引き上げ・代入両立性 `pstep_lift` / `pstep_sub_4` / `pstep_sub_2`、**Tait–Martin-Löf 三角定理 `pstep_compl`（`pstep t u -> pstep u (compl t)`）**、**Church–Rosser 合流性 `msteps_confluence`**、`Conv` の推移律 `conv_trans`、宇宙単射性 `conv_univ_inj`（特に $\mathcal{U}_0 \not\simeq \mathcal{U}_1$）、宇宙・$\Pi$ 非交差性 `conv_univ_pi_disjoint`、および $\Pi$ 単射性 `conv_decl_pi_inj` がすべて `Admitted` ゼロで証明されています。
 
 ---
 
 ## 6. セル電荷駆動の極小判断核（`WfCtx` 4規則・`HasType` 6規則・`DefEq` 7規則）
 
-旧案や第1版実装のように仮想コンストラクタごとに型規則と合同規則を手書き展開する代わりに、**セル自身の電荷 $(d_s, d_t)$ とハミルトニアン遷移の持ち上げ**によって判断層全体を最小核へと統合します（完全な Rocq 定義と旧個別規則の導出証明は `theories/CoreSpec.v` 第6〜9節参照）。
+仮想コンストラクタごとに型規則と合同規則を手書き展開する代わりに、**セル自身の電荷 $(d_s, d_t)$ とハミルトニアン遷移の持ち上げ**によって判断層全体を最小核へと統合します（`theories/CoreSpec.v` 第6〜9節参照）。
 
 ### 6.1 単一環境レコード `Ctx` とハミルトニアン遷移の持ち上げ `step_ctx`
 
@@ -157,20 +158,14 @@ $$(l'_1,\; m',\; l'_3,\; n') \;:=\; \big(k_1 l_1,\;\; k_2 m + \mathrm{pos}(d_s),
 
 $$\mathrm{step\_ctx}(c, C) \;:=\; \mathrm{push\_local}\big(c,\; \mathrm{project\_ctx}(c, C)\big)$$
 
-を定めると、**5種すべての基底セルにおいて $c \triangleright M$ の継続テープ $M$ が住む文脈は例外なく $\mathrm{step\_ctx}(c, C)$ に一致します**（`stage_cell` は $\Sigma$ 拡張＋$\Delta$ の軸2引き上げ、`cell_decl` は $\Delta$ 拡張、`cell_estage`/`cell_earg` は恒等 $C$、`cell_seal` はマスク射影 $\mathrm{project\_ctx}(c, C)$）。
+を定めると、**5種すべての基底セルにおいて $c \triangleright M$ の継続テープ $M$ が住む文脈は例外なく $\mathrm{step\_ctx}(c, C)$ に一致します**。
 
 ### 6.2 4規則 `WfCtx`・2規則補助対 `WfDom`/`WfArg`・6規則 `HasType`
 
-2規則累積部分型 `Cumul C A B`（`cum_conv` と `cum_u`）および0セル葉の分類表 `HeadType C hd T`（$s=1$: 宇宙 $\mathcal{U}(s_1) : \mathcal{U}(s_2)$、$(s,a)=(2,3)$: 無変換自由項参照、$(s,a)=(2,4)$: 軸4引き上げ局所項参照）のもとで、環境と項の型付けは以下の極小相互帰納ブロックのみで完結します。
+2規則累積部分型 `Cumul C A B`（`cum_conv` と `cum_u`）および0セル葉の分類表 `HeadType C hd T` のもとで、環境と項の型付けは以下の極小相互帰納ブロックのみで完結します。
 
-1. **正セル・ドメイン妥当性 `WfDom C c s_dom`（2規則：`dom_stg`, `dom_tm`）と双対実引数適合 `WfArg C P c`（2規則：`arg_stg`, `arg_tm`）**：
-   - `dom_stg`：$\vdash C\ \mathrm{ctx} \land \mathrm{Inhabited}(C, d) \implies \mathrm{WfDom}(C,\ \mathrm{stage\_cell}(2, d),\ U_d)$
-   - `dom_tm`：$C \vdash A : \mathcal{U}(s) \implies \mathrm{WfDom}(C,\ \mathsf{decl}_2(A),\ s)$
-   - `arg_stg`：$\vdash C\ \mathrm{ctx} \land s \in_C d \implies \mathrm{WfArg}(C,\ \mathrm{tm\_stage}(s),\ \mathrm{stage\_cell}(2, d))$
-   - `arg_tm`：$C \vdash P : A \implies \mathrm{WfArg}(C,\ P,\ \mathsf{decl}_2(A))$
-2. **環境形成 `WfCtx C`（4規則）**：
-   - `ctx_emp`（空環境）、`ctx_pad`（$m=n=0$ での両 torsor 空スロット拡張）、`ctx_free`（$m=n=0$ での `WfDom` に沿った自由軸拡張 `push_free c C`）、`ctx_local`（任意の $(m,n)$ での `WfDom` に沿った局所軸拡張 `push_local c C`）。
-   - この4規則上の直接帰納法だけで、別個の `WfStageCtx` を定義することなく妥当ステージ評価の存在・非反射律 $\neg(s < s)$・定数極限上界定理 `stage_upper_bound`・シール射影整形式性 `seal_ctx` がすべて導出されます。
+1. **正セル・ドメイン妥当性 `WfDom C c s_dom`（2規則：`dom_stg`, `dom_tm`）と双対実引数適合 `WfArg C P c`（2規則：`arg_stg`, `arg_tm`）**
+2. **環境形成 `WfCtx C`（4規則：`ctx_emp`, `ctx_pad`, `ctx_free`, `ctx_local`）**
 3. **純粋 fibrant 型付け `HasType C t T`（6規則 — セル・テープの幾何形状と1対1対応）**：
    - **`h_head`（全0セル葉）**：$\vdash C\ \mathrm{ctx} \land \mathcal{H}_{\mathrm{coord}}(\mathit{hd}) = 0 \land \mathrm{HeadType}(C, \mathit{hd}, T) \implies C \vdash \mathrm{Node}([], \mathit{hd}) : T$
    - **`h_lam`（全正電荷抽象 $Q=+1, r=1$）**：$\mathrm{WfDom}(C, c, s_{\mathrm{dom}}) \land (\mathrm{push\_local}(c, C) \vdash B : \mathcal{U}(s_{\mathrm{cod}})) \land (\mathrm{push\_local}(c, C) \vdash M : B) \implies C \vdash (\mathrm{with\_role}(1, c) \triangleright M) : (c \triangleright B)$
@@ -179,24 +174,17 @@ $$\mathrm{step\_ctx}(c, C) \;:=\; \mathrm{push\_local}\big(c,\; \mathrm{project\
    - **`h_seal`（全5モード中性シール $Q=0, K=0$）**：$\vdash C\ \mathrm{ctx} \land \mathcal{H}_{\mathrm{cell}}(c) = 0 \land \mathrm{is\_seal}(c) \land (\mathrm{project\_ctx}(c, C) \vdash T : \mathcal{U}(s)) \land (\mathrm{project\_ctx}(c, C) \vdash E : T) \implies C \vdash (c \triangleright E) : T$
    - **`ty_cumul`（強累積変換）**：$(C \vdash M : A) \land (C \vdash A \preceq B) \land (C \vdash B : \mathcal{U}(s)) \implies C \vdash M : B$
 
-さらに、ステージ束縛と項束縛を任意の順序で混在させたセル列 `cs` を一括処理する2規則述語 `WfSpine C cs s` により、多引数多相積 `pi_spine cs B` と多相関数 `lam_spine cs M`（`Id_poly_ty` や `I_poly_bounded` など）の型付けがそれぞれ1行の帰納法で導出されます。
-
 ### 6.3 7規則の統合定義的等式 `DefEq`（`step_ctx` 合同と両軸単一 `eta_expand`）
 
-強累積宇宙下での Geuvers 反例（$\lambda(x:\mathcal{U}_0). ((\lambda(y:\mathcal{U}_1). y)\ x)$）による合流性崩壊を避けるため、`Conv` は型なし $(\beta)$＋シール展開に固定し、型付き $(\eta)$ とその合同閉包を以下の**7規則のフラットな帰納判断 `DefEq C M N T`**（Rocq 標準の `DefEq_ind` がそのまま生成され、`defeq_typed` が1行で成立）として定義します。
-
-1. **`eq_conv`**：$C \vdash M : T \land C \vdash N : T \land M \simeq N \implies C \vdash M = N : T$（反射律 `eq_refl` と1ステップ簡約 `eq_pstep` を包含）
-2. **`eq_sym`** / 3. **`eq_trans`** / 4. **`eq_cumul`**：対称・推移・強累積型変換
+1. **`eq_conv`**：$C \vdash M : T \land C \vdash N : T \land M \simeq N \implies C \vdash M = N : T$
+2. **`eq_sym`** / 3. **`eq_trans`** / 4. **`eq_cumul`**
 5. **`eq_eta`（両局所軸統合 $\eta$ 規則）**：
-   任意の正 $\Pi$ セル $c$（$\mathcal{H}_{\mathrm{cell}}(c) = 0 \land r(c) = 2$）に対し、直近局所変数 $\mathrm{var0\_for}(c) := \mathrm{Node}([], \mathrm{mkCoord}(2 \cdot \mathrm{pos}(d_t(c)), \mathrm{pos\_axis}(c), 0, 0))$ を用いた単一展開式
    $$\eta_{\mathrm{expand}}(c, M) \;:=\; \mathrm{with\_role}(1, c) \triangleright \mathrm{dual\_elim}\big(c, \mathrm{var0\_for}(c)\big) \triangleright \mathrm{lift}(\mathrm{pos\_axis}(c), 1, 0, M)$$
-   によって $C \vdash M : (c \triangleright B) \implies C \vdash \eta_{\mathrm{expand}}(c, M) = M : (c \triangleright B)$ を与えます（$n = 0$ で項 $\eta$ の引き上げがゼロになり、$m = 0$ でステージ $\eta$ の引き上げがゼロになります）。
+   によって $C \vdash M : (c \triangleright B) \implies C \vdash \eta_{\mathrm{expand}}(c, M) = M : (c \triangleright B)$ を与えます（$n = 0$ で項 $\eta$、$m = 0$ でステージ $\eta$ の引き上げシフトが自動消滅）。
 6. **`eq_body`（全5セル共通の継続テープ合同規則）**：
-   $$C \vdash (c \triangleright M) : T \;\land\; C \vdash (c \triangleright M') : T \;\land\; \mathrm{step\_ctx}(c, C) \vdash M = M' : U \;\implies\; C \vdash (c \triangleright M) = (c \triangleright M') : T$$
-7. **`eq_arg`（副次枝項を持つ全セル `decl_1`, `decl_2`, `earg` 共通の引数合同規則）**：
-   $$d_s(c) = 0 \;\land\; \mathit{args}(c) = [a] \;\land\; C \vdash (c \triangleright M) : T \;\land\; C \vdash (c[a'] \triangleright M) : T \;\land\; C \vdash a = a' : U \;\implies\; C \vdash (c \triangleright M) = (c[a'] \triangleright M) : T$$
-
-旧14規則のセル別合同規則はすべて `eq_body` 単体（ステージ系・シール系）または `eq_trans (eq_body ...) (eq_arg ...)`（項束縛系・関数適用系）として1〜3行で完全に導出されます。
+   $C \vdash (c \triangleright M) : T \land C \vdash (c \triangleright M') : T \land \mathrm{step\_ctx}(c, C) \vdash M = M' : U \implies C \vdash (c \triangleright M) = (c \triangleright M') : T$
+7. **`eq_arg`（副次枝項を持つ全セル共通の引数合同規則）**：
+   $d_s(c) = 0 \land \mathit{args}(c) = [a] \land C \vdash (c \triangleright M) : T \land C \vdash (c[a'] \triangleright M) : T \land C \vdash a = a' : U \implies C \vdash (c \triangleright M) = (c[a'] \triangleright M) : T$
 
 ---
 

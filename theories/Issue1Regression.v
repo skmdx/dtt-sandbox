@@ -265,7 +265,8 @@ Module LegacyBuggyModel.
     buggy_msteps (Node [] hd) u -> u = Node [] hd.
   Proof.
     remember (Node [] hd) as t; intros H; induction H as [x | x y z H1 H2 IH]; [reflexivity |].
-    subst x; inversion H1; [exact (IH eq_refl) | destruct m; discriminate | destruct m; discriminate | destruct m; discriminate].
+    subst x; inversion H1;
+      [exact (IH eq_refl) | destruct m; discriminate | destruct m; discriminate | destruct m; discriminate].
   Qed.
 
   (** Formal refutation of confluence in the pre-fix implementation *)
@@ -374,7 +375,8 @@ Proof.
     apply h_btm_derived; [exact Hwy | reflexivity]. }
   assert (Happ_y : HasType Cf (cell_earg lift_reg_A |> (cell_decl 1 lift_reg_B |> tm_btm 1))
                               lift_reg_D).
-  { change lift_reg_D with (sub 4 lift_reg_A 0 lift_reg_D) at 2.
+  { change (HasType Cf (cell_earg lift_reg_A |> (cell_decl 1 lift_reg_B |> tm_btm 1))
+                       (sub 4 lift_reg_A 0 lift_reg_D)).
     exact (h_earg_derived Cf _ _ _ _ Hlam_y HA_f). }
   assert (Hlam_f : HasType C0 (cell_decl 1 lift_reg_D |>
                                (cell_earg lift_reg_A |> (cell_decl 1 lift_reg_B |> tm_btm 1)))
@@ -385,9 +387,12 @@ Proof.
                                (cell_decl 1 lift_reg_D |>
                                 (cell_earg lift_reg_A |> (cell_decl 1 lift_reg_B |> tm_btm 1))))
                               lift_reg_D).
-  { change lift_reg_D with (sub 4 lift_reg_P 0 lift_reg_D) at 2.
+  { change (HasType C0 (cell_earg lift_reg_P |>
+                        (cell_decl 1 lift_reg_D |>
+                         (cell_earg lift_reg_A |> (cell_decl 1 lift_reg_B |> tm_btm 1))))
+                       (sub 4 lift_reg_P 0 lift_reg_D)).
     exact (h_earg_derived C0 _ _ _ _ Hlam_f HP). }
-  change lift_reg_A with (sub 4 lift_reg_U0 0 lift_reg_A).
+  change (HasType C0 lift_reg_S (sub 4 lift_reg_U0 0 lift_reg_A)).
   exact (h_earg_derived C0 _ _ _ _ Happ_P HU0).
 Qed.
 
