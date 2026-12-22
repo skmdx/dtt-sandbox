@@ -12,6 +12,20 @@
 
 `SurfaceDTT.v` は通常の明示型付き λ・Π・適用・有限 Russell 宇宙・0始まり de Bruijn 変数を独立定義します。`SurfaceElaboration.v` の `elaborate` はテープに直接変換し、`elaborate_program` は文脈と項のスコープを検査、`quote` は普通の構文部分を逆変換します。引き上げ・代入・β並列簡約・累積型付け・型付きη等式の保存を証明しています。旧数値実装は参照しません。実行例と範囲は [surface elaboration](notes/08_surface_elaboration.md) を参照してください。
 
+## Canonicity の機械検証
+
+通常の de Bruijn 依存型理論について、階層化された reducibility
+candidates と fundamental lemma から、追加の公理なしに閉じた項の
+**弱頭 canonicity**、宇宙型・Π型ごとの標準形、および `TypeAt 0`
+の非可住性を証明しました。Elaboration の簡約反映も証明し、
+同じ到達性を elaboration 後のネイティブテープに移送しました。
+
+ステージ／シールを含むネイティブ体系全体では、型付けのスコープ整合性、
+ステージ評価の存在、Π単射性、弱頭 progress、決定的な燃料付き評価、
+宇宙の自己型付けの排除を検証しています。一般のネイティブ弱頭正規化と
+subject reduction は残る課題です。証明構造と正確な範囲は
+[Canonicity の検証ノート](notes/09_canonicity.md) を参照してください。
+
 ## ファイル構成
 
 | パス | 内容 |

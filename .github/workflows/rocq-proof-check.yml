@@ -7,6 +7,7 @@ on:
       - 'ci/rocq-algebraic-kernel'
       - 'ci/rocq-native-kernel'
       - 'ci/rocq-surface-elaboration'
+      - 'ci/rocq-canonicity'
   workflow_dispatch:
 permissions:
   contents: read
@@ -38,11 +39,12 @@ jobs:
               work=$(mktemp -d)
               mkdir -p "$work/theories"
               cd "$work"
-              for module in AlgebraicScope AlgebraicSyntax AlgebraicKernel AlgebraicRegression SurfaceDTT SurfaceElaboration SurfaceRegression; do
+              modules=(AlgebraicScope AlgebraicSyntax AlgebraicKernel AlgebraicRegression SurfaceDTT SurfaceElaboration SurfaceRegression NativeCanonicityScope NativeCanonicityShapes NativeCanonicity NativeCanonicityProgress NativeStageValuation NativeUniverseCanonicity NativeTypingScope NativePiInversion SurfaceCanonicity SurfaceReducibility SurfaceCoherence SurfaceInstantiation SurfaceInstantiationReduction SurfaceFundamental CanonicityRegression)
+              for module in "${modules[@]}"; do
                 cp "/source/theories/$module.v" theories/
                 rocq c -Q theories VTape "theories/$module.v"
               done
-              rocq check -silent -o -Q theories VTape VTape.AlgebraicScope VTape.AlgebraicSyntax VTape.AlgebraicKernel VTape.AlgebraicRegression VTape.SurfaceDTT VTape.SurfaceElaboration VTape.SurfaceRegression
+              rocq check -silent -o -Q theories VTape "${modules[@]/#/VTape.}"
             '
       - name: Full compilation, kernel and assumption checks
         shell: bash
@@ -54,12 +56,14 @@ jobs:
               cp /source/_CoqProject "$work/"
               cd "$work"
               rocq -v
-              for module in AlgebraicScope AlgebraicSyntax AlgebraicKernel AlgebraicRegression SurfaceDTT SurfaceElaboration SurfaceRegression CoreSpec ScopeSub Confluence Issue1Regression KernelEquivalence AlgebraicEncoding AlgebraicEquivalence AlgebraicBridge AlgebraicBridgeRegression NativeOperationsEquivalence NativeKernelEquivalence; do
+              mapfile -t modules < <(sed -n "s|^theories/\(.*\)\.v$|\1|p" _CoqProject)
+              test "${#modules[@]}" -eq 37
+              for module in "${modules[@]}"; do
                 echo "=== COMPILE: $module ==="
                 rocq c -Q theories VTape "theories/$module.v"
               done
               echo "=== STANDALONE KERNEL CHECK ==="
-              rocq check -silent -o -Q theories VTape VTape.AlgebraicScope VTape.AlgebraicSyntax VTape.AlgebraicKernel VTape.AlgebraicRegression VTape.SurfaceDTT VTape.SurfaceElaboration VTape.SurfaceRegression VTape.CoreSpec VTape.ScopeSub VTape.Confluence VTape.Issue1Regression VTape.KernelEquivalence VTape.AlgebraicEncoding VTape.AlgebraicEquivalence VTape.AlgebraicBridge VTape.AlgebraicBridgeRegression VTape.NativeOperationsEquivalence VTape.NativeKernelEquivalence 2>&1 | tee kernel.log
+              rocq check -silent -o -Q theories VTape "${modules[@]/#/VTape.}" 2>&1 | tee kernel.log
               for expected in \
                 "* Theory: Set is predicative" \
                 "* Theory: Rewrite rules are not allowed" \
@@ -71,7 +75,7 @@ jobs:
               done
               echo "=== NAMED THEOREM ASSUMPTIONS ==="
               cat > ClosureCheck.v <<EOF
-          Require Import VTape.Confluence VTape.Issue1Regression VTape.KernelEquivalence VTape.AlgebraicBridgeRegression VTape.AlgebraicBridge VTape.AlgebraicEquivalence VTape.AlgebraicScope VTape.AlgebraicRegression VTape.NativeOperationsEquivalence VTape.NativeKernelEquivalence VTape.SurfaceRegression.
+          Require Import VTape.Confluence VTape.Issue1Regression VTape.KernelEquivalence VTape.AlgebraicBridgeRegression VTape.AlgebraicBridge VTape.AlgebraicEquivalence VTape.AlgebraicScope VTape.AlgebraicRegression VTape.NativeOperationsEquivalence VTape.NativeKernelEquivalence VTape.SurfaceRegression VTape.NativeCanonicityScope VTape.NativeCanonicityShapes VTape.NativeCanonicityProgress VTape.NativeStageValuation VTape.NativeTypingScopeTransfer VTape.NativePiInversion VTape.Canonicity VTape.SurfaceReducibility VTape.SurfaceReductionReflection VTape.SurfaceInstantiation VTape.SurfaceInstantiationReduction VTape.SurfaceFundamental VTape.SurfaceCanonicityFull VTape.CanonicityRegression.
           Print Assumptions msteps_confluence.
           Print Assumptions conv_trans.
           Print Assumptions conv_decl_pi_inj.
@@ -182,7 +186,63 @@ jobs:
           Print Assumptions VTape.SurfaceRegression.program_rejects_bad_context.
           Print Assumptions VTape.SurfaceRegression.reifier_rejects_stage_binder.
           Print Assumptions VTape.SurfaceRegression.reifier_rejects_seal.
+          Print Assumptions VTape.NativeCanonicityScope.scoped_reflexive_native.
+          Print Assumptions VTape.NativeCanonicityScope.raw_wf_reflexive_native.
+          Print Assumptions VTape.NativeCanonicityShapes.cumul_preserves_reduces_pi.
+          Print Assumptions VTape.NativeCanonicityShapes.cumul_preserves_reduces_universe.
+          Print Assumptions VTape.NativeCanonicityProgress.sub_structural_total.
+          Print Assumptions VTape.NativeCanonicityProgress.headstep_sound.
+          Print Assumptions VTape.NativeCanonicityProgress.scoped_head_progress.
+          Print Assumptions VTape.NativeCanonicityProgress.head_reduce_sound.
+          Print Assumptions VTape.NativeCanonicityProgress.head_reduce_none_iff.
+          Print Assumptions VTape.NativeCanonicityProgress.head_accessible_iff_evaluates.
+          Print Assumptions VTape.NativeCanonicityProgress.head_eval_sound.
+          Print Assumptions VTape.NativeStageValuation.wfctx_stage_val_inhabited.
+          Print Assumptions VTape.NativeStageValuation.stage_lt_irrefl.
+          Print Assumptions VTape.NativeTypingScopeTransfer.native_typing_scope.
+          Print Assumptions VTape.NativeTypingScopeTransfer.native_typing_raw_wf.
+          Print Assumptions VTape.NativeTypingScopeTransfer.native_empty_typing_scope.
+          Print Assumptions VTape.NativePiInversion.pi_conv_injective.
+          Print Assumptions VTape.NativePiInversion.pi_cumul_injective.
+          Print Assumptions VTape.Canonicity.native_closed_head_forms.
+          Print Assumptions VTape.Canonicity.native_closed_universe_forms.
+          Print Assumptions VTape.Canonicity.native_closed_function_forms.
+          Print Assumptions VTape.Canonicity.native_closed_head_progress.
+          Print Assumptions VTape.Canonicity.native_no_type_in_type.
+          Print Assumptions VTape.Canonicity.native_lambda_product_inversion.
+          Print Assumptions VTape.Canonicity.native_head_eval_sound.
+          Print Assumptions VTape.Canonicity.native_canonicity_from_head_metatheory.
+          Print Assumptions VTape.SurfaceReducibility.redty_at_good.
+          Print Assumptions VTape.SurfaceReducibility.redty_at_mono.
+          Print Assumptions VTape.SurfaceReducibility.semantic_lambda_intro.
+          Print Assumptions VTape.SurfaceReductionReflection.elaborate_step_reflect.
+          Print Assumptions VTape.SurfaceReductionReflection.elaborate_steps_reflect.
+          Print Assumptions VTape.SurfaceReductionReflection.surface_confluence.
+          Print Assumptions VTape.SurfaceReductionReflection.surface_closed_substitution_steps.
+          Print Assumptions VTape.SurfaceReductionReflection.surface_redty_coherence.
+          Print Assumptions VTape.SurfaceInstantiation.instantiate_scoped.
+          Print Assumptions VTape.SurfaceInstantiation.instantiate_cons.
+          Print Assumptions VTape.SurfaceInstantiation.instantiate_lookup.
+          Print Assumptions VTape.SurfaceInstantiation.instantiate_sub_closed.
+          Print Assumptions VTape.SurfaceInstantiationReduction.instantiate_parallel.
+          Print Assumptions VTape.SurfaceInstantiationReduction.instantiate_steps.
+          Print Assumptions VTape.SurfaceInstantiationReduction.instantiate_conv.
+          Print Assumptions VTape.SurfaceFundamental.surface_fundamental.
+          Print Assumptions VTape.SurfaceCanonicityFull.inst_conversion_proven.
+          Print Assumptions VTape.SurfaceCanonicityFull.surface_closed_fundamental_proven.
+          Print Assumptions VTape.SurfaceCanonicityFull.surface_canonicity.
+          Print Assumptions VTape.SurfaceCanonicityFull.surface_universe_canonicity.
+          Print Assumptions VTape.SurfaceCanonicityFull.surface_function_canonicity.
+          Print Assumptions VTape.SurfaceCanonicityFull.surface_type0_consistency.
+          Print Assumptions VTape.SurfaceCanonicityFull.elaborated_surface_canonicity.
+          Print Assumptions VTape.SurfaceCanonicityFull.elaborated_surface_universe_canonicity.
+          Print Assumptions VTape.SurfaceCanonicityFull.elaborated_surface_function_canonicity.
+          Print Assumptions VTape.CanonicityRegression.native_head_eval_capture.
+          Print Assumptions VTape.CanonicityRegression.native_head_eval_sealed.
+          Print Assumptions VTape.CanonicityRegression.stage_applied_typed.
+          Print Assumptions VTape.CanonicityRegression.native_head_eval_stage.
+          Print Assumptions VTape.CanonicityRegression.native_head_eval_surface.
           EOF
               rocq c -Q theories VTape ClosureCheck.v 2>&1 | tee closure.log
-              test "$(grep -Fxc "Closed under the global context" closure.log)" -eq 110
+              test "$(grep -Fxc "Closed under the global context" closure.log)" -eq 166
             '
