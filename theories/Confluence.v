@@ -13,6 +13,37 @@ Import ListNotations.
 
 (** ** 1. Mutual Induction Principle for [pstep] and Basic Helpers *)
 
+(** The primitive induction follows the two constructors. Nested list
+    hypotheses are traversed directly, as for the original parallel judgment. *)
+Section PstepNodeInd.
+  Variable P : tm -> tm -> Prop.
+  Hypothesis Hhead : forall hd, H_coord hd = 0 -> P (Node [] hd) (Node [] hd).
+  Hypothesis Hnode : forall c c' m m' out,
+    H_cell c = 0 -> cell_subsort_ok c m -> same_header c c' ->
+    Forall2 pstep (c_args c) (c_args c') ->
+    Forall2 P (c_args c) (c_args c') ->
+    pstep m m' -> P m m' ->
+    CellResult c c' m m' out -> P (c |> m) out.
+
+  Fixpoint pstep_ind_nodes (t u : tm) (H : pstep t u) {struct H} : P t u :=
+    let fix go_list (xs ys : list tm) (Hlist : Forall2 pstep xs ys) {struct Hlist}
+        : Forall2 P xs ys :=
+      match Hlist with
+      | @Forall2_nil _ _ _ => @Forall2_nil tm tm P
+      | @Forall2_cons _ _ _ x y xs' ys' Hxy Hrest =>
+          @Forall2_cons tm tm P x y xs' ys'
+            (pstep_ind_nodes x y Hxy) (go_list xs' ys' Hrest)
+      end
+    in
+    match H with
+    | ps_head hd Hc => Hhead hd Hc
+    | ps_node c c' m m' out Hc Hsub Hhdr Hargs Hm Ho =>
+        Hnode c c' m m' out Hc Hsub Hhdr Hargs
+              (go_list (c_args c) (c_args c') Hargs)
+              Hm (pstep_ind_nodes m m' Hm) Ho
+    end.
+End PstepNodeInd.
+
 Section PstepInd.
   Variable P : tm -> tm -> Prop.
   Hypothesis Hhead : forall hd, H_coord hd = 0 -> P (Node [] hd) (Node [] hd).
@@ -41,29 +72,19 @@ Section PstepInd.
     peel_pos (neg_axis c) m' = Some b' ->
     P (c |> m) (sub (neg_axis c) p' 0 b').
 
-  Fixpoint pstep_ind_full (t u : tm) (H : pstep t u) {struct H} : P t u :=
-    let fix go_list (xs ys : list tm) (Hlist : Forall2 pstep xs ys) {struct Hlist}
-        : Forall2 P xs ys :=
-      match Hlist with
-      | @Forall2_nil _ _ _ => @Forall2_nil tm tm P
-      | @Forall2_cons _ _ _ x y xs' ys' Hxy Hrest =>
-          @Forall2_cons tm tm P x y xs' ys'
-            (pstep_ind_full x y Hxy) (go_list xs' ys' Hrest)
-      end
-    in
-    match H with
-    | ps_head hd Hc => Hhead hd Hc
-    | ps_cell c c' m m' Hc Hsub Hhdr Hargs Hm =>
-        Hcell c c' m m' Hc Hsub Hhdr Hargs
-              (go_list (c_args c) (c_args c') Hargs)
-              Hm (pstep_ind_full m m' Hm)
-    | ps_seal_out c m m' Hc Hs Hsub Hm =>
-        Hseal c m m' Hc Hs Hsub Hm (pstep_ind_full m m' Hm)
-    | ps_beta c p p' m m' b' Hc Hneg Hsub Hargs Hp Hm Hp1 Hp2 =>
-        Hbeta c p p' m m' b' Hc Hneg Hsub Hargs
-              Hp (pstep_ind_full p p' Hp)
-              Hm (pstep_ind_full m m' Hm) Hp1 Hp2
-    end.
+  (** The former four-branch induction principle is admissible. Keeping it
+      avoids making the confluence proof depend on how results are represented. *)
+  Lemma pstep_ind_full : forall t u, pstep t u -> P t u.
+  Proof.
+    apply pstep_ind_nodes; [exact Hhead |].
+    intros c c' m m' out Hc Hsub Hhdr Ha IHa Hm IHm Ho.
+    destruct Ho as [-> | [[Hs ->] | [Hneg [p [p' [b' [E [E' [Hp1 [Hp2 ->]]]]]]]]]].
+    - eauto.
+    - eauto.
+    - rewrite E, E' in Ha, IHa.
+      inversion Ha; subst. inversion IHa; subst.
+      eapply Hbeta; eauto.
+  Qed.
 End PstepInd.
 
 Lemma Forall2_length_eq {A B} {R : A -> B -> Prop} {xs ys} :
@@ -188,7 +209,7 @@ Lemma pstep_stage_eq t u :
   pstep t u ->
   forall l1 m l3 n, H_scoped 1 l1 m l3 n t = 0 -> u = t.
 Proof.
-  destruct 1; intros l1 m0 l3 n0 Hs; [reflexivity |..];
+  destruct 1; intros l1 m0 l3 n0 Hs; [reflexivity |];
     destruct m; cbn [prepend_cell H_scoped length] in Hs; lia.
 Qed.
 
@@ -327,7 +348,7 @@ Qed.
 Lemma pstep_source_class t u :
   pstep t u -> wf_raw t \/ (exists m, H_scoped 1 1 m 0 0 t = 0).
 Proof.
-  destruct 1 as [hd Hc | c c' m m' Hc Hsub _ _ _ | c m m' Hc _ Hsub _ | c p p' m m' b' Hc _ Hsub _ _ _ _ _].
+  destruct 1 as [hd Hc | c c' m m' out Hc Hsub _ _ _ _].
   - destruct (H_coord_sort_inv hd Hc) as [Es | [Es | Es]].
     + right; exists (Z.to_nat (co_index hd) + 1).
       cbn [H_scoped length]; unfold H_bound; rewrite Es, Hc.
@@ -341,8 +362,6 @@ Proof.
       cbn [H_scoped length]; unfold H_bound; rewrite Es, Hc.
       destruct (proj1 (H_coord_tm_axes hd Hc Es)) as [-> | ->];
         unfold eq_nat_ind; lia.
-  - left; exact (cell_subsort_ok_wf_raw c m Hc Hsub).
-  - left; exact (cell_subsort_ok_wf_raw c m Hc Hsub).
   - left; exact (cell_subsort_ok_wf_raw c m Hc Hsub).
 Qed.
 
@@ -1233,7 +1252,7 @@ Qed.
 Lemma pstep_leaf_inv hd u :
   pstep (Node [] hd) u -> u = Node [] hd.
 Proof.
-  inversion 1; [reflexivity | destruct m; discriminate | destruct m; discriminate | destruct m; discriminate].
+  inversion 1; [reflexivity | destruct m; discriminate].
 Qed.
 
 Lemma msteps_leaf_inv hd u :
@@ -1270,16 +1289,13 @@ Lemma pstep_pi_inv c B u :
 Proof.
   intros Er H; inversion H as
     [ hd Hc Heq
-    | c0 c' m m' Hc Hsub Hhdr Hargs Hm Heq
-    | c0 m m' Hc Hs Hsub Hm Heq
-    | c0 p p' m m' b' Hc Hneg Hsub Eargs Hp Hm Hp1 Hp2 Heq ].
+    | c0 c' m m' out Hc Hsub Hhdr Hargs Hm Ho Heq ].
   - destruct B; discriminate.
   - apply prepend_cell_inj in Heq as [<- <-].
-    exists c', m'; split; [reflexivity | split; [exact Hhdr | split; assumption]].
-  - apply prepend_cell_inj in Heq as [<- <-].
-    destruct (H_cell_seal_inv _ Hc Hs) as [Er1 _]; congruence.
-  - apply prepend_cell_inj in Heq as [<- <-].
-    destruct (H_cell_neg_inv _ Hc Hneg) as [_ [Er1 _]]; congruence.
+    destruct Ho as [-> | [[Hs ->] | [Hneg _]]].
+    + exists c', m'; split; [reflexivity | split; [exact Hhdr | split; assumption]].
+    + destruct (H_cell_seal_inv _ Hc Hs) as [Er1 _]; congruence.
+    + destruct (H_cell_neg_inv _ Hc Hneg) as [_ [Er1 _]]; congruence.
 Qed.
 
 Fixpoint Forall2_msteps (xs ys : list tm) : Prop :=

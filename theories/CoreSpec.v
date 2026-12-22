@@ -8,14 +8,13 @@
        [cell_univ], [c_star], [c_top], and all negative magic indices.
     3. 5 Cross-Polytope basis cells {(+-1,0), (0,+-1), (0,0)} with S = K.
     4. Single branchless [splice_coord]/[splice_tm], exact Z-cutoff [lift]/[unlift],
-       2D-lifted [sub_at]/[sub] (Issue #1 fix), and 4-rule [pstep].
+       2D-lifted [sub_at]/[sub] (Issue #1 fix), and 2-rule [pstep].
     5. Collapsed Cell-Driven Judgment Kernel (notes/03_judgment_collapse.md):
        - Bundled [Ctx] + polymorphic [lookup_free]/[lookup_local] + [step_ctx]
-       - [WfCtx]   (4 rules) + [WfDom] (2 rules) + [WfArg] (2 rules)
+       - [WfCtx] (3 rules) + [Check] (2 rules; WfDom/WfArg are aliases)
        - [HasType] (6 rules: h_head, h_lam, h_pi, h_elim, h_seal, ty_cumul)
-       - [DefEq]   (7 rules: eq_conv, eq_sym, eq_trans, eq_cumul, eq_eta,
-                             eq_body, eq_arg)
-       - [WfSpine] (2 rules) + complete Qed proofs deriving the specialized
+       - [DefEq] (5 rules: eq_conv, eq_trans, eq_cumul, eq_eta_dir, eq_frame)
+       - [WfSpine] (structural predicate) + complete Qed proofs deriving the specialized
          stage/term typing, congruence, and eta rules without axioms. *)
 
 From Stdlib Require Import List Arith Lia ZArith Bool.
@@ -510,33 +509,72 @@ Definition cell_subsort_ok (c : Cell tm) (e : tm) : Prop :=
   (is_seal_b c = true ->
    exists m, H_scoped 0 (c_k1 c) (c_k2 c * m) (c_k3 c) 0 e = 0).
 
+(** Nonrecursive cell result selection. The beta case keeps the original
+    redex guard as well as the reduced-body guard (non-chaining). *)
+Definition CellResult (c c' : Cell tm) (m m' out : tm) : Prop :=
+  out = (c' |> m') \/
+  (is_seal_b c = true /\ out = m') \/
+  (is_neg_b c = true /\
+   exists p p' b', c_args c = [p] /\ c_args c' = [p'] /\
+     peel_pos (neg_axis c) m <> None /\
+     peel_pos (neg_axis c) m' = Some b' /\
+     out = sub (neg_axis c) p' 0 b').
+
 Inductive pstep : tm -> tm -> Prop :=
 | ps_head hd :
     H_coord hd = 0 ->
     pstep (Node [] hd) (Node [] hd)
-| ps_cell c c' m m' :
+| ps_node c c' m m' out :
     H_cell c = 0 ->
     cell_subsort_ok c m ->
     same_header c c' ->
     Forall2 pstep (c_args c) (c_args c') ->
     pstep m m' ->
-    pstep (c |> m) (c' |> m')
-| ps_seal_out c m m' :
-    H_cell c = 0 ->
-    is_seal_b c = true ->
-    cell_subsort_ok c m ->
-    pstep m m' ->
-    pstep (c |> m) m'
-| ps_beta c p p' m m' b' :
-    H_cell c = 0 ->
-    is_neg_b c = true ->
-    cell_subsort_ok c m ->
-    c_args c = [p] ->
-    pstep p p' ->
-    pstep m m' ->
+    CellResult c c' m m' out ->
+    pstep (c |> m) out.
+
+Lemma ps_cell c c' m m' :
+    H_cell c = 0 -> cell_subsort_ok c m -> same_header c c' ->
+    Forall2 pstep (c_args c) (c_args c') -> pstep m m' ->
+    pstep (c |> m) (c' |> m').
+Proof. intros; eapply ps_node; eauto; left; reflexivity. Qed.
+
+Lemma seal_args_empty (c : Cell tm) : H_cell c = 0 -> is_seal_b c = true -> c_args c = [].
+Proof.
+  intros Hc Hs. unfold is_seal_b in Hs.
+  apply andb_true_iff in Hs as [Hs Ht].
+  apply Z.eqb_eq in Hs, Ht. unfold H_cell in Hc; rewrite Hs, Ht in Hc.
+  assert (Hlen : sqZ (Z.of_nat (length (c_args c))) = 0).
+  { replace ((1 - (0 * 0 + 0 * 0)) * Z.of_nat (length (c_args c)))%Z
+      with (Z.of_nat (length (c_args c))) in Hc by ring; lia. }
+  apply sqZ_eq_0 in Hlen; apply length_zero_iff_nil; lia.
+Qed.
+
+Lemma ps_seal_out c m m' :
+    H_cell c = 0 -> is_seal_b c = true -> cell_subsort_ok c m ->
+    pstep m m' -> pstep (c |> m) m'.
+Proof.
+  intros Hc Hs Hsub Hm; eapply ps_node with (c' := c) (m' := m');
+    try assumption.
+  - unfold same_header; repeat split; reflexivity.
+  - rewrite (seal_args_empty c Hc Hs); constructor.
+  - right; left; auto.
+Qed.
+
+Lemma ps_beta c p p' m m' b' :
+    H_cell c = 0 -> is_neg_b c = true -> cell_subsort_ok c m ->
+    c_args c = [p] -> pstep p p' -> pstep m m' ->
     peel_pos (neg_axis c) m <> None ->
     peel_pos (neg_axis c) m' = Some b' ->
     pstep (c |> m) (sub (neg_axis c) p' 0 b').
+Proof.
+  intros Hc Hneg Hsub Ha Hp Hm He1 He2.
+  eapply ps_node with (c' := with_args [p'] c) (m' := m');
+    try assumption.
+  - unfold same_header, with_args; simpl; repeat split; reflexivity.
+  - rewrite Ha; simpl; constructor; [exact Hp | constructor].
+  - right; right; split; [exact Hneg | exists p, p', b'; simpl; auto].
+Qed.
 
 Fixpoint compl (t : tm) : tm :=
   let fix go_list (ts : list tm) : list tm :=
@@ -774,15 +812,16 @@ Definition StageLt (C : Ctx) (s1 s2 : Coord) : Prop :=
   forall F B, ValidStageVal C F B ->
     ord_lt (eval_stage F B s1) (eval_stage F B s2).
 
-Inductive Cumul (C : Ctx) : tm -> tm -> Prop :=
-| cum_conv A B :
-    Conv A B ->
-    Cumul C A B
-| cum_u A B s1 s2 :
-    Conv A (tm_univ s1) ->
-    StageLe C s1 s2 ->
-    Conv (tm_univ s2) B ->
-    Cumul C A B.
+Definition Cumul (C : Ctx) (A B : tm) : Prop :=
+  Conv A B \/ exists s1 s2, Conv A (tm_univ s1) /\
+    StageLe C s1 s2 /\ Conv (tm_univ s2) B.
+
+Lemma cum_conv C A B : Conv A B -> Cumul C A B.
+Proof. unfold Cumul; auto. Qed.
+Lemma cum_u C A B s1 s2 :
+  Conv A (tm_univ s1) -> StageLe C s1 s2 -> Conv (tm_univ s2) B ->
+  Cumul C A B.
+Proof. intros; right; exists s1, s2; auto. Qed.
 
 (** ** 7. Minimal Cell-Driven Judgment Kernel ([WfCtx], [HasType], [DefEq]) *)
 
@@ -795,42 +834,44 @@ Definition HeadType (C : Ctx) (hd : Coord) (T : tm) : Prop :=
   | _, _ => False
   end.
 
+(** A single positive-cell check: left queries its universe level, right
+    queries an actual argument. No recursive premise is hidden in a match. *)
+Definition CheckQuery := (Coord + tm)%type.
+
+Definition query_subject (A : tm) (q : CheckQuery) : tm :=
+  match q with inl _ => A | inr P => P end.
+
+Definition query_type (A : tm) (q : CheckQuery) : tm :=
+  match q with inl s => tm_univ s | inr _ => A end.
+
+Definition StageCheck (C : Ctx) (d : StageDecl) (q : CheckQuery) : Prop :=
+  match q with
+  | inl s => s = sd_up d /\ Inhabited C d
+  | inr P => exists s, P = tm_stage s /\ StageIn C s d
+  end.
+
 Inductive WfCtx : Ctx -> Prop :=
 | ctx_emp is_b it_b :
     WfCtx (emp_ctx is_b it_b)
-| ctx_pad rs rt C :
-    ctx_m C = 0 ->
-    ctx_n C = 0 ->
-    WfCtx C ->
-    WfCtx (pad_ctx rs rt C)
-| ctx_free C c s :
+| ctx_free_pad C c s rs rt :
     WfCtx C ->
     ctx_m C = 0 ->
     ctx_n C = 0 ->
-    WfDom C c s ->
-    WfCtx (push_free c C)
+    Check C c (inl s) ->
+    WfCtx (pad_ctx rs rt (push_free c C))
 | ctx_local C c s :
     WfCtx C ->
-    WfDom C c s ->
+    Check C c (inl s) ->
     WfCtx (push_local c C)
 
-with WfDom : Ctx -> Cell tm -> Coord -> Prop :=
-| dom_stg C d :
+with Check : Ctx -> Cell tm -> CheckQuery -> Prop :=
+| check_stg C d q :
     WfCtx C ->
-    Inhabited C d ->
-    WfDom C (stage_cell 2 d) (sd_up d)
-| dom_tm C A s :
-    HasType C A (tm_univ s) ->
-    WfDom C (cell_decl 2 A) s
-
-with WfArg : Ctx -> tm -> Cell tm -> Prop :=
-| arg_stg C s d :
-    WfCtx C ->
-    StageIn C s d ->
-    WfArg C (tm_stage s) (stage_cell 2 d)
-| arg_tm C P A :
-    HasType C P A ->
-    WfArg C P (cell_decl 2 A)
+    StageCheck C d q ->
+    Check C (stage_cell 2 d) q
+| check_tm C A q :
+    HasType C (query_subject A q) (query_type A q) ->
+    Check C (cell_decl 2 A) q
 
 with HasType : Ctx -> tm -> tm -> Prop :=
 | h_head C hd T :
@@ -839,18 +880,18 @@ with HasType : Ctx -> tm -> tm -> Prop :=
     HeadType C hd T ->
     HasType C (Node [] hd) T
 | h_lam C c M B s_dom s_cod :
-    WfDom C c s_dom ->
+    Check C c (inl s_dom) ->
     HasType (push_local c C) B (tm_univ s_cod) ->
     HasType (push_local c C) M B ->
     HasType C (with_role 1 c |> M) (c |> B)
 | h_pi C c B s_dom s :
-    WfDom C c s_dom ->
+    Check C c (inl s_dom) ->
     StageLe C s_dom s ->
     HasType (push_local c C) B (lift 2 (Z.to_nat (c_ds c)) 0 (tm_univ s)) ->
     HasType C (c |> B) (tm_univ s)
 | h_elim C c P M B :
     HasType C M (c |> B) ->
-    WfArg C P c ->
+    Check C c (inr P) ->
     HasType C (dual_elim c P |> M) (sub (pos_axis c) P 0 B)
 | h_seal C c E T s :
     WfCtx C ->
@@ -865,10 +906,63 @@ with HasType : Ctx -> tm -> tm -> Prop :=
     HasType C B (tm_univ s) ->
     HasType C M B.
 
-Scheme hastype_mut_ind := Induction for HasType Sort Prop
-  with wfdom_mut_ind   := Induction for WfDom   Sort Prop
-  with wfarg_mut_ind   := Induction for WfArg   Sort Prop.
-Combined Scheme typing_ind from hastype_mut_ind, wfdom_mut_ind, wfarg_mut_ind.
+Definition WfDom (C : Ctx) (c : Cell tm) (s : Coord) : Prop :=
+  Check C c (inl s).
+Definition WfArg (C : Ctx) (P : tm) (c : Cell tm) : Prop :=
+  Check C c (inr P).
+
+Lemma dom_stg C d : WfCtx C -> Inhabited C d ->
+    WfDom C (stage_cell 2 d) (sd_up d).
+Proof. intros; apply check_stg; simpl; auto. Qed.
+Lemma dom_tm C A s : HasType C A (tm_univ s) -> WfDom C (cell_decl 2 A) s.
+Proof. exact (check_tm C A (inl s)). Qed.
+Lemma arg_stg C s d : WfCtx C -> StageIn C s d ->
+    WfArg C (tm_stage s) (stage_cell 2 d).
+Proof. intros; apply check_stg; simpl; eauto. Qed.
+Lemma arg_tm C P A : HasType C P A -> WfArg C P (cell_decl 2 A).
+Proof. exact (check_tm C A (inr P)). Qed.
+
+Scheme wfctx_mut_ind := Induction for WfCtx Sort Prop
+  with check_mut_ind := Induction for Check Sort Prop
+  with hastype_mut_ind := Induction for HasType Sort Prop.
+Combined Scheme kernel_ind from wfctx_mut_ind, check_mut_ind, hastype_mut_ind.
+
+Lemma pad_ctx_zero C : pad_ctx 0 0 C = C.
+Proof. destruct C as [Gs [is_b] Sg m Gt [it_b] Dl n].
+  unfold pad_ctx, d_shift; simpl; now rewrite !Z.add_0_r.
+Qed.
+Lemma pad_ctx_add C rs rt ss st :
+  pad_ctx ss st (pad_ctx rs rt C) = pad_ctx (rs + ss) (rt + st) C.
+Proof. destruct C as [Gs [is_b] Sg m Gt [it_b] Dl n].
+  unfold pad_ctx, d_shift; simpl; rewrite !Nat2Z.inj_add; f_equal; f_equal; lia.
+Qed.
+
+Lemma ctx_free C c s :
+  WfCtx C -> ctx_m C = 0 -> ctx_n C = 0 -> WfDom C c s ->
+  WfCtx (push_free c C).
+Proof. intros; rewrite <- (pad_ctx_zero (push_free c C)); eauto using ctx_free_pad. Qed.
+
+Lemma ctx_pad rs rt C :
+  ctx_m C = 0 -> ctx_n C = 0 -> WfCtx C -> WfCtx (pad_ctx rs rt C).
+Proof.
+  intros Hm Hn Hw; induction Hw as [is_b it_b | C c s ps pt Hw IH Hm0 Hn0 Hd | C c s Hw IH Hd].
+  - exact (ctx_emp (d_shift is_b (Z.of_nat rs)) (d_shift it_b (Z.of_nat rt))).
+  - rewrite pad_ctx_add; eauto using ctx_free_pad.
+  - inversion Hd; subst; simpl in Hm, Hn; lia.
+Qed.
+
+(** A one-hole cell frame: None denotes the continuation, Some m a
+    singleton term argument with fixed continuation m. *)
+Definition EqFrame := (Cell tm * option tm)%type.
+Definition frame_ok (f : EqFrame) : Prop :=
+  match snd f with None => True | Some _ => c_ds (fst f) = 0%Z end.
+Definition frame_ctx (f : EqFrame) (C : Ctx) : Ctx :=
+  match snd f with None => step_ctx (fst f) C | Some _ => C end.
+Definition frame_fill (f : EqFrame) (x : tm) : tm :=
+  match snd f with
+  | None => fst f |> x
+  | Some m => with_args [x] (fst f) |> m
+  end.
 
 Inductive DefEq : Ctx -> tm -> tm -> tm -> Prop :=
 | eq_conv C M N T :
@@ -876,9 +970,6 @@ Inductive DefEq : Ctx -> tm -> tm -> tm -> Prop :=
     HasType C N T ->
     Conv M N ->
     DefEq C M N T
-| eq_sym C M N T :
-    DefEq C M N T ->
-    DefEq C N M T
 | eq_trans C M N P T :
     DefEq C M N T ->
     DefEq C N P T ->
@@ -888,44 +979,85 @@ Inductive DefEq : Ctx -> tm -> tm -> tm -> Prop :=
     Cumul C A B ->
     HasType C B (tm_univ s) ->
     DefEq C M N B
-| eq_eta C c M B :
+| eq_eta_dir C c M B (forward : bool) :
     H_cell c = 0 ->
     c_role c = 2 ->
     HasType C M (c |> B) ->
-    DefEq C (eta_expand c M) M (c |> B)
-| eq_body C c M M' T U :
-    HasType C (c |> M) T ->
-    HasType C (c |> M') T ->
+    DefEq C (if forward then eta_expand c M else M)
+            (if forward then M else eta_expand c M) (c |> B)
+| eq_frame C f M N T U :
+    frame_ok f ->
+    HasType C (frame_fill f M) T ->
+    HasType C (frame_fill f N) T ->
+    DefEq (frame_ctx f C) M N U ->
+    DefEq C (frame_fill f M) (frame_fill f N) T.
+
+Lemma eq_eta C c M B :
+    H_cell c = 0 -> c_role c = 2 -> HasType C M (c |> B) ->
+    DefEq C (eta_expand c M) M (c |> B).
+Proof. exact (eq_eta_dir C c M B true). Qed.
+
+Lemma eq_sym C M N T : DefEq C M N T -> DefEq C N M T.
+Proof.
+  induction 1.
+  - apply eq_conv; auto. destruct H1 as [HM [HN [w [Hw [Hmw Hnw]]]]].
+    repeat split; auto; exists w; auto.
+  - eauto using eq_trans.
+  - eauto using eq_cumul.
+  - destruct forward; [exact (eq_eta_dir C c M B false H H0 H1) |
+                       exact (eq_eta_dir C c M B true H H0 H1)].
+  - eauto using eq_frame.
+Qed.
+
+Lemma eq_body C c M M' T U :
+    HasType C (c |> M) T -> HasType C (c |> M') T ->
     DefEq (step_ctx c C) M M' U ->
-    DefEq C (c |> M) (c |> M') T
-| eq_arg C c a a' M T U :
-    c_ds c = 0%Z ->
-    c_args c = [a] ->
+    DefEq C (c |> M) (c |> M') T.
+Proof. exact (eq_frame C (c, None) M M' T U I). Qed.
+
+Lemma eq_arg C c a a' M T U :
+    c_ds c = 0%Z -> c_args c = [a] ->
     HasType C (c |> M) T ->
     HasType C (with_args [a'] c |> M) T ->
     DefEq C a a' U ->
     DefEq C (c |> M) (with_args [a'] c |> M) T.
+Proof.
+  intros Hd Ha HL HR HE.
+  assert (Ec : with_args [a] c = c).
+  { destruct c; simpl in *; subst; reflexivity. }
+  pose proof (eq_frame C (c, Some M) a a' T U Hd) as Hf.
+  change (HasType C (with_args [a] c |> M) T ->
+    HasType C (with_args [a'] c |> M) T -> DefEq C a a' U ->
+    DefEq C (with_args [a] c |> M) (with_args [a'] c |> M) T) in Hf.
+  rewrite Ec in Hf; exact (Hf HL HR HE).
+Qed.
 
 (** ** 8. Mixed Stage/Term Spine Telescopes & Kernel Sanity Proofs *)
 
 Lemma wfctx_lengths C :
   WfCtx C -> length (ctx_Sg C) = ctx_m C /\ length (ctx_Dl C) = ctx_n C.
 Proof.
-  induction 1 as [is_b it_b | rs rt C0 Hm Hn HWf IHWf
-                 | C0 c s HWf IHWf Hm Hn HDom | C0 c s HWf IHWf HDom].
+  induction 1 as [is_b it_b | C0 c s rs rt HWf IHWf Hm Hn HDom
+                 | C0 c s HWf IHWf HDom].
   - simpl; split; reflexivity.
-  - simpl; exact IHWf.
-  - destruct HDom; simpl; exact IHWf.
-  - destruct IHWf as [HSg HDl]; destruct HDom; simpl;
+  - inversion HDom; subst; simpl; exact IHWf.
+  - destruct IHWf as [HSg HDl]; inversion HDom; subst; simpl;
       [rewrite length_map |]; split; lia.
 Qed.
+
+Lemma check_typing_wfctx :
+  (forall C, WfCtx C -> WfCtx C) /\
+  (forall C c q, Check C c q -> WfCtx C) /\
+  (forall C M T, HasType C M T -> WfCtx C).
+Proof. apply kernel_ind; intros; eauto using ctx_emp, ctx_free_pad, ctx_local. Qed.
 
 Lemma typing_wfctx :
   (forall C M T, HasType C M T -> WfCtx C) /\
   (forall C c s, WfDom C c s -> WfCtx C) /\
   (forall C P c, WfArg C P c -> WfCtx C).
 Proof.
-  apply typing_ind; intros; assumption.
+  destruct check_typing_wfctx as [_ [HC HT]]; repeat split; intros;
+    eauto using HT, HC.
 Qed.
 
 Lemma hastype_wfctx C M T : HasType C M T -> WfCtx C.
@@ -969,7 +1101,7 @@ Proof.
     pose proof (stage_coord_wf C x Hx); destruct x; simpl in *; subst; reflexivity.
 Qed.
 
-(** 2-Rule [WfSpine] typing arbitrarily interleaved stage and term telescopes *)
+(** Structural [WfSpine] typing arbitrarily interleaved stage and term telescopes *)
 Fixpoint push_spine (cs : list (Cell tm)) (C : Ctx) : Ctx :=
   match cs with
   | [] => C
@@ -994,16 +1126,19 @@ Fixpoint lam_spine (cs : list (Cell tm)) (M : tm) : tm :=
   | c :: rest => with_role 1 c |> lam_spine rest M
   end.
 
-Inductive WfSpine : Ctx -> list (Cell tm) -> Coord -> Prop :=
-| sp_nil C s :
-    WfCtx C ->
-    StageWf C s ->
-    WfSpine C [] s
-| sp_cons C c cs s_dom s :
-    WfDom C c s_dom ->
-    StageLe C s_dom s ->
+Fixpoint WfSpine (C : Ctx) (cs : list (Cell tm)) (s : Coord) : Prop :=
+  match cs with
+  | [] => WfCtx C /\ StageWf C s
+  | c :: rest => exists s_dom, WfDom C c s_dom /\ StageLe C s_dom s /\
+      WfSpine (push_local c C) rest (lift_coord_stg (Z.to_nat (c_ds c)) 0 s)
+  end.
+
+Lemma sp_nil C s : WfCtx C -> StageWf C s -> WfSpine C [] s.
+Proof. simpl; auto. Qed.
+Lemma sp_cons C c cs s_dom s : WfDom C c s_dom -> StageLe C s_dom s ->
     WfSpine (push_local c C) cs (lift_coord_stg (Z.to_nat (c_ds c)) 0 s) ->
     WfSpine C (c :: cs) s.
+Proof. simpl; intros; eauto. Qed.
 
 Lemma lift_univ_stg delta s :
   lift 2 delta 0 (tm_univ s) = tm_univ (lift_coord_stg delta 0 s).
@@ -1017,10 +1152,11 @@ Theorem hastype_pi_spine C cs s B :
   HasType (push_spine cs C) B (tm_univ (lift_spine_stg cs s)) ->
   HasType C (pi_spine cs B) (tm_univ s).
 Proof.
-  intros H; revert B; induction H as [C0 s0 Hw Hs | C0 c cs0 s_dom s0 Hdom Hle Hsp IH];
-    intros B HB; simpl in *; [exact HB |].
+  revert C s B; induction cs as [|c cs IH]; intros C s B H HB;
+    simpl in *; [exact HB |].
+  destruct H as [s_dom [Hdom [Hle Hsp]]].
   eapply h_pi; [exact Hdom | exact Hle |].
-  rewrite lift_univ_stg; exact (IH B HB).
+  rewrite lift_univ_stg; eapply IH; eauto.
 Qed.
 
 Theorem hastype_lam_spine C cs s B M :
@@ -1029,9 +1165,10 @@ Theorem hastype_lam_spine C cs s B M :
   HasType (push_spine cs C) M B ->
   HasType C (lam_spine cs M) (pi_spine cs B).
 Proof.
-  intros H; revert B M; induction H as [C0 s0 Hw Hs | C0 c cs0 s_dom s0 Hdom Hle Hsp IH];
-    intros B M HB HM; simpl in *; [exact HM |].
-  eapply h_lam; [exact Hdom | exact (hastype_pi_spine _ _ _ _ Hsp HB) | exact (IH B M HB HM)].
+  revert C s B M; induction cs as [|c cs IH]; intros C s B M H HB HM;
+    simpl in *; [exact HM |].
+  destruct H as [s_dom [Hdom [Hle Hsp]]].
+  eapply h_lam; [exact Hdom | exact (hastype_pi_spine _ _ _ _ Hsp HB) | eapply IH; eauto].
 Qed.
 
 (** ** 9. Derivability of Specialized Typing, Congruence, and Eta Rules *)
@@ -1113,7 +1250,7 @@ Section DerivedDefEq.
   Theorem defeq_typed C M N T :
     DefEq C M N T -> HasType C M T /\ HasType C N T.
   Proof.
-    induction 1; intuition eauto using ty_cumul.
+    induction 1; try (destruct forward); intuition eauto using ty_cumul.
   Qed.
 
   Lemma eq_decl_lam_derived C A A' B M M' sa sb :

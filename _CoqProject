@@ -4,3 +4,4 @@ theories/CoreSpec.v
 theories/ScopeSub.v
 theories/Confluence.v
 theories/Issue1Regression.v
+theories/KernelEquivalence.v

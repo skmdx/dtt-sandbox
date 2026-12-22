@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - 'ci/rocq-check-ce5d063'
+      - 'ci/rocq-minimal-kernel'
   workflow_dispatch:
 permissions:
   contents: read
@@ -10,6 +11,8 @@ jobs:
   check:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    env:
+      ROCQ_IMAGE: rocq/rocq-prover@sha256:9a1e969649a3cc3c6f310d5be5a842e2187384560337c6c0807aba9f8565efba
     steps:
       - name: Checkout SHA-256 repository
         shell: bash
@@ -19,35 +22,57 @@ jobs:
           git fetch --no-tags --depth=1 origin "$GITHUB_REF"
           git checkout --detach FETCH_HEAD
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-      - name: Identify source and Rocq image
+      - name: Identify source and pinned Rocq image
         run: |
           git rev-parse HEAD
-          docker pull rocq/rocq-prover:9.1
-          docker image inspect --format '{{index .RepoDigests 0}}' rocq/rocq-prover:9.1
-      - name: Full compilation and standalone kernel check
+          docker pull "$ROCQ_IMAGE"
+          docker image inspect --format '{{index .RepoDigests 0}}' "$ROCQ_IMAGE"
+      - name: Full compilation, kernel and assumption checks
         shell: bash
         run: |
           docker run --rm --network none --entrypoint opam \
-            -v "$PWD:/source:ro" rocq/rocq-prover:9.1 exec -- bash -euc '
+            -v "$PWD:/source:ro" "$ROCQ_IMAGE" exec -- bash -euo pipefail -c '
               work=$(mktemp -d)
               cp -R /source/theories "$work/"
               cp /source/_CoqProject "$work/"
               cd "$work"
               rocq -v
-              for module in CoreSpec ScopeSub Confluence Issue1Regression; do
+              for module in CoreSpec ScopeSub Confluence Issue1Regression KernelEquivalence; do
                 echo "=== COMPILE: $module ==="
                 rocq c -Q theories VTape "theories/$module.v"
               done
               echo "=== STANDALONE KERNEL CHECK ==="
-              rocq check -silent -o -Q theories VTape VTape.CoreSpec VTape.ScopeSub VTape.Confluence VTape.Issue1Regression
+              rocq check -silent -o -Q theories VTape VTape.CoreSpec VTape.ScopeSub VTape.Confluence VTape.Issue1Regression VTape.KernelEquivalence 2>&1 | tee kernel.log
+              for expected in \
+                "* Theory: Set is predicative" \
+                "* Theory: Rewrite rules are not allowed" \
+                "* Axioms: <none>" \
+                "* Constants/Inductives relying on type-in-type: <none>" \
+                "* Constants/Inductives relying on unsafe (co)fixpoints: <none>" \
+                "* Inductives whose positivity is assumed: <none>"; do
+                grep -Fxq "$expected" kernel.log
+              done
               echo "=== NAMED THEOREM ASSUMPTIONS ==="
               cat > ClosureCheck.v <<EOF
-          Require Import VTape.Confluence VTape.Issue1Regression.
+          Require Import VTape.Confluence VTape.Issue1Regression VTape.KernelEquivalence.
           Print Assumptions msteps_confluence.
+          Print Assumptions conv_trans.
+          Print Assumptions conv_decl_pi_inj.
           Print Assumptions lift_reg_S_typed.
           Print Assumptions fixed_S_path_inner_to_U0.
           Print Assumptions fixed_S_path_outer_to_U0.
           Print Assumptions LegacyBuggyModel.legacy_non_confluent.
+          Print Assumptions pstep_equiv.
+          Print Assumptions msteps_equiv.
+          Print Assumptions conv_equiv.
+          Print Assumptions cumul_equiv.
+          Print Assumptions wfctx_equiv.
+          Print Assumptions wfdom_equiv.
+          Print Assumptions wfarg_equiv.
+          Print Assumptions hastype_equiv.
+          Print Assumptions defeq_equiv.
+          Print Assumptions wfspine_equiv.
           EOF
-              rocq c -Q theories VTape ClosureCheck.v
+              rocq c -Q theories VTape ClosureCheck.v 2>&1 | tee closure.log
+              test "$(grep -Fxc "Closed under the global context" closure.log)" -eq 17
             '
