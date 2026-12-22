@@ -76,7 +76,59 @@ Theorem native_closed_strong_normalization sf tf M T :
 `native_closed_head_eval_terminates` は決定的弱頭評価に十分な燃料が
 存在することを保証する。
 
-自由宣言を含むネイティブ文脈一般への拡張は、この時点では別の課題。
+第1段階では自由宣言を含むネイティブ文脈一般への拡張は別の課題だった。
 `NativeFreeStageClosure.v` で自由ステージをリテラル値へ代入する
 総性・スコープ保存を証明したものの、任意の自由文脈の型付きSNを
 この定理と混同しない。
+
+
+## 任意のネイティブ文脈への拡張（完成）
+
+`NativeFreeTermEnvironment.v` と補助モジュールは、自由な項宣言の
+型の解釈を意味環境に追加した。自由項変数は中立変数として候補に属し、
+自由宣言・局所宣言の拡張やシール射影を保つ。
+`NativeFreeTermSN{Def,Introduction,Fundamental}.v` で全11規則の相互帰納を
+この意味環境に対して実行し、自由ステージ宣言がない任意の文脈
+（自由項宣言を含む）で SN を証明した。
+
+`NativeFreeStageEvaluation.v` は、固定されたステージ評価 F に従い
+自由ステージを序数リテラルに変換する全域の構造的写像を定義する。
+局所引き上げ・代入、スコープ、並列簡約・変換の保存に加え、
+真正な一縮約（シール越しβ shortcut は直接縮約に分解）を保存するので、
+評価後の項の強正規化性を元の項へ反映できる。
+
+`NativeFreeStageTyping.v` では整形式文脈に存在する有効ステージ評価を
+固定し、自由ステージ宣言を消して全宣言のステージ表現をリテラルに
+評価した文脈へ、元の型付けを移送する。文脈のカーソル、自由項宣言、
+局所の両軸、シール射影、ステージ区間充足・順序・累積を扱う。
+
+両者を `NativeSNFull.v` で合成し、最終的に以下の無条件定理を得た。
+
+```coq
+Theorem native_strong_normalization C M T :
+  HasType C M T -> ContractSN M.
+```
+
+追加の仮定、自由宣言に関する制限、外部評価入力はない。F は
+整形式文脈のステージ評価の存在定理により内部で選ぶ。
+
+さらに次の系も証明した。
+
+- `native_no_infinite_reduction`：任意の型付き項から始まる真正縮約の
+  無限列は存在しない。
+- `native_strict_parallel_normalization`：前後が異なる並列簡約の SN。
+- `native_typed_no_self_contraction`：型付き項に真正の自己縮約はない。
+- `native_head_eval_terminates`：決定的弱頭評価器に十分な燃料が存在。
+- `contract_eval`：真正縮約の有限な後続列挙を使う決定的な全正規化器。
+  `native_full_eval_terminates` で任意の型付き項に成功する燃料が
+  存在し、`contract_eval_sound` で成功時の縮約列と全正規性を保証する。
+- `native_full_normal_form` と `native_unique_full_normal_form`：
+  真正縮約による全正規形の存在および合流性を用いた一意性。
+
+ここで証明した SN は真正のβ縮約・シール消去とそのすべての文脈閉包の
+関係 `Contract1` に関するものであり、反射的な `Step` 自体の accessibility
+ではない。既存の型付けにおける変換は β 系で、別の型付き等式
+`DefEq` のη拡張を縮約として追加していない。
+一般の subject reduction はここでは独立の未主張定理であり、SN 証明は
+それを前提にしていない。無矛盾性は本ノート前半の明示的な
+偽型の非可住性として独立に成立する。

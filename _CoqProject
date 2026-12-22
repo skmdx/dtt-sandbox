@@ -75,3 +75,11 @@ theories/SurfaceStrongNormalization.v
 theories/SurfaceOpenSubstitution.v
 theories/SurfaceStrongReducibility.v
 theories/SurfaceStrongFundamental.v
+theories/NativeFreeStageEvaluation.v
+theories/NativeFreeStageTyping.v
+theories/NativeFreeTermEnvironment.v
+theories/NativeFreeTermEnvironmentHelpers.v
+theories/NativeFreeTermSNDef.v
+theories/NativeFreeTermSNIntroduction.v
+theories/NativeFreeTermSNFundamental.v
+theories/NativeSNFull.v
