@@ -1,13 +1,18 @@
-(** * Algebraic syntax. The arithmetic tape is retained as a reference
-    representation. No packed codes or independent header flags are stored. *)
+(** * Standalone algebraic syntax and affine coordinates. *)
 From Stdlib Require Import List Arith Lia ZArith Bool.
-From VTape Require Import CoreSpec AlgebraicScope.
+From VTape Require Import AlgebraicScope.
 Import ListNotations.
 
 Module Algebraic.
-Module O := CoreSpec.
+Record D := mkD { d_val : Z }.
+Definition d0 : D := mkD 0%Z.
+Definition d_shift (x : D) (k : Z) : D := mkD (d_val x + k)%Z.
+Definition d_diff (y x : D) : Z := (d_val y - d_val x)%Z.
+Definition d_lt (x y : D) : Prop := (0 < d_diff y x)%Z.
+Definition d_le (x y : D) : Prop := (0 <= d_diff y x)%Z.
+Definition d_eqb (x y : D) : bool := Z.eqb (d_diff x y) 0%Z.
 
-Inductive Ref := FVar (x : O.D) | BVar (i : nat).
+Inductive Ref := FVar (x : D) | BVar (i : nat).
 Inductive StageBase := Ordinal (tier : nat) | StageVar (v : Ref).
 Record StageExpr := mkStage { base : StageBase; offset : nat }.
 Inductive StageUse := Atom | Universe.
@@ -30,83 +35,6 @@ Definition same_header {T U} (c : Cell T) (d : Cell U) : Prop :=
   shape c = shape d.
 Lemma with_args_header {T} (c : Cell T) xs : same_header c (with_args xs c).
 Proof. reflexivity. Qed.
-
-Definition stage_atom (s : StageExpr) : O.Coord :=
-  match base s with
-  | Ordinal n => O.c_ord n (offset s)
-  | StageVar (FVar x) => O.c_fstg x (offset s)
-  | StageVar (BVar i) => O.c_bstg i (offset s)
-  end.
-Definition erase_coord (c : Coord) : O.Coord :=
-  match c with
-  | StageCoord Atom s => stage_atom s
-  | StageCoord Universe s => O.c_univ (stage_atom s)
-  | TermCoord (FVar x) => O.c_ftm x
-  | TermCoord (BVar i) => O.c_btm i
-  end.
-Definition read_stage (h : O.Coord) : StageExpr :=
-  mkStage
-    (match O.co_axis h with
-     | 0 => Ordinal (Z.to_nat (O.co_index h))
-     | 1 => StageVar (FVar (O.mkD (O.co_index h)))
-     | _ => StageVar (BVar (Z.to_nat (O.co_index h)))
-     end) (O.co_offset h).
-Definition read_coord (h : O.Coord) : Coord :=
-  match O.co_sort h with
-  | 2 => TermCoord
-      (if Nat.eqb (O.co_axis h) 3
-       then FVar (O.mkD (O.co_index h)) else BVar (Z.to_nat (O.co_index h)))
-  | 1 => StageCoord Universe (read_stage h)
-  | _ => StageCoord Atom (read_stage h)
-  end.
-
-Definition role_num (r : Role) : nat := match r with Lambda => 1 | Pi => 2 end.
-Definition erase_header {T} (s : Shape) (xs : list T) : O.Cell T :=
-  O.mkCell (role_num (role s))
-    (bit (keep (shape_action s) (Free Stage)))
-    (bit (keep (shape_action s) (Local Stage)))
-    (bit (keep (shape_action s) (Free Term)))
-    (bit (keep (shape_action s) (Local Term)))
-    (charge s Stage) (charge s Term) (bit (limit_flag s)) xs.
-Definition read_shape {T} (c : O.Cell T) : Shape :=
-  if O.is_seal_b c then
-    Seal (if Nat.eqb (O.c_k1 c) 0 then None
-          else Some (Nat.eqb (O.c_k2 c) 1, Nat.eqb (O.c_k3 c) 1))
-  else if O.is_neg_b c then
-    Negative (if Z.eqb (O.c_ds c) (-1)%Z then Stage else Term)
-  else
-    Positive (if Z.eqb (O.c_ds c) 1%Z
-              then Stg (Nat.eqb (O.c_lim c) 1) else Trm)
-             (if Nat.eqb (O.c_role c) 2 then Pi else Lambda).
-
-Fixpoint erase (t : tm) : O.tm :=
-  let fix go_args (xs : list tm) : list O.tm :=
-    match xs with [] => [] | x :: rest => erase x :: go_args rest end in
-  let fix go_cells (cs : list (Cell tm)) : list (O.Cell O.tm) :=
-    match cs with [] => [] | c :: rest =>
-      erase_header (shape c) (go_args (args c)) :: go_cells rest end in
-  match t with Node cs hd => O.Node (go_cells cs) (erase_coord hd) end.
-
-(** Total structural reader; a public checked import below rejects malformed
-    arithmetic values. The reader is not a bijection on invalid old syntax. *)
-Fixpoint read (t : O.tm) : tm :=
-  let fix go_args (xs : list O.tm) : list tm :=
-    match xs with [] => [] | x :: rest => read x :: go_args rest end in
-  let fix go_cells (cs : list (O.Cell O.tm)) : list (Cell tm) :=
-    match cs with [] => [] | c :: rest =>
-      mkCell (read_shape c) (go_args (O.c_args c)) :: go_cells rest end in
-  match t with O.Node cs hd => Node (go_cells cs) (read_coord hd) end.
-
-Lemma erase_prepend c t :
-    erase (c |>> t) = (O.prepend_cell (erase_header (shape c) (map erase (args c))) (erase t)).
-Proof.
-  destruct t; reflexivity.
-Qed.
-Lemma read_prepend c t :
-    read (O.prepend_cell c t) = (mkCell (read_shape c) (map read (O.c_args c)) |>> read t).
-Proof.
-  destruct t; reflexivity.
-Qed.
 
 Section TapeInduction.
   Variable P : tm -> Prop.
@@ -145,5 +73,26 @@ Definition cell_stage r lim up lows : Cell tm :=
 Definition cell_term r A : Cell tm := mkCell (Positive Trm r) [A].
 Definition cell_apply a P : Cell tm := mkCell (Negative a) [P].
 Definition cell_seal m : Cell tm := mkCell (Seal m) [].
+
+Record Layer (A : Type) := mkLayer {
+  free_decls : list (D * A);
+  next_free : D;
+  local_decls : list A
+}.
+Arguments mkLayer {A}.
+Arguments free_decls {A}.
+Arguments next_free {A}.
+Arguments local_decls {A}.
+Record StageDecl := mkDecl {
+  limiting : bool;
+  upper : StageExpr;
+  lowers : list StageExpr
+}.
+Record Context := mkContext {
+  stages : Layer StageDecl;
+  terms : Layer tm
+}.
+
+Inductive Domain := StageDomain (d : StageDecl) | TermDomain (A : tm).
 
 End Algebraic.

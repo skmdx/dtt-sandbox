@@ -1,12 +1,17 @@
 -Q theories VTape
 
+theories/AlgebraicScope.v
+theories/AlgebraicSyntax.v
+theories/AlgebraicKernel.v
+theories/AlgebraicRegression.v
 theories/CoreSpec.v
 theories/ScopeSub.v
 theories/Confluence.v
 theories/Issue1Regression.v
 theories/KernelEquivalence.v
-theories/AlgebraicScope.v
-theories/AlgebraicSyntax.v
+theories/AlgebraicEncoding.v
 theories/AlgebraicEquivalence.v
-theories/AlgebraicKernel.v
-theories/AlgebraicRegression.v
+theories/AlgebraicBridge.v
+theories/AlgebraicBridgeRegression.v
+theories/NativeOperationsEquivalence.v
+theories/NativeKernelEquivalence.v

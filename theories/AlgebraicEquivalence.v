@@ -2,8 +2,8 @@
     The arithmetic implementation is an independent reference; malformed
     records are not silently accepted by the algebraic import. *)
 From Stdlib Require Import List Arith Lia ZArith Bool.
-From VTape Require Import ScopeSub AlgebraicScope AlgebraicSyntax.
-Import ListNotations Algebraic.
+From VTape Require Import ScopeSub AlgebraicScope AlgebraicSyntax AlgebraicEncoding.
+Import ListNotations Algebraic Encoding.
 Local Infix "|>>" := Algebraic.prepend (at level 60, right associativity).
 
 Lemma read_coord_erase h : read_coord (erase_coord h) = h.
@@ -31,19 +31,19 @@ Proof.
     assert (En : O.co_axis h = 0 \/ O.co_axis h = 2 -> (0 <= O.co_index h)%Z)
       by (intros [E|E]; apply H_coord_even_nonneg; auto).
     destruct h as [s a i off]; simpl in *; subst s;
-      destruct Ha as [-> | [-> | ->]]; unfold read_coord, read_stage, erase_coord, stage_atom, O.c_ord, O.c_fstg, O.c_bstg, O.c_univ, O.c_ftm, O.c_btm;
+      destruct Ha as [-> | [-> | ->]]; unfold read_coord, read_stage, erase_coord, stage_atom, O.c_ord, O.c_fstg, O.c_bstg, O.c_univ, O.c_ftm, O.c_btm, erase_D;
       simpl; try rewrite Z2Nat.id by (apply En; auto); reflexivity.
   - pose proof (H_coord_stage_axes h H (or_intror Hs)) as Ha.
     assert (En : O.co_axis h = 0 \/ O.co_axis h = 2 -> (0 <= O.co_index h)%Z)
       by (intros [E|E]; apply H_coord_even_nonneg; auto).
     destruct h as [s a i off]; simpl in *; subst s;
-      destruct Ha as [-> | [-> | ->]]; unfold read_coord, read_stage, erase_coord, stage_atom, O.c_ord, O.c_fstg, O.c_bstg, O.c_univ, O.c_ftm, O.c_btm;
+      destruct Ha as [-> | [-> | ->]]; unfold read_coord, read_stage, erase_coord, stage_atom, O.c_ord, O.c_fstg, O.c_bstg, O.c_univ, O.c_ftm, O.c_btm, erase_D;
       simpl; try rewrite Z2Nat.id by (apply En; auto); reflexivity.
   - pose proof (H_coord_tm_axes h H Hs) as [Ha Ho].
     assert (En : O.co_axis h = 4 -> (0 <= O.co_index h)%Z)
       by (intros E; apply H_coord_even_nonneg; auto).
     destruct h as [s a i off]; simpl in *; subst s off;
-      destruct Ha as [-> | ->]; unfold read_coord, read_stage, erase_coord, stage_atom, O.c_ord, O.c_fstg, O.c_bstg, O.c_univ, O.c_ftm, O.c_btm;
+      destruct Ha as [-> | ->]; unfold read_coord, read_stage, erase_coord, stage_atom, O.c_ord, O.c_fstg, O.c_bstg, O.c_univ, O.c_ftm, O.c_btm, erase_D;
       simpl; try rewrite Z2Nat.id by (apply En; auto); reflexivity.
 Qed.
 

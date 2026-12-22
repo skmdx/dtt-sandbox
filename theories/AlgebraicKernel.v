@@ -1,8 +1,7 @@
-(** * Native scope and context actions on the algebraic tape.
-    The verified arithmetic judgment kernel is reused via the exact
-    representation isomorphism, not by comparing packed numerical headers. *)
+(** * Independent algebraic kernel. This file imports no numerical tape,
+    erasure, or reference judgment. *)
 From Stdlib Require Import List Arith Lia ZArith Bool.
-From VTape Require Import Confluence AlgebraicScope AlgebraicSyntax AlgebraicEquivalence.
+From VTape Require Export AlgebraicScope AlgebraicSyntax.
 Import ListNotations Algebraic.
 Local Infix "|>>" := Algebraic.prepend (at level 60, right associativity).
 
@@ -51,88 +50,6 @@ Lemma scoped_prepend x c m :
    scoped Term (run_action (shape_action (shape c)) x) m).
 Proof. destruct m; simpl; f_equal; f_equal; induction (args c); simpl; congruence. Qed.
 
-Lemma scope_axis_transition sh x :
-  (run_action (shape_action sh) x (Free Stage) =
-      bit (keep (shape_action sh) (Free Stage)) * x (Free Stage)) /\
-  (run_action (shape_action sh) x (Local Stage) =
-      bit (keep (shape_action sh) (Local Stage)) * x (Local Stage) +
-      Z.to_nat (charge sh Stage)) /\
-  (run_action (shape_action sh) x (Free Term) =
-      bit (keep (shape_action sh) (Free Term)) * x (Free Term)) /\
-  (run_action (shape_action sh) x (Local Term) =
-      bit (keep (shape_action sh) (Local Term)) * x (Local Term) +
-      Z.to_nat (charge sh Term)).
-Proof.
-  destruct sh as [m|b r|a]; [destruct m as [[s t]|]; try destruct s,t |
-    destruct b; destruct r | destruct a]; unfold run_action, shape_action, charge; simpl; repeat split; lia.
-Qed.
-
-Lemma arg_sort_num sh :
-  sort_num (argument_sort sh) = Z.to_nat (charge sh Stage * charge sh Stage).
-Proof. destruct sh as [m|b r|a]; [|destruct b|destruct a]; reflexivity. Qed.
-
-Lemma scope_coord_compat a x h :
-  coord_scoped a x h = true <->
-  O.H_scoped (sort_num a) (x (Free Stage)) (x (Local Stage))
-    (x (Free Term)) (x (Local Term)) (O.Node [] (erase_coord h)) = 0.
-Proof.
-  pose proof (erased_coord_valid h) as Hv.
-  destruct a, h as [[] [[n|[[z]|i]] off]|[[z]|i]];
-    unfold coord_scoped, stage_scoped, ref_scoped, sort_num, erase_coord, stage_atom,
-      O.c_ord, O.c_fstg, O.c_bstg, O.c_univ, O.c_ftm, O.c_btm in *;
-    cbn [O.H_scoped length O.co_sort O.co_axis O.co_index O.co_offset] in *;
-    rewrite Hv; unfold O.H_bound, O.eq_nat_ind; simpl; try rewrite Nat2Z.id;
-    try rewrite Nat.leb_le; try rewrite Nat.ltb_lt; try (intuition lia); destruct (x (Free Stage)), (x (Free Term)); simpl; intuition lia.
-Qed.
-
-Theorem scoped_equiv t : forall a x,
-  scoped a x t = true <->
-  O.H_scoped (sort_num a) (x (Free Stage)) (x (Local Stage))
-    (x (Free Term)) (x (Local Term)) (erase t) = 0.
-Proof.
-  induction t as [hd|c m IHargs IHm] using Algebraic.tape_ind; intros a x.
-  - exact (scope_coord_compat a x hd).
-  - destruct a.
-    + rewrite erase_prepend.
-      split.
-      * destruct m; discriminate.
-      * intros H.
-        destruct (H_scoped_stage_inv _ _ _ _ _ _ eq_refl H) as [h [E _]].
-        destruct (erase m); discriminate.
-    + rewrite scoped_prepend, erase_prepend.
-      cbn [sort_num].
-      rewrite H_scoped_prepend.
-      pose proof (scope_axis_transition (shape c) x) as [E1 [E2 [E3 E4]]].
-      rewrite andb_true_iff, andb_true_iff.
-      rewrite (IHm Term (run_action (shape_action (shape c)) x)).
-      cbn [sort_num] in *; rewrite E1, E2, E3, E4.
-      assert (Eh : O.H_cell (erase_header (shape c) (map erase (args c))) = 0 <->
-                    arity_ok (shape c) (length (args c)) = true).
-      { rewrite header_arity_equiv, length_map; reflexivity. }
-      pose proof (H_scoped_list_iff
-        (sort_num (argument_sort (shape c))) (x (Free Stage)) (x (Local Stage))
-        (x (Free Term)) (x (Local Term)) (map erase (args c))) as El.
-      assert (Ea : forallb (scoped (argument_sort (shape c)) x) (args c) = true <->
-        H_scoped_list (sort_num (argument_sort (shape c))) (x (Free Stage)) (x (Local Stage))
-          (x (Free Term)) (x (Local Term)) (map erase (args c)) = 0).
-      { rewrite El, forallb_forall, Forall_forall. rewrite Forall_forall in IHargs.
-        split; intros H u Hu.
-        - apply in_map_iff in Hu as [v [<- Hv]]; apply (IHargs v Hv); auto.
-        - apply (IHargs u Hu); apply H, in_map; auto. }
-      cbn [erase_header O.c_k1 O.c_k2 O.c_k3 O.c_k4 O.c_ds O.c_dt O.c_args].
-      rewrite <- arg_sort_num.
-      rewrite <- Eh, Ea.
-      lia.
-Qed.
-
-Theorem raw_wf_equiv t : raw_wf t <-> O.wf_raw (erase t).
-Proof.
-  unfold raw_wf, O.wf_raw; split; intros [m [n H]]; exists m,n;
-    [apply (scoped_equiv t Term (depth4 1 m 1 n)) in H |
-     apply (scoped_equiv t Term (depth4 1 m 1 n))]; exact H.
-Qed.
-
-(** Lifting is a native fold over the same projection and increment action. *)
 Definition lift_ref (amount cutoff : nat) (v : Ref) : Ref :=
   match v with
   | FVar _ => v
@@ -177,93 +94,16 @@ Proof.
   rewrite E; destruct (keep (shape_action (shape c)) (Local a)); reflexivity.
 Qed.
 
-Lemma lift_leaf_compat a amount cutoff h :
-  erase (Node [] (lift_coord a amount cutoff h)) =
-  O.lift (axis_num a) amount cutoff (erase (Node [] h)).
-Proof.
-  destruct a, h as [[] [[n|[[z]|i]] off]|[[z]|i]];
-    unfold lift_coord, lift_stage, lift_ref, axis_num, erase_coord, stage_atom,
-      O.c_ord, O.c_fstg, O.c_bstg, O.c_univ, O.c_ftm, O.c_btm;
-    cbn [erase base offset O.lift O.co_axis O.co_index O.co_sort O.co_offset Nat.eqb];
-    try reflexivity.
-  all: assert (EZ : Z.leb (Z.of_nat cutoff) (Z.of_nat i) = Nat.leb cutoff i)
-    by (destruct (Nat.leb cutoff i) eqn:EN; [apply Nat.leb_le in EN; apply Z.leb_le; lia |
-       apply Nat.leb_gt in EN; apply Z.leb_gt; lia]).
-  all: unfold erase_coord, stage_atom, O.c_bstg, O.c_btm, O.c_univ; simpl; rewrite EZ; destruct (Nat.leb cutoff i); simpl; try rewrite Nat2Z.inj_add; reflexivity.
-Qed.
-
-Lemma header_mask a {T} sh (xs : list T) :
-  O.cell_mask (axis_num a) (erase_header sh xs) =
-    bit (keep (shape_action sh) (Local a)).
-Proof. destruct a; [rewrite cell_mask_2|rewrite cell_mask_4]; reflexivity. Qed.
-Lemma header_delta a {T} sh (xs : list T) :
-  O.cell_delta (axis_num a) (erase_header sh xs) =
-    increment (shape_action sh) (Local a).
-Proof.
-  destruct a, sh as [m|b r|a]; try destruct a; try destruct b;
-    try destruct m as [[s t]|]; reflexivity.
-Qed.
-
-Theorem lift_erase t : forall a amount cutoff,
-  erase (lift a amount cutoff t) = O.lift (axis_num a) amount cutoff (erase t).
-Proof.
-  induction t as [hd|c m IHargs IHm] using Algebraic.tape_ind; intros a amount cutoff.
-  - exact (lift_leaf_compat a amount cutoff hd).
-  - rewrite lift_prepend_native, !erase_prepend, lift_prepend.
-    cbn [Algebraic.with_args args shape].
-    assert (E : map erase (map (lift a amount cutoff) (args c)) =
-                map (O.lift (axis_num a) amount cutoff) (map erase (args c))).
-    { rewrite !map_map; apply map_ext_in; intros u Hu.
-      rewrite Forall_forall in IHargs; apply (IHargs u Hu). }
-    rewrite E, header_mask, header_delta.
-    destruct (keep (shape_action (shape c)) (Local a)); simpl;
-      [rewrite IHm|]; reflexivity.
-Qed.
-
-(** Six independent fields, grouped into two equally structured layers. *)
-Record Layer (A : Type) := mkLayer {
-  free_decls : list (O.D * A);
-  next_free : O.D;
-  local_decls : list A
-}.
-Arguments mkLayer {A}.
-Arguments free_decls {A}.
-Arguments next_free {A}.
-Arguments local_decls {A}.
-Record StageDecl := mkDecl {
-  limiting : bool;
-  upper : StageExpr;
-  lowers : list StageExpr
-}.
-Record Context := mkContext {
-  stages : Layer StageDecl;
-  terms : Layer tm
-}.
 Definition depth_stage (C : Context) := length (local_decls (stages C)).
 Definition depth_term (C : Context) := length (local_decls (terms C)).
-Definition erase_decl d : O.StageDecl :=
-  O.mkStageDecl (bit (limiting d)) (stage_atom (upper d)) (map stage_atom (lowers d)).
-Definition erase_free {T U} (f : T -> U) (xs : list (O.D * T)) : list (O.D * U) :=
-  map (fun p => (fst p, f (snd p))) xs.
-Definition erase_ctx C : O.Ctx :=
-  O.mkCtx (erase_free erase_decl (free_decls (stages C))) (next_free (stages C))
-    (map erase_decl (local_decls (stages C))) (depth_stage C)
-    (erase_free erase (free_decls (terms C))) (next_free (terms C))
-    (map erase (local_decls (terms C))) (depth_term C).
-
-Definition emp_ctx (s t : O.D) : Context :=
+Definition emp_ctx (s t : D) : Context :=
   mkContext (mkLayer [] s []) (mkLayer [] t []).
 Definition pad_layer {A} k (l : Layer A) : Layer A :=
-  mkLayer (free_decls l) (O.d_shift (next_free l) (Z.of_nat k)) (local_decls l).
+  mkLayer (free_decls l) (d_shift (next_free l) (Z.of_nat k)) (local_decls l).
 Definition pad_ctx rs rt C := mkContext (pad_layer rs (stages C)) (pad_layer rt (terms C)).
-Theorem erase_pad rs rt C : erase_ctx (pad_ctx rs rt C) = O.pad_ctx rs rt (erase_ctx C).
-Proof. reflexivity. Qed.
-Theorem erase_emp s t : erase_ctx (emp_ctx s t) = O.emp_ctx s t.
-Proof. reflexivity. Qed.
-
 Definition project_layer {A} (kf kl : bool) (l : Layer A) : Layer A :=
   mkLayer (if kf then free_decls l else [])
-          (if kf then next_free l else O.d0)
+          (if kf then next_free l else d0)
           (if kl then local_decls l else []).
 Definition project_ctx (sh : Shape) C : Context :=
   match sh with
@@ -272,62 +112,166 @@ Definition project_ctx (sh : Shape) C : Context :=
       (project_layer (seal_mask m (Free Term)) (seal_mask m (Local Term)) (terms C))
   | _ => C
   end.
-Theorem project_ctx_erase sh (xs : list O.tm) C :
-  erase_ctx (project_ctx sh C) = O.project_ctx (erase_header sh xs) (erase_ctx C).
+Definition domain_axis (d : Domain) : Axis :=
+  match d with StageDomain _ => Stage | TermDomain _ => Term end.
+Definition domain_cell (r : Role) (d : Domain) : Cell tm :=
+  match d with
+  | StageDomain D => cell_stage r (limiting D) (upper D) (lowers D)
+  | TermDomain A => cell_term r A
+  end.
+Definition append_local {A} (d : A) (l : Layer A) : Layer A :=
+  mkLayer (free_decls l) (next_free l) (d :: local_decls l).
+Definition append_free {A} (d : A) (l : Layer A) : Layer A :=
+  mkLayer ((next_free l,d) :: free_decls l) (d_shift (next_free l) 1%Z) (local_decls l).
+Definition map_local {A} (f : A -> A) (l : Layer A) : Layer A :=
+  mkLayer (free_decls l) (next_free l) (map f (local_decls l)).
+Definition push_local (d : Domain) C :=
+  match d with
+  | StageDomain D => mkContext (append_local D (stages C)) (map_local (lift Stage 1 0) (terms C))
+  | TermDomain A => mkContext (stages C) (append_local A (terms C))
+  end.
+Definition push_free (d : Domain) C :=
+  match d with
+  | StageDomain D => mkContext (append_free D (stages C)) (terms C)
+  | TermDomain A => mkContext (stages C) (append_free A (terms C))
+  end.
+
+Theorem seal_projection_compose m n C :
+  project_ctx (Seal m) (project_ctx (Seal n) C) = project_ctx (Seal (meet_seal m n)) C.
+Proof. destruct m as [[p q]|],n as [[r s]|]; try destruct p,q; try destruct r,s; reflexivity. Qed.
+
+(** A uniform scoped edit: branch terms inherit the input state;
+    the continuation receives the cell's scope action or is skipped. *)
+Definition bind_opt {A B} (x : option A) (f : A -> option B) : option B :=
+  match x with Some v => f v | None => None end.
+Fixpoint map_opt {A B} (f : A -> option B) (xs : list A) : option (list B) :=
+  match xs with
+  | [] => Some []
+  | x::rest => bind_opt (f x) (fun y => option_map (cons y) (map_opt f rest))
+  end.
+Fixpoint edit {S : Type} (advance : Shape -> S -> option S)
+    (leaf : S -> Coord -> option tm) (st : S) (t : tm) : option tm :=
+  let fix go_args (k : S) (xs : list tm) : option (list tm) :=
+    match xs with
+    | [] => Some []
+    | u :: us => bind_opt (edit advance leaf k u)
+                   (fun v => option_map (cons v) (go_args k us))
+    end in
+  let fix go_cells (k : S) (cs : list (Cell tm)) (hd : Coord) : option tm :=
+    match cs with
+    | [] => leaf k hd
+    | c :: rest => bind_opt (go_args k (args c)) (fun xs =>
+        let c' := Algebraic.with_args xs c in
+        match advance (shape c) k with
+        | None => Some (Node (c' :: rest) hd)
+        | Some k' => option_map (Algebraic.prepend c') (go_cells k' rest hd)
+        end)
+    end in
+  match t with Node cs hd => go_cells st cs hd end.
+Lemma edit_prepend {S} (advance : Shape -> S -> option S) leaf st c m :
+  edit advance leaf st (c |>> m) =
+  bind_opt (map_opt (edit advance leaf st) (args c)) (fun xs =>
+    let c' := Algebraic.with_args xs c in
+    match advance (shape c) st with
+    | None => Some (c' |>> m)
+    | Some st' => option_map (Algebraic.prepend c') (edit advance leaf st' m)
+    end).
 Proof.
-  destruct sh as [m|b r|a]; [destruct m as [[s t]|]; try destruct s,t |
-    destruct b; destruct r | destruct a]; reflexivity.
+  destruct m; cbn [Algebraic.prepend edit].
+  assert (E : (fix go_args (k : S) (xs : list tm) : option (list tm) :=
+    match xs with [] => Some [] | u :: us =>
+    bind_opt (edit advance leaf k u) (fun v => option_map (cons v) (go_args k us)) end)
+     st (args c) = map_opt (edit advance leaf st) (args c)).
+  { induction (args c); simpl; [reflexivity|now rewrite IHl]. }
+  rewrite E; reflexivity.
 Qed.
+Definition checked (t : option tm) : option tm :=
+  bind_opt t (fun u => if structuralb u then Some u else None).
+Definition local_index a h : option nat :=
+  match a,h with
+  | Stage, StageCoord _ (mkStage (StageVar (BVar i)) _) | Term, TermCoord (BVar i) => Some i
+  | _, _ => None
+  end.
+Definition set_local_index h i : Coord :=
+  match h with
+  | StageCoord u (mkStage (StageVar (BVar _)) off) =>
+      StageCoord u (mkStage (StageVar (BVar i)) off)
+  | TermCoord (BVar _) => TermCoord (BVar i)
+  | _ => h
+  end.
+Definition free_coord a h : option D :=
+  match a,h with
+  | Stage, StageCoord _ (mkStage (StageVar (FVar x)) _) | Term, TermCoord (FVar x) => Some x
+  | _, _ => None
+  end.
+Definition advance_local a sh cutoff : option nat :=
+  if keep (shape_action sh) (Local a)
+  then Some (cutoff + increment (shape_action sh) (Local a)) else None.
+Definition unlift_leaf a cutoff hd : option tm :=
+  match local_index a hd with
+  | None => Some (Node [] hd)
+  | Some i =>
+      if Nat.ltb i cutoff then Some (Node [] hd)
+      else if Nat.eqb i cutoff then None
+      else Some (Node [] (set_local_index hd (i-1)))
+  end.
+Definition unlift_raw a k t := edit (advance_local a) (unlift_leaf a) k t.
+Definition unlift a k t := checked (unlift_raw a k t).
 
-(** Scope-independent typing predicates are the exact transport of the
-    verified reference rules. This keeps their proof corpus as a reusable
-    implementation rather than introducing a second unverified type system. *)
-Definition WfCtx C := O.WfCtx (erase_ctx C).
-Definition HasType C M T := O.HasType (erase_ctx C) (erase M) (erase T).
-Definition DefEq C M N T := O.DefEq (erase_ctx C) (erase M) (erase N) (erase T).
-Definition Conv M N := O.Conv (erase M) (erase N).
-Definition Cumul C A B := O.Cumul (erase_ctx C) (erase A) (erase B).
+(** Splicing is partial exactly when an old numerical result would have an
+    unrepresentable coordinate. Under the usual compatible sorts it is total. *)
+Definition splice_coord (target replacement : Coord) : option Coord :=
+  match target, replacement with
+  | TermCoord _, _ => Some replacement
+  | StageCoord Atom s, StageCoord u t =>
+      Some (StageCoord u (mkStage (base t) (offset t + offset s)))
+  | StageCoord Atom s, TermCoord _ =>
+      if Nat.eqb (offset s) 0 then Some replacement else None
+  | StageCoord Universe s, StageCoord Atom t =>
+      Some (StageCoord Universe (mkStage (base t) (offset t + offset s)))
+  | _, _ => None
+  end.
+Definition splice hd p : option tm :=
+  match p with Node cs h => option_map (Node cs) (splice_coord hd h) end.
+Definition LocalDepth := (nat * nat)%type.
+Definition advance_sub a sh (k : LocalDepth) : option LocalDepth :=
+  if keep (shape_action sh) (Local a) then
+    let d := run_action (shape_action sh) (depth4 0 (fst k) 0 (snd k)) in
+    Some (d (Local Stage), d (Local Term))
+  else None.
+Definition selected_depth a (k : LocalDepth) :=
+  match a with Stage => fst k | Term => snd k end.
+Definition lift_image a p (k : LocalDepth) :=
+  match a with
+  | Stage => lift Stage (fst k) 0 p
+  | Term => lift Stage (fst k) 0 (lift Term (snd k) 0 p)
+  end.
+Definition sub_leaf a p (k : LocalDepth) hd : option tm :=
+  match local_index a hd with
+  | None => Some (Node [] hd)
+  | Some i =>
+      if Nat.ltb i (selected_depth a k) then Some (Node [] hd)
+      else if Nat.eqb i (selected_depth a k) then splice hd (lift_image a p k)
+      else Some (Node [] (set_local_index hd (i-1)))
+  end.
+Definition sub_at_raw a p d2 d4 t := edit (advance_sub a) (sub_leaf a p) (d2,d4) t.
+Definition sub_at a p d2 d4 t := checked (sub_at_raw a p d2 d4 t).
+Definition sub a p k t :=
+  sub_at a p (if axis_eqb a Stage then k else 0) (if axis_eqb a Term then k else 0) t.
+Definition advance_free a sh (_ : unit) : option unit :=
+  if keep (shape_action sh) (Free a) then Some tt else None.
+Definition free_leaf a rho (_ : unit) hd : option tm :=
+  match free_coord a hd with None => Some (Node [] hd) | Some x => splice hd (rho x) end.
+Definition subst_free_raw a rho t := edit (advance_free a) (free_leaf a rho) tt t.
+Definition subst_free a rho t := checked (subst_free_raw a rho t).
+Definition shift_free a k t :=
+  subst_free a (fun x => match a with
+    | Stage => stage (mkStage (StageVar (FVar (d_shift x k))) 0)
+    | Term => var (FVar (d_shift x k))
+    end) t.
+Definition open_stg x t := sub Stage (stage (mkStage (StageVar (FVar x)) 0)) 0 t.
+Definition open_tm x t := sub Term (var (FVar x)) 0 t.
 
-(** Checked reference operators: invalid raw results are reported as None.
-    In particular arbitrary free substitutions across seals are not asserted
-    to preserve scoped terms. The native lift above avoids this conversion. *)
-Definition unlift a cutoff t : option tm :=
-  match O.unlift (axis_num a) cutoff (erase t) with
-  | Some u => import_checked u | None => None end.
-Definition sub_at a p d2 d4 t : option tm :=
-  import_checked (O.sub_at (axis_num a) (erase p) d2 d4 (erase t)).
-Definition sub a p cutoff t : option tm :=
-  sub_at a p (if axis_eqb a Stage then cutoff else 0)
-             (if axis_eqb a Term then cutoff else 0) t.
-Definition subst_free a rho t : option tm :=
-  import_checked (O.subst_free (match a with Stage => 1 | Term => 3 end)
-    (fun x => erase (rho x)) (erase t)).
-Definition develop t : option tm := import_checked (O.compl (erase t)).
-Definition op_step t : option tm := import_checked (O.op_step (erase t)).
-Theorem sub_at_erase a p d2 d4 t u :
-  sub_at a p d2 d4 t = Some u <->
-  structuralb u = true /\ erase u = O.sub_at (axis_num a) (erase p) d2 d4 (erase t).
-Proof. apply checked_import_exact. Qed.
-Theorem unlift_erase a cutoff t u :
-  unlift a cutoff t = Some u <->
-  structuralb u = true /\ O.unlift (axis_num a) cutoff (erase t) = Some (erase u).
-Proof.
-  unfold unlift; destruct (O.unlift (axis_num a) cutoff (erase t)) as [v|] eqn:E.
-  - rewrite checked_import_exact; split; intros [Hw H]; split; auto;
-      inversion H; auto.
-  - split; [discriminate|intros [_ H]; discriminate].
-Qed.
-
-Lemma sub_erase a p cutoff t u :
-  sub a p cutoff t = Some u <->
-  structuralb u = true /\ erase u = O.sub (axis_num a) (erase p) cutoff (erase t).
-Proof.
-  unfold sub; rewrite sub_at_erase. destruct a; cbn [axis_eqb axis_num];
-    [rewrite sub_2_eq | rewrite sub_4_eq]; reflexivity.
-Qed.
-
-(** Native dipole detection: seals are skipped; only a Lambda of the
-    matching axis is a positive redex. No numeric role/mask comparison. *)
 Fixpoint peel_cells (a : Axis) (cs : list (Cell tm)) (hd : Coord) : option tm :=
   match cs with
   | [] => None
@@ -348,66 +292,11 @@ Lemma peel_prepend a c t :
   | _ => None
   end.
 Proof. destruct t; reflexivity. Qed.
-Theorem peel_erase a t :
-  O.peel_pos (axis_num a) (erase t) = option_map erase (peel a t).
-Proof.
-  induction t as [hd|c m IHargs IHm] using Algebraic.tape_ind.
-  - reflexivity.
-  - rewrite erase_prepend, peel_prepend.
-    unfold O.peel_pos; destruct (erase m) as [cs hd] eqn:E;
-      cbn [O.prepend_cell O.peel_pos_cells].
-    destruct a, (shape c) as [mode|b r|a]; try destruct mode as [[s t]|];
-      try destruct s,t; try destruct b; try destruct limit; try destruct r; try destruct a;
-      try reflexivity; simpl; try rewrite E; try reflexivity; exact IHm.
-Qed.
-
-(** A single target-header construction is shared by all three results.
-    Side branches use the same native scope fold as the outer tape. *)
 Definition side_ok (sh : Shape) (xs : list tm) (m : tm) : Prop :=
   raw_wf m /\
   Forall (fun u => exists i j, scoped (argument_sort sh) (depth4 1 i 1 j) u = true) xs /\
   (is_seal sh = true ->
    exists i, scoped Term (run_action (shape_action sh) (depth4 1 i 1 0)) m = true).
-
-Lemma side_ok_equiv sh xs m :
-  side_ok sh xs m <-> O.cell_subsort_ok (erase_header sh (map erase xs)) (erase m).
-Proof.
-  unfold side_ok, O.cell_subsort_ok.
-  rewrite raw_wf_equiv.
-  cbn [erase_header O.c_ds O.c_args O.c_k1 O.c_k2 O.c_k3].
-  rewrite <- arg_sort_num.
-  assert (Ea : Forall (fun u => exists i j,
-          scoped (argument_sort sh) (depth4 1 i 1 j) u = true) xs <->
-     Forall (fun u => exists i j, O.H_scoped (sort_num (argument_sort sh)) 1 i 1 j u = 0)
-       (map erase xs)).
-  { rewrite !Forall_forall; split; intros H u Hu.
-    - apply in_map_iff in Hu as [v [<- Hv]]; destruct (H v Hv) as [i [j E]].
-      exists i,j; exact (proj1 (scoped_equiv v (argument_sort sh) (depth4 1 i 1 j)) E).
-    - destruct (H (erase u) (in_map erase _ _ Hu)) as [i [j E]].
-      exists i,j; exact (proj2 (scoped_equiv u (argument_sort sh) (depth4 1 i 1 j)) E). }
-  rewrite Ea.
-  assert (Es : (is_seal sh = true ->
-       exists i, scoped Term (run_action (shape_action sh) (depth4 1 i 1 0)) m = true) <->
-    (O.is_seal_b (erase_header sh (map erase xs)) = true ->
-       exists i, O.H_scoped 0 (bit (keep (shape_action sh) (Free Stage)))
-          (bit (keep (shape_action sh) (Local Stage)) * i)
-          (bit (keep (shape_action sh) (Free Term))) 0 (erase m) = 0)).
-  { destruct sh as [s|b r|a].
-    - assert (Eseal : O.is_seal_b (erase_header (Seal s) (map erase xs)) = true)
-        by (destruct s as [[p q]|]; reflexivity).
-      split; intros H _; destruct (H eq_refl) as [i Hi]; exists i.
-      + apply scoped_equiv in Hi.
-        destruct s as [[p q]|]; try destruct p,q;
-          unfold run_action, shape_action, depth4, seal_mask, bit in *;
-          simpl in *; try rewrite !Nat.add_0_r in *; exact Hi.
-      + apply scoped_equiv.
-        destruct s as [[p q]|]; try destruct p,q;
-          unfold run_action, shape_action, depth4, seal_mask, bit in *;
-          simpl in *; try rewrite !Nat.add_0_r in *; exact Hi.
-    - destruct b,r; split; intros H E; discriminate.
-    - destruct a; split; intros H E; discriminate. }
-  tauto.
-Qed.
 
 Definition Result (sh : Shape) (xs ys : list tm) (m m' out : tm) : Prop :=
   out = (mkCell sh ys |>> m') \/
@@ -449,388 +338,235 @@ Section StepInd.
     end.
 End StepInd.
 
-Lemma header_same {T U} sh (xs : list T) (ys : list U) :
-  O.same_header (erase_header sh xs) (erase_header sh ys).
-Proof. unfold O.same_header; repeat split; reflexivity. Qed.
-Lemma header_seal {T} sh (xs : list T) :
-  O.is_seal_b (erase_header sh xs) = is_seal sh.
-Proof. destruct sh as [m|b r|a]; try destruct b; try destruct r; try destruct a; reflexivity. Qed.
-Lemma header_neg {T} a (xs : list T) :
-  O.is_neg_b (erase_header (Negative a) xs) = true.
-Proof. destruct a; reflexivity. Qed.
-Lemma header_neg_axis {T} a (xs : list T) :
-  O.neg_axis (erase_header (Negative a) xs) = axis_num a.
-Proof. destruct a; reflexivity. Qed.
-
-Lemma Forall2_map_both {A B} (S : B -> B -> Prop) (f : A -> B) (xs ys : list A) :
-  Forall2 (fun x y => S (f x) (f y)) xs ys -> Forall2 S (map f xs) (map f ys).
-Proof. induction 1; simpl; constructor; auto. Qed.
-
-Theorem step_sound t u : Step t u -> O.pstep (erase t) (erase u).
-Proof.
-  induction 1 as [h|sh xs ys m m' out Ha Hs Hxy IHxy Hm IHm Hr] using Step_ind_full.
-  - apply O.ps_head, erased_coord_valid.
-  - rewrite erase_prepend; cbn [shape args].
-    apply side_ok_equiv in Hs.
-    assert (HC : O.H_cell (erase_header sh (map erase xs)) = 0).
-    { apply erased_header_valid; now rewrite length_map. }
-    assert (Hargs : Forall2 O.pstep (map erase xs) (map erase ys)).
-    { apply Forall2_map_both; exact IHxy. }
-    destruct Hr as [-> | [[Hs' ->] | Hr]].
-    + rewrite erase_prepend; cbn [shape args]. apply O.ps_cell; auto using header_same.
-    + eapply O.ps_seal_out; eauto. now rewrite header_seal.
-    + destruct Hr as [a [p [p' [b [Es [Ex [Ey [H1 [H2 H3]]]]]]]]]; subst sh xs ys.
-      apply sub_erase in H3 as [_ E].
-      rewrite E.
-      inversion Hargs as [|? ? ? ? Hp Hrest]; subst.
-      rewrite <- (header_neg_axis a (map erase [p])).
-      eapply O.ps_beta with (p := erase p) (p' := erase p') (m' := erase m');
-        try exact HC; try exact Hs; try reflexivity; try apply header_neg; try exact Hp; try exact IHm.
-      * rewrite header_neg_axis, peel_erase. destruct (peel a m); simpl; congruence.
-      * rewrite header_neg_axis, peel_erase, H2; reflexivity.
-Qed.
-
-Lemma side_args_struct c m : O.cell_subsort_ok c m -> Forall wf_struct (O.c_args c).
-Proof.
-  intros [_ [Ha _]]. eapply Forall_impl; [|exact Ha].
-  intros u [i [j Hu]]; eapply H_scoped_wf_struct; exact Hu.
-Qed.
-Lemma read_header_full c m : O.H_cell c = 0 -> O.cell_subsort_ok c m ->
-  erase_header (read_shape c) (map erase (map read (O.c_args c))) = c.
-Proof.
-  intros Hc Hs; rewrite map_map.
-  rewrite (map_id_forall (fun x => erase (read x))).
-  - now apply erase_header_read.
-  - eapply Forall_impl; [|apply side_args_struct with m; exact Hs].
-    intros u; apply erase_read.
-Qed.
-Lemma side_ok_read c m : O.H_cell c = 0 -> O.cell_subsort_ok c m ->
-    side_ok (read_shape c) (map read (O.c_args c)) (read m).
-Proof.
-  intros Hc Hs; apply side_ok_equiv. rewrite (read_header_full c m Hc Hs).
-  rewrite erase_read; [exact Hs| apply wf_raw_wf_struct; exact (proj1 Hs)].
-Qed.
-Lemma arity_read {T} (c : O.Cell T) : O.H_cell c = 0 ->
-  arity_ok (read_shape c) (length (O.c_args c)) = true.
-Proof.
-  intro H; apply erased_header_arity; now rewrite erase_header_read.
-Qed.
-Lemma arity_read_map c : O.H_cell c = 0 ->
-  arity_ok (read_shape c) (length (map read (O.c_args c))) = true.
-Proof. rewrite length_map; apply arity_read. Qed.
-Lemma shape_read_same {T U} (c : O.Cell T) (d : O.Cell U) :
-  O.same_header c d -> read_shape c = read_shape d.
-Proof.
-  intros [Er [K1 [K2 [K3 [K4 [Eds [Edt El]]]]]]].
-  unfold read_shape, O.is_seal_b, O.is_neg_b; now rewrite Er,K1,K2,K3,Eds,Edt,El.
-Qed.
-
-Lemma read_seal_shape {T} (c : O.Cell T) : O.is_seal_b c = true ->
-  is_seal (read_shape c) = true.
-Proof. intro E; unfold read_shape; rewrite E; reflexivity. Qed.
-Definition read_neg_axis {T} (c : O.Cell T) : Axis :=
-  if Z.eqb (O.c_ds c) (-1)%Z then Stage else Term.
-Lemma read_negative_shape {T} (c : O.Cell T) :
-  O.H_cell c = 0 -> O.is_neg_b c = true -> read_shape c = Negative (read_neg_axis c).
-Proof.
-  intros H En; pose proof (H_cell_neg_inv c H En) as [Es _].
-  unfold read_shape, read_neg_axis; now rewrite Es, En.
-Qed.
-Lemma read_neg_axis_num {T} (c : O.Cell T) : axis_num (read_neg_axis c) = O.neg_axis c.
-Proof. unfold read_neg_axis,O.neg_axis; destruct (Z.eqb (O.c_ds c) (-1)%Z); reflexivity. Qed.
-
-Lemma peel_read a m : wf_struct m ->
-  peel a (read m) = option_map read (O.peel_pos (axis_num a) m).
-Proof.
-  intros H; pose proof (peel_erase a (read m)) as E.
-  rewrite erase_read in E by exact H.
-  destruct (peel a (read m)), (O.peel_pos (axis_num a) m); simpl in *;
-    try discriminate; try reflexivity. injection E as ->; rewrite read_erase; reflexivity.
-Qed.
-
-Theorem step_read t u : O.pstep t u -> Step (read t) (read u).
-Proof.
-  induction 1 as
-    [hd Hc
-    | c c' m m' Hc Hs Hhdr Hargs IHargs Hm IHm
-    | c m m' Hc Es Hs Hm IHm
-    | c p p' m m' b' Hc En Hs Eargs Hp IHp Hm IHm H1 H2]
-    using pstep_ind_full.
-  - apply step_leaf.
-  - rewrite !read_prepend, <- (shape_read_same c c' Hhdr).
-    eapply step_cell with (ys := map read (O.c_args c')) (m' := read m').
-    + apply arity_read_map, Hc.
-    + now apply side_ok_read.
-    + apply Forall2_map_both; exact IHargs.
-    + exact IHm.
-    + left; reflexivity.
-  - rewrite read_prepend.
-    pose proof (H_cell_seal_inv c Hc Es) as [_ [_ [_ [_ [_ Ea]]]]].
-    eapply step_cell with (ys := []) (m' := read m').
-    + apply arity_read_map, Hc.
-    + now apply side_ok_read.
-    + rewrite Ea; constructor.
-    + exact IHm.
-    + right; left; split; [now apply read_seal_shape|reflexivity].
-  - rewrite read_prepend.
-    pose proof (read_negative_shape c Hc En) as Eshape.
-    pose proof (read_neg_axis_num c) as Eaxis.
-    destruct (pstep_wf_struct _ _ Hp) as [Hpf Hpf'].
-    destruct (pstep_wf_struct _ _ Hm) as [Hmf Hmf'].
-    pose proof (peel_pos_wf_struct _ _ _ H2 Hmf') as Hb.
-    assert (Hout : wf_struct (O.sub (O.neg_axis c) p' 0 b')).
-    { apply (proj2 (pstep_wf_struct _ _ (O.ps_beta c p p' m m' b'
-                                Hc En Hs Eargs Hp Hm H1 H2))). }
-    eapply step_cell with (ys := [read p']) (m' := read m').
-    + apply arity_read_map, Hc.
-    + now apply side_ok_read.
-    + rewrite Eargs; constructor; [exact IHp|constructor].
-    + exact IHm.
-    + right; right.
-      exists (read_neg_axis c), (read p), (read p'), (read b').
-      split; [exact Eshape|].
-      split; [now rewrite Eargs|].
-      split; [reflexivity|].
-      split.
-      * rewrite peel_read by exact Hmf; rewrite Eaxis.
-        destruct (O.peel_pos (O.neg_axis c) m); simpl; congruence.
-      * split.
-        -- rewrite peel_read by exact Hmf'; rewrite Eaxis,H2; reflexivity.
-        -- apply sub_erase; split.
-           ++ apply structural_equiv; now rewrite erase_read by exact Hout.
-           ++ rewrite !erase_read by assumption. now rewrite Eaxis.
-Qed.
-
-Theorem step_equiv t u : Step t u <-> O.pstep (erase t) (erase u).
-Proof.
-  split; [apply step_sound|].
-  intro H; pose proof (step_read _ _ H) as E.
-  now rewrite !read_erase in E.
-Qed.
-
 Inductive Steps : tm -> tm -> Prop :=
 | steps_refl t : Steps t t
 | steps_next t u v : Step t u -> Steps u v -> Steps t v.
-Lemma steps_sound t u : Steps t u -> O.msteps (erase t) (erase u).
-Proof. induction 1; eauto using O.ms_refl, O.ms_step, step_sound. Qed.
-Lemma steps_read t u : O.msteps t u -> Steps (read t) (read u).
-Proof. induction 1; eauto using steps_refl, steps_next, step_read. Qed.
-Theorem steps_equiv t u : Steps t u <-> O.msteps (erase t) (erase u).
-Proof.
-  split; [apply steps_sound|].
-  intro H; pose proof (steps_read _ _ H) as E; now rewrite !read_erase in E.
-Qed.
-Theorem algebraic_confluence t u v :
-  Steps t u -> Steps t v ->
-  structuralb t = true ->
-  exists w, Steps u w /\ Steps v w /\ structuralb w = true.
-Proof.
-  intros Hu Hv Ht; apply steps_equiv in Hu,Hv.
-  destruct (msteps_confluence _ _ _ Hu Hv) as [w [Huw Hvw]].
-  assert (E : wf_struct w).
-  { assert (Hs : forall x y, O.msteps x y -> wf_struct x -> wf_struct y).
-    { intros x y H; induction H; auto.
-      intro Hw; apply IHmsteps; exact (proj2 (pstep_wf_struct _ _ H)). }
-    eapply Hs; [eapply msteps_trans; [exact Hu|exact Huw]|now apply structural_equiv]. }
-  exists (read w); split; [|split].
-  - apply steps_equiv; now rewrite erase_read by exact E.
-  - apply steps_equiv; now rewrite erase_read by exact E.
-  - apply structural_equiv; now rewrite erase_read by exact E.
-Qed.
+Definition Conv t u := raw_wf t /\ raw_wf u /\ exists w, raw_wf w /\ Steps t w /\ Steps u w.
 
-Definition AlgebraicConv t u :=
-  raw_wf t /\ raw_wf u /\ exists w, raw_wf w /\ Steps t w /\ Steps u w.
-Theorem algebraic_conv_equiv t u : AlgebraicConv t u <-> Conv t u.
-Proof.
-  unfold AlgebraicConv, Conv, O.Conv; rewrite !raw_wf_equiv; split.
-  - intros [Ht [Hu [w [Hw [Htw Huw]]]]]; repeat split; auto.
-    exists (erase w); split; [now apply raw_wf_equiv | split; now apply steps_equiv].
-  - intros [Ht [Hu [w [Hw [Htw Huw]]]]]; repeat split; auto.
-    pose proof (wf_raw_wf_struct w Hw) as E.
-    exists (read w); split; [apply raw_wf_equiv; now rewrite erase_read by exact E | split; apply steps_equiv; now rewrite erase_read by exact E].
-Qed.
-
-(** Domains carry exactly their stage or term payload; projection does not
-    parse arbitrary numerical side trees to discover a domain. *)
-Inductive Domain := StageDomain (d : StageDecl) | TermDomain (A : tm).
-Definition domain_axis (d : Domain) : Axis :=
-  match d with StageDomain _ => Stage | TermDomain _ => Term end.
-Definition domain_cell (r : Role) (d : Domain) : Cell tm :=
-  match d with
-  | StageDomain D => cell_stage r (limiting D) (upper D) (lowers D)
-  | TermDomain A => cell_term r A
-  end.
-Definition erase_cell (c : Cell tm) : O.Cell O.tm :=
-  erase_header (shape c) (map erase (args c)).
-Definition append_local {A} (d : A) (l : Layer A) : Layer A :=
-  mkLayer (free_decls l) (next_free l) (d :: local_decls l).
-Definition append_free {A} (d : A) (l : Layer A) : Layer A :=
-  mkLayer ((next_free l,d) :: free_decls l) (O.d_shift (next_free l) 1%Z) (local_decls l).
-Definition map_local {A} (f : A -> A) (l : Layer A) : Layer A :=
-  mkLayer (free_decls l) (next_free l) (map f (local_decls l)).
-Definition push_local (d : Domain) C :=
-  match d with
-  | StageDomain D => mkContext (append_local D (stages C)) (map_local (lift Stage 1 0) (terms C))
-  | TermDomain A => mkContext (stages C) (append_local A (terms C))
-  end.
-Definition push_free (d : Domain) C :=
-  match d with
-  | StageDomain D => mkContext (append_free D (stages C)) (terms C)
-  | TermDomain A => mkContext (stages C) (append_free A (terms C))
+Definition seal_eqb (a b : SealMode) : bool :=
+  match a,b with
+  | None,None => true
+  | Some (s,t), Some (s',t') => Bool.eqb s s' && Bool.eqb t t'
+  | _,_ => false
   end.
 
-Lemma stage_atom_identity s : O.c_to_stage (stage_atom s) = stage_atom s.
-Proof. destruct s as [[n|[x|i]] off]; reflexivity. Qed.
-Lemma erase_stage s : erase (stage s) = O.tm_stage (stage_atom s).
-Proof. unfold stage, O.tm_stage; rewrite stage_atom_identity; reflexivity. Qed.
-Lemma erase_univ s : erase (univ s) = O.tm_univ (stage_atom s).
-Proof. reflexivity. Qed.
-Lemma erase_stage_domain r d :
-  erase_cell (domain_cell r (StageDomain d)) = O.stage_cell (role_num r) (erase_decl d).
-Proof.
-  destruct d as [lim up lows].
-  assert (E : map erase (map stage (up :: lows)) =
-              map O.tm_stage (map stage_atom (up :: lows))).
-  { rewrite !map_map; apply map_ext; apply erase_stage. }
-  change (erase_header (Positive (Stg lim) r) (map erase (map stage (up :: lows))) =
-          O.stage_cell (role_num r) (O.mkStageDecl (bit lim) (stage_atom up) (map stage_atom lows))).
-  rewrite E; destruct r,lim; reflexivity.
-Qed.
-Lemma erase_term_domain r A :
-  erase_cell (domain_cell r (TermDomain A)) = O.cell_decl (role_num r) (erase A).
-Proof. destruct r; reflexivity. Qed.
-Lemma erase_domain_lambda d :
-  erase_cell (domain_cell Lambda d) = O.with_role 1 (erase_cell (domain_cell Pi d)).
-Proof. destruct d; reflexivity. Qed.
-Lemma erase_domain_dual d P :
-  erase_cell (cell_apply (domain_axis d) P) =
-    O.dual_elim (erase_cell (domain_cell Pi d)) (erase P).
-Proof. destruct d; reflexivity. Qed.
-Lemma domain_axis_erase d :
-  O.pos_axis (erase_cell (domain_cell Pi d)) = axis_num (domain_axis d).
-Proof. destruct d; reflexivity. Qed.
-Lemma erase_decl_roundtrip d :
-  O.cell_to_sdecl (O.stage_cell 2 (erase_decl d)) = erase_decl d.
-Proof.
-  destruct d as [lim up lows]; unfold erase_decl, O.cell_to_sdecl, O.stage_cell, O.cell_stage;
-    simpl.
-  change (O.mkStageDecl (bit lim) (O.c_to_stage (O.c_to_stage (stage_atom up)))
-        (map O.unstage_tm (map O.tm_stage (map stage_atom lows))) =
-      O.mkStageDecl (bit lim) (stage_atom up) (map stage_atom lows)).
-  rewrite !stage_atom_identity.
-  f_equal. rewrite !map_map. apply map_ext. intro s.
-  unfold O.unstage_tm, O.tm_stage; now rewrite !stage_atom_identity.
-Qed.
-Theorem push_local_erase d C :
-  erase_ctx (push_local d C) = O.push_local (erase_cell (domain_cell Pi d)) (erase_ctx C).
-Proof.
-  destruct d as [d|A].
-  - rewrite erase_stage_domain.
-    unfold push_local, erase_ctx, O.push_local, depth_stage, depth_term.
-    cbn [stages terms append_local map_local local_decls free_decls next_free
-         O.stage_cell O.cell_stage O.c_ds Z.eqb Pos.eqb role_num
-         O.ctx_Gs O.ctx_is O.ctx_Sg O.ctx_m O.ctx_Gt O.ctx_it O.ctx_Dl O.ctx_n
-         map length].
-    rewrite erase_decl_roundtrip, length_map, !map_map.
-    f_equal. apply map_ext; intro t; apply lift_erase.
-  - rewrite erase_term_domain. reflexivity.
-Qed.
-Theorem push_free_erase d C :
-  erase_ctx (push_free d C) = O.push_free (erase_cell (domain_cell Pi d)) (erase_ctx C).
-Proof.
-  destruct d as [d|A].
-  - rewrite erase_stage_domain.
-    unfold push_free, erase_ctx, O.push_free, depth_stage, depth_term.
-    cbn [stages terms append_free local_decls free_decls next_free
-         O.stage_cell O.cell_stage O.c_ds Z.eqb Pos.eqb role_num
-         O.ctx_Gs O.ctx_is O.ctx_Sg O.ctx_m O.ctx_Gt O.ctx_it O.ctx_Dl O.ctx_n].
-    rewrite erase_decl_roundtrip; reflexivity.
-  - rewrite erase_term_domain; reflexivity.
-Qed.
+(** Complete parallel development and operational (seal-fusing) step
+    share the same traversal. The original redex guard is preserved. *)
+Definition contract (operational : bool) (c : Cell tm) (orig next : tm) : option tm :=
+  match shape c with
+  | Seal _ => Some (if operational then c |>> next else next)
+  | Positive _ _ => Some (c |>> next)
+  | Negative a =>
+      match peel a orig, args c, peel a next with
+      | Some _, [p'], Some body =>
+          if operational then
+            match next,p' with
+            | Node (sc::_ ) _, Node (sp::rest) hd =>
+                match shape sc, shape sp with
+                | Seal s, Seal t =>
+                    if seal_eqb s t then
+                      option_map (Algebraic.prepend (cell_seal s))
+                        (sub_at_raw a (Node rest hd) 0 0 body)
+                    else sub_at_raw a p' 0 0 body
+                | _,_ => sub_at_raw a p' 0 0 body
+                end
+            | _,_ => sub_at_raw a p' 0 0 body
+            end
+          else sub_at_raw a p' 0 0 body
+      | _,_,_ => Some (c |>> next)
+      end
+  end.
+Fixpoint parallel_raw (operational : bool) (t : tm) : option tm :=
+  let fix go_args (xs : list tm) : option (list tm) :=
+    match xs with [] => Some []
+    | u :: us => bind_opt (parallel_raw operational u)
+                   (fun v => option_map (cons v) (go_args us)) end in
+  let fix go_cells (cs : list (Cell tm)) (hd : Coord) : option tm :=
+    match cs with [] => Some (Node [] hd)
+    | c :: rest => bind_opt (go_args (args c)) (fun xs =>
+        bind_opt (go_cells rest hd)
+          (fun m' => contract operational (Algebraic.with_args xs c) (Node rest hd) m'))
+    end in
+  match t with Node cs hd => go_cells cs hd end.
+Definition develop t := checked (parallel_raw false t).
+Definition op_step t := checked (parallel_raw true t).
 
-Theorem seal_projection_compose m n C :
-  project_ctx (Seal m) (project_ctx (Seal n) C) = project_ctx (Seal (meet_seal m n)) C.
-Proof. destruct m as [[p q]|],n as [[r s]|]; try destruct p,q; try destruct r,s; reflexivity. Qed.
+(** Native ordinal stages, their intervals and the same two-sided omega^2
+    model. No reference evaluator or numerical coordinate is called. *)
+Record ord_w2 := Ord { ord_tier : nat; ord_fin : nat }.
+Definition ord_zero := Ord 0 0.
+Definition ord_lim t := Ord t 0.
+Definition ord_add a m := Ord (ord_tier a) (ord_fin a + m).
+Definition ord_le a b := ord_tier a < ord_tier b \/
+  (ord_tier a = ord_tier b /\ ord_fin a <= ord_fin b).
+Definition ord_lt a b := ord_le (ord_add a 1) b.
+Definition is_limit_ord a := 1 <= ord_tier a /\ ord_fin a = 0.
+Fixpoint lookup_free {V : Type} (G : list (D * V)) (x : D) : option V :=
+  match G with [] => None | (y,v)::G' =>
+    if d_eqb x y then Some v else lookup_free G' x end.
+Fixpoint lookup_local {V : Type} (lift1 : V -> V) (L : list V) (i : nat) : option V :=
+  match L with [] => None | v::L' =>
+    option_map lift1 (match i with 0 => Some v | S j => lookup_local lift1 L' j end)
+  end.
+Definition lift_decl amount cutoff d :=
+  mkDecl (limiting d) (lift_stage amount cutoff (upper d))
+         (map (lift_stage amount cutoff) (lowers d)).
+Definition eval_stage (F : D -> ord_w2) (B : nat -> ord_w2) (s : StageExpr) : ord_w2 :=
+  ord_add (match base s with
+    | Ordinal n => ord_lim n
+    | StageVar (FVar x) => F x
+    | StageVar (BVar i) => B i
+    end) (offset s).
+Definition sat_decl F B val d :=
+  (limiting d = true -> is_limit_ord val) /\
+  ord_lt val (eval_stage F B (upper d)) /\
+  Forall (fun low => ord_lt (eval_stage F B low) val) (lowers d).
+Definition ValidStageVal C (F : D -> ord_w2) (B : nat -> ord_w2) : Prop :=
+  (forall x d, d_lt x (next_free (stages C)) ->
+    lookup_free (free_decls (stages C)) x = Some d ->
+    sat_decl F (fun _ => ord_zero) (F x) d) /\
+  (forall i d, i < depth_stage C ->
+    lookup_local (lift_decl 1 0) (local_decls (stages C)) i = Some d ->
+    sat_decl F B (B i) d).
+Definition StageWf C s : Prop :=
+  stage_scoped (depth4 1 (depth_stage C) 1 0) s = true /\
+  match base s with
+  | StageVar (FVar x) => exists d, d_lt x (next_free (stages C)) /\
+        lookup_free (free_decls (stages C)) x = Some d
+  | _ => True
+  end.
+Definition StageDeclWf C d := StageWf C (upper d) /\ Forall (StageWf C) (lowers d).
+Definition Inhabited C d :=
+  StageDeclWf C d /\ forall F B, ValidStageVal C F B -> exists val, sat_decl F B val d.
+Definition StageIn C s d :=
+  StageWf C s /\ StageDeclWf C d /\
+  forall F B, ValidStageVal C F B -> sat_decl F B (eval_stage F B s) d.
+Definition StageLe C s t :=
+  StageWf C s /\ StageWf C t /\
+  forall F B, ValidStageVal C F B -> ord_le (eval_stage F B s) (eval_stage F B t).
+Definition StageLt C s t :=
+  StageWf C s /\ StageWf C t /\
+  forall F B, ValidStageVal C F B -> ord_lt (eval_stage F B s) (eval_stage F B t).
+Definition Cumul C A B :=
+  Conv A B \/ exists s t, Conv A (univ s) /\ StageLe C s t /\ Conv (univ t) B.
 
-(** Native-facing introduction/elimination rules carry no numeric masks.
-    They are proved using the transported reference typing judgment. *)
-Definition DomainCheck C d s :=
-  O.WfDom (erase_ctx C) (erase_cell (domain_cell Pi d)) (stage_atom s).
-Definition ArgumentCheck C P d :=
-  O.WfArg (erase_ctx C) (erase P) (erase_cell (domain_cell Pi d)).
-
-Lemma ctx_empty s t : WfCtx (emp_ctx s t).
-Proof. unfold WfCtx; rewrite erase_emp; apply O.ctx_emp. Qed.
-Lemma ctx_extend_local C d s : WfCtx C -> DomainCheck C d s -> WfCtx (push_local d C).
-Proof. unfold WfCtx, DomainCheck; rewrite push_local_erase; apply O.ctx_local. Qed.
-Lemma ctx_extend_free C d s : WfCtx C -> depth_stage C = 0 -> depth_term C = 0 ->
-  DomainCheck C d s -> WfCtx (push_free d C).
-Proof.
-  unfold WfCtx,DomainCheck; rewrite push_free_erase. intros Hw Hs Ht Hd.
-  eapply O.ctx_free; eauto.
-Qed.
-Lemma type_lambda C d M B sd sb :
-  DomainCheck C d sd ->
-  HasType (push_local d C) B (univ sb) ->
-  HasType (push_local d C) M B ->
-  HasType C (domain_cell Lambda d |>> M) (domain_cell Pi d |>> B).
-Proof.
-  unfold DomainCheck, HasType. rewrite !push_local_erase, !erase_prepend, erase_univ.
-  change (O.WfDom (erase_ctx C) (erase_cell (domain_cell Pi d)) (stage_atom sd) ->
-   O.HasType (O.push_local (erase_cell (domain_cell Pi d)) (erase_ctx C)) (erase B) (O.tm_univ (stage_atom sb)) ->
-   O.HasType (O.push_local (erase_cell (domain_cell Pi d)) (erase_ctx C)) (erase M) (erase B) ->
-   O.HasType (erase_ctx C) (O.prepend_cell (erase_cell (domain_cell Lambda d)) (erase M))
-     (O.prepend_cell (erase_cell (domain_cell Pi d)) (erase B))).
-  rewrite erase_domain_lambda; apply O.h_lam.
-Qed.
-
-Lemma type_apply C d P M B B' :
-  HasType C M (domain_cell Pi d |>> B) ->
-  ArgumentCheck C P d ->
-  sub (domain_axis d) P 0 B = Some B' ->
-  HasType C (cell_apply (domain_axis d) P |>> M) B'.
-Proof.
-  unfold HasType, ArgumentCheck; rewrite !erase_prepend.
-  intros HM HP HE; apply sub_erase in HE as [_ E]; rewrite E.
-  change (O.HasType (erase_ctx C) (O.prepend_cell (erase_cell (cell_apply (domain_axis d) P)) (erase M))
-    (O.sub (axis_num (domain_axis d)) (erase P) 0 (erase B))).
-  rewrite erase_domain_dual, <- domain_axis_erase; eapply O.h_elim; eauto.
-Qed.
-Lemma type_seal C mode M T s :
-  WfCtx C -> HasType (project_ctx (Seal mode) C) T (univ s) ->
-  HasType (project_ctx (Seal mode) C) M T ->
-  HasType C (cell_seal mode |>> M) T.
-Proof.
-  unfold WfCtx,HasType. rewrite !erase_prepend, erase_univ, (project_ctx_erase (Seal mode) [] C).
-  intros Hc HT HM; cbn [cell_seal shape args] in *.
-  eapply O.h_seal; eauto; try (apply erased_header_valid; reflexivity); try (apply (header_seal (Seal mode) [] )).
-Qed.
-
-Definition StageLe C s t := O.StageLe (erase_ctx C) (stage_atom s) (stage_atom t).
-Definition StageLt C s t := O.StageLt (erase_ctx C) (stage_atom s) (stage_atom t).
+Definition HeadType C hd T : Prop :=
+  match hd with
+  | StageCoord Atom _ => False
+  | StageCoord Universe s => exists t, StageLt C s t /\ T = univ t
+  | TermCoord (FVar x) => d_lt x (next_free (terms C)) /\
+      lookup_free (free_decls (terms C)) x = Some T
+  | TermCoord (BVar i) => lookup_local (lift Term 1 0) (local_decls (terms C)) i = Some T
+  end.
+Definition Query := (StageExpr + tm)%type.
+Definition StageCheck C d (q : Query) : Prop :=
+  match q with
+  | inl s => s = upper d /\ Inhabited C d
+  | inr P => exists s, P = stage s /\ StageIn C s d
+  end.
+Definition query_subject A (q : Query) := match q with inl _ => A | inr P => P end.
+Definition query_type A (q : Query) := match q with inl s => univ s | inr _ => A end.
 Definition domain_delta d := match d with StageDomain _ => 1 | TermDomain _ => 0 end.
-Lemma type_head C hd T :
-  WfCtx C -> O.HeadType (erase_ctx C) (erase_coord hd) (erase T) ->
-  HasType C (Node [] hd) T.
-Proof. unfold HasType, WfCtx; intros; apply O.h_head; auto using erased_coord_valid. Qed.
-Lemma type_universe C s t : WfCtx C -> StageLt C s t -> HasType C (univ s) (univ t).
+
+Inductive WfCtx : Context -> Prop :=
+| ctx_emp s t : WfCtx (emp_ctx s t)
+| ctx_free_pad C d s rs rt :
+    WfCtx C -> depth_stage C = 0 -> depth_term C = 0 ->
+    Check C d (inl s) -> WfCtx (pad_ctx rs rt (push_free d C))
+| ctx_local C d s :
+    WfCtx C -> Check C d (inl s) -> WfCtx (push_local d C)
+with Check : Context -> Domain -> Query -> Prop :=
+| check_stg C d q :
+    WfCtx C -> StageCheck C d q -> Check C (StageDomain d) q
+| check_tm C A q :
+    HasType C (query_subject A q) (query_type A q) -> Check C (TermDomain A) q
+with HasType : Context -> tm -> tm -> Prop :=
+| h_head C hd T :
+    WfCtx C -> HeadType C hd T -> HasType C (Node [] hd) T
+| h_lam C d M B s_dom s_cod :
+    Check C d (inl s_dom) ->
+    HasType (push_local d C) B (univ s_cod) ->
+    HasType (push_local d C) M B ->
+    HasType C (domain_cell Lambda d |>> M) (domain_cell Pi d |>> B)
+| h_pi C d B s_dom s :
+    Check C d (inl s_dom) -> StageLe C s_dom s ->
+    HasType (push_local d C) B (lift Stage (domain_delta d) 0 (univ s)) ->
+    HasType C (domain_cell Pi d |>> B) (univ s)
+| h_elim C d P M B B' :
+    HasType C M (domain_cell Pi d |>> B) -> Check C d (inr P) ->
+    sub (domain_axis d) P 0 B = Some B' ->
+    HasType C (cell_apply (domain_axis d) P |>> M) B'
+| h_seal C mode E T s :
+    WfCtx C ->
+    HasType (project_ctx (Seal mode) C) T (univ s) ->
+    HasType (project_ctx (Seal mode) C) E T ->
+    HasType C (cell_seal mode |>> E) T
+| ty_cumul C M A B s :
+    HasType C M A -> Cumul C A B -> HasType C B (univ s) -> HasType C M B.
+Scheme wfctx_ind := Induction for WfCtx Sort Prop
+  with check_ind := Induction for Check Sort Prop
+  with hastype_ind := Induction for HasType Sort Prop.
+Combined Scheme typing_ind from wfctx_ind, check_ind, hastype_ind.
+Definition WfDom C d s := Check C d (inl s).
+Definition WfArg C P d := Check C d (inr P).
+
+Definition as_stage t : option StageExpr :=
+  match t with Node [] (StageCoord Atom s) => Some s | _ => None end.
+Definition as_domain (c : Cell tm) : option Domain :=
+  match shape c, args c with
+  | Positive (Stg l) _, u::ls =>
+      bind_opt (as_stage u) (fun s => option_map (fun lows => StageDomain (mkDecl l s lows)) (map_opt as_stage ls))
+  | Positive Trm _, [A] => Some (TermDomain A)
+  | _,_ => None
+  end.
+Definition step_ctx (c : Cell tm) C : option Context :=
+  match shape c with
+  | Seal mode => Some (project_ctx (Seal mode) C)
+  | Negative _ => Some C
+  | Positive _ _ => option_map (fun d => push_local d C) (as_domain c)
+  end.
+Definition var0 a :=
+  match a with Stage => stage (mkStage (StageVar (BVar 0)) 0)
+              | Term => var (BVar 0) end.
+Definition eta_expand d M :=
+  domain_cell Lambda d |>> cell_apply (domain_axis d) (var0 (domain_axis d)) |>>
+  lift (domain_axis d) 1 0 M.
+Definition EqFrame := (Cell tm * option tm)%type.
+Definition frame_ok (f : EqFrame) : Prop :=
+  match snd f with
+  | None => True
+  | Some _ => argument_sort (shape (fst f)) = Term
+  end.
+Definition frame_ctx (f : EqFrame) C : option Context :=
+  match snd f with None => step_ctx (fst f) C | Some _ => Some C end.
+Definition frame_fill (f : EqFrame) (x : tm) : tm :=
+  match snd f with
+  | None => fst f |>> x
+  | Some m => Algebraic.with_args [x] (fst f) |>> m
+  end.
+Inductive DefEq : Context -> tm -> tm -> tm -> Prop :=
+| eq_conv C M N T :
+    HasType C M T -> HasType C N T -> Conv M N -> DefEq C M N T
+| eq_trans C M N P T : DefEq C M N T -> DefEq C N P T -> DefEq C M P T
+| eq_cumul C M N A B s :
+    DefEq C M N A -> Cumul C A B -> HasType C B (univ s) -> DefEq C M N B
+| eq_eta_dir C d M B (forward : bool) :
+    HasType C M (domain_cell Pi d |>> B) ->
+    DefEq C (if forward then eta_expand d M else M)
+            (if forward then M else eta_expand d M) (domain_cell Pi d |>> B)
+| eq_frame C C' f M N T U :
+    frame_ok f -> frame_ctx f C = Some C' ->
+    HasType C (frame_fill f M) T -> HasType C (frame_fill f N) T ->
+    DefEq C' M N U -> DefEq C (frame_fill f M) (frame_fill f N) T.
+
+Lemma defeq_sym C M N T : DefEq C M N T -> DefEq C N M T.
 Proof.
-  unfold WfCtx, StageLt, HasType; rewrite !erase_univ.
-  intros Hc Hlt. apply h_univ_derived; auto.
-  destruct s as [[n|[x|i]] off]; reflexivity.
+  induction 1.
+  - apply eq_conv; auto. destruct H1 as [HM [HN [w [Hw [Hmw Hnw]]]]].
+    repeat split; auto; exists w; auto.
+  - eauto using eq_trans.
+  - eauto using eq_cumul.
+  - destruct forward; [exact (eq_eta_dir C d M B false H) |
+                        exact (eq_eta_dir C d M B true H)].
+  - eauto using eq_frame.
 Qed.
-Lemma type_pi C d B sd s :
-  DomainCheck C d sd -> StageLe C sd s ->
-  HasType (push_local d C) B (lift Stage (domain_delta d) 0 (univ s)) ->
-  HasType C (domain_cell Pi d |>> B) (univ s).
-Proof.
-  unfold DomainCheck, StageLe, HasType.
-  rewrite push_local_erase, lift_erase, !erase_univ, erase_prepend.
-  intros Hdom Hle HB; eapply O.h_pi; [exact Hdom|exact Hle|].
-  change (O.HasType (O.push_local (erase_cell (domain_cell Pi d)) (erase_ctx C))
-    (erase B) (O.lift 2 (Z.to_nat (O.c_ds (erase_cell (domain_cell Pi d)))) 0 (O.tm_univ (stage_atom s)))).
-  destruct d; exact HB.
-Qed.
-Lemma type_cumul C M A B s :
-  HasType C M A -> Cumul C A B -> HasType C B (univ s) -> HasType C M B.
-Proof. unfold HasType, Cumul; rewrite erase_univ; eauto using O.ty_cumul. Qed.

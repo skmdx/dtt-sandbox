@@ -2,9 +2,11 @@
 
 `skmdx/v-ln-dtt`（直交2軸区間束縛様相依存型理論 $\mathbf{V}^\Pi_{\mathrm{LN},\Box} + \mathcal{M}_{\mathbb{D} \times \mathbb{N}}$）および旧 `tape_syntax.md` を体系全体から見直し、構文・スコープ代数から型判断・定義的等式に至るまですべてを**部品数を削ぎ落とした対称的なセル代数**へと再統合した新仕様 **$\mathbf{V}^{\mathrm{Tape}}_{\mathrm{LN},\Box} + \mathcal{M}_{(\mathbb{D}_{\mathrm{stg}} \times \mathbb{N}_{\mathrm{stg}}) \times (\mathbb{D}_{\mathrm{tm}} \times \mathbb{N}_{\mathrm{tm}})}$** の仕様書・検算ノート・Rocq 機械検証開発リポジトリです。
 
-## 代数的な表現（非パッキング）
+## 独立した代数的カーネル（非パッキング）
 
-`AlgebraicScope.v`、`AlgebraicSyntax.v`、`AlgebraicKernel.v` は、順序イデアル・正負セル・直和で構成した座標・2層文脈による新しい入口です。整数コードや8フィールドの同時比較を要求しません。整形式の数値構文との逆写像を `AlgebraicEquivalence.v` で証明し、ネイティブなスコープ検査・引き上げ・並列簡約を旧体系と照合しています。型判断と一部の代入・演算は検証済みの算術カーネルへの厳密な移送を使用します。詳細は [代数的セル設計](notes/06_algebraic_kernel.md) を参照してください。
+`AlgebraicScope.v`、`AlgebraicSyntax.v`、`AlgebraicKernel.v` が新しい正本です。三種類のセル形状、順序イデアル、アフィン作用、直和の座標、共通層の文脈、局所・自由代入、並列簡約、型判断・定義的等式を数値セルへの変換なしで直接定義しています。`AlgebraicRegression.v` も参照核をインポートせず、Issue #1 の型付けと二つの簡約経路を独立証明します。
+
+旧数値核と移送式の核は検証専用に保持します。表現の同型、スコープ・引き上げ・逆引き上げ・局所/自由代入・並列簡約・変換の同値性、ネイティブ合流性、および型判断・型付き等式の旧判断への健全性を証明しています。一般の旧型判断から新型判断への完全性や `op_step` の任意入力での成功は未主張です。詳細は [独立カーネル設計](notes/07_native_kernel.md)。
 
 ## ファイル構成
 
@@ -20,9 +22,15 @@
 | [notes/05_kernel_minimization.md](notes/05_kernel_minimization.md) | 判断核の再圧縮と同値性証明の設計・検証方法 |
 | [theories/AlgebraicScope.v](theories/AlgebraicScope.v) | 一般の軸集合上のアフィン作用、菱形順序の真のイデアル、セル形状 |
 | [theories/AlgebraicSyntax.v](theories/AlgebraicSyntax.v) | セル形状と副枝、局所無名参照、代数的座標 |
+| [theories/AlgebraicEncoding.v](theories/AlgebraicEncoding.v) | 検証専用の数値表現との変換 |
 | [theories/AlgebraicEquivalence.v](theories/AlgebraicEquivalence.v) | 数値構文との往復同値性、不正な生構文を拒否するインポート |
-| [theories/AlgebraicKernel.v](theories/AlgebraicKernel.v) | スコープ・引き上げ・並列簡約の直接実装、文脈操作と型付けインターフェース、合流性 |
+| [theories/AlgebraicKernel.v](theories/AlgebraicKernel.v) | 独立したスコープ・代入・簡約・型判断・定義的等式の実装（旧核をインポートしない） |
 | [theories/AlgebraicRegression.v](theories/AlgebraicRegression.v) | 新構文上の Issue #1、β簡約、シール、負のインポート検査 |
+| [theories/AlgebraicBridge.v](theories/AlgebraicBridge.v) | 以前の移送方式の参照専用実装 |
+| [theories/AlgebraicBridgeRegression.v](theories/AlgebraicBridgeRegression.v) | 旧移送方式の回帰検査 |
+| [theories/NativeOperationsEquivalence.v](theories/NativeOperationsEquivalence.v) | 独立演算との同値性・成功結果の対応 |
+| [theories/NativeKernelEquivalence.v](theories/NativeKernelEquivalence.v) | 独立簡約・変換の同値性と合流性、ステージ意味論・型判断の健全性 |
+| [notes/07_native_kernel.md](notes/07_native_kernel.md) | 独立核への移行と検証範囲 |
 | [notes/06_algebraic_kernel.md](notes/06_algebraic_kernel.md) | 代数的表現の設計・証明と検証範囲 |
 | [notes/01_audit_and_redesign.md](notes/01_audit_and_redesign.md) | 旧 `tape_syntax.md` における7つの構造的欠陥の根本原因分析と4つの再統合設計原理 |
 | [notes/02_algebraic_verification.md](notes/02_algebraic_verification.md) | $\mathcal{H}_{\mathrm{coord}} = 0$・$\mathcal{H}_{\mathrm{cell}} = 0$ の完全分類、Birkhoff 5モードシール束のバリア不変性、2次元引き上げ交換律と $\omega^2$ 共通上界補題の検算ノート |
