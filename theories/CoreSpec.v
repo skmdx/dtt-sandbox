@@ -202,6 +202,10 @@ Fixpoint H_scoped (sigma l1 m l3 n : nat) (t : tm) : nat :=
       (sigma - 1) + sigma * length cs + go_cells l1 m l3 n cs hd
   end.
 
+(** Raw untyped well-formedness (exists open local depths m, n) *)
+Definition wf_raw (t : tm) : Prop :=
+  exists m n, H_scoped 0 1 m 1 n t = 0.
+
 (** Free torsor bound check (x < i_s on axis 1, x < i_t on axis 3), O(1)-skipping seals *)
 Fixpoint free_below (is_bound it_bound : D) (t : tm) : Prop :=
   let fix go_list (ts : list tm) : Prop :=
@@ -225,10 +229,10 @@ Fixpoint free_below (is_bound it_bound : D) (t : tm) : Prop :=
   in
   match t with Node cs hd => go_cells cs hd end.
 
-(** Constructive idempotent gauge projection onto [H_coord = 0] *)
+(** Constructive idempotent gauge projections onto [H_coord = 0] and [H_cell = 0] *)
 Definition synthesize_coord (g : Coord) : Coord :=
   let s := Nat.min 2 (co_sort g) in
-  let is_tm := s / 2 in (** 0 when s in {0,1}; 1 when s = 2 *)
+  let is_tm := s / 2 in
   let a := (1 - is_tm) * Nat.min 2 (co_axis g) +
            is_tm * (3 + Nat.min 1 (co_axis g - 3)) in
   let odd := eq_nat_ind 1 a + eq_nat_ind 3 a in
@@ -236,6 +240,31 @@ Definition synthesize_coord (g : Coord) : Coord :=
              else Z.of_nat (Z.to_nat (co_index g)) in
   let off := (1 - is_tm) * co_offset g in
   mkCoord s a idx off.
+
+Definition synthesize_cell {T : Type} (def : T) (c : Cell T) : Cell T :=
+  let k1 := Nat.min 1 (c_k1 c) in
+  let k2 := k1 * Nat.min 1 (c_k2 c) in
+  let k3 := k1 * Nat.min 1 (c_k3 c) in
+  let k4 := k2 * k3 * Nat.min 1 (c_k4 c) in (** Notice: K = k1*k2*k3*k4 = k4! *)
+  if Nat.eqb k4 0 then
+    mkCell 1 k1 k2 k3 0 0%Z 0%Z 0 []
+  else
+    let '(ds, dt) :=
+      if Z.ltb 0%Z (c_ds c) then (1%Z, 0%Z)
+      else if Z.ltb (c_ds c) 0%Z then ((-1)%Z, 0%Z)
+      else if Z.leb 0%Z (c_dt c) then (0%Z, 1%Z)
+      else (0%Z, (-1)%Z)
+    in
+    let r := if Z.eqb (ds + dt)%Z 1%Z
+             then 1 + Nat.min 1 (c_role c - 1) else 1 in
+    let lim := if Z.eqb ds 1%Z then Nat.min 1 (c_lim c) else 0 in
+    let args :=
+      if Z.eqb ds 1%Z then
+        match c_args c with [] => [def] | xs => xs end
+      else
+        match c_args c with [] => [def] | x :: _ => [x] end
+    in
+    mkCell r 1 1 1 1 ds dt lim args.
 
 (** ** 4. 4-Axis Unified Scope Algebra with O(1) Seal Skipping *)
 
@@ -337,11 +366,7 @@ Fixpoint sub (ax : nat) (p : tm) (cutoff : nat) (t : tm) : tm :=
   let fix go_list (d2 d4 : nat) (ts : list tm) : list tm :=
     match ts with
     | [] => []
-    | u :: us =>
-        let p_lifted := lift 2 d2 0 (lift 4 d4 0 p) in
-        let c_cur := if Nat.eqb ax 2 then d2 else d4 in
-        (* Note: Equivalently pass (d2, d4) directly into recursive sub *)
-        sub_at d2 d4 u :: go_list d2 d4 us
+    | u :: us => sub_at d2 d4 u :: go_list d2 d4 us
     end
   with sub_at (d2 d4 : nat) (u : tm) : tm :=
     match u with Node cs hd => go_cells d2 d4 cs hd end
@@ -407,7 +432,7 @@ Fixpoint subst_free (ax : nat) (rho : D -> tm) (t : tm) : tm :=
   in
   match t with Node cs hd => go_cells cs hd end.
 
-(** Diagonal torsor shift [shift_free ax k t] as an instance-compatible traversal *)
+(** Diagonal torsor shift [shift_free ax k t] *)
 Definition shift_free (ax : nat) (k : Z) (t : tm) : tm :=
   subst_free ax (fun x =>
     if Nat.eqb ax 1 then tm_stage (c_fstg (d_shift x k) 0)
@@ -449,13 +474,22 @@ Definition same_header {T1 T2 : Type} (c1 : Cell T1) (c2 : Cell T2) : Prop :=
   c_ds c1 = c_ds c2 /\ c_dt c1 = c_dt c2 /\
   c_lim c1 = c_lim c2.
 
-(** Parallel reduction [pstep] (4 constructors covering all 5 cells and seals) *)
+(** Seal boundary invariant: ensures O(1) seal skipping equals inner traversal *)
+Definition cell_subsort_ok (c : Cell tm) (e : tm) : Prop :=
+  let sig := Z.to_nat (c_ds c * c_ds c) in
+  Forall (fun u => exists m n, H_scoped sig 1 m 1 n u = 0) (c_args c) /\
+  (is_seal_b c = true ->
+   exists m, H_scoped 0 (c_k1 c) (c_k2 c * m) (c_k3 c) 0 e = 0).
+
+(** Parallel reduction [pstep] (4 constructors covering all 5 cells and seals;
+    supports both term (sigma=0) and 0-cell stage (sigma=1) reflexivity) *)
 Inductive pstep : tm -> tm -> Prop :=
 | ps_head hd :
     H_coord hd = 0 ->
     pstep (Node [] hd) (Node [] hd)
 | ps_cell c c' m m' :
     H_cell c = 0 ->
+    cell_subsort_ok c m ->
     same_header c c' ->
     Forall2 pstep (c_args c) (c_args c') ->
     pstep m m' ->
@@ -463,11 +497,13 @@ Inductive pstep : tm -> tm -> Prop :=
 | ps_seal_out c m m' :
     H_cell c = 0 ->
     is_seal_b c = true ->
+    cell_subsort_ok c m ->
     pstep m m' ->
     pstep (prepend_cell c m) m'
 | ps_beta c p p' m m' b' :
     H_cell c = 0 ->
     is_neg_b c = true ->
+    cell_subsort_ok c m ->
     c_args c = [p] ->
     pstep p p' ->
     pstep m m' ->
@@ -528,7 +564,6 @@ Fixpoint op_step (t : tm) : tm :=
           let ax := neg_axis c in
           match peel_pos ax orig_m, c_args c', peel_pos ax cm with
           | Some _, [p'], Some body' =>
-              (* Constant folding when function and argument share an outer seal *)
               match cm, p' with
               | Node (sc :: _) _, Node (sp :: rest_p) hd_p =>
                   if is_seal_b sc && is_seal_b sp && mask_eqb sc sp then
@@ -550,8 +585,7 @@ Inductive msteps : tm -> tm -> Prop :=
 | ms_step t u v : pstep t u -> msteps u v -> msteps t v.
 
 Definition Conv (t1 t2 : tm) : Prop :=
-  H_scoped 0 1 0 1 0 t1 = H_scoped 0 1 0 1 0 t1 /\ (* joinability witness carries scope *)
-  exists w, msteps t1 w /\ msteps t2 w.
+  wf_raw t1 /\ wf_raw t2 /\ exists w, wf_raw w /\ msteps t1 w /\ msteps t2 w.
 
 (** ** 6. Pure Stage Contexts, Two-Sided omega^2 Interval Semantics, and Cumul *)
 
