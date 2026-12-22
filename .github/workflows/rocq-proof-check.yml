@@ -14,6 +14,7 @@ jobs:
       - name: Checkout the pinned review branch
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
+          ref: refs/heads/ci/rocq-check-ce5d063
           persist-credentials: false
       - name: Identify source and Rocq image
         run: |
