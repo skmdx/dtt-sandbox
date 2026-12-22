@@ -7,7 +7,8 @@
     2. Universe U(s) absorbed into 4-field [Coord] (co_sort = 1), removing
        [cell_univ], [c_star], [c_top], and all negative magic indices.
     3. 5 Cross-Polytope basis cells {(+-1,0), (0,+-1), (0,0)} with S = K.
-    4. Single branchless [splice_coord], 2D-lifted [sub], and 4-rule [pstep].
+    4. Single branchless [splice_coord]/[splice_tm], exact Z-cutoff [lift]/[unlift],
+       2D-lifted [sub_at]/[sub] (Issue #1 fix), and 4-rule [pstep].
     5. Collapsed Cell-Driven Judgment Kernel (notes/03_judgment_collapse.md):
        - Bundled [Ctx] + polymorphic [lookup_free]/[lookup_local] + [step_ctx]
        - [WfCtx]   (4 rules) + [WfDom] (2 rules) + [WfArg] (2 rules)
@@ -147,10 +148,30 @@ Section TmInd.
     end.
 End TmInd.
 
+(** Standard [Forall]-specialized structural induction on [tm] *)
+Lemma tm_ind (P : tm -> Prop)
+  (Hnode : forall cs hd,
+     Forall (fun c => Forall P (c_args c)) cs -> P (Node cs hd)) :
+  forall t, P t.
+Proof.
+  apply (tm_ind_full P (fun c => Forall P (c_args c)) (Forall P)).
+  - exact (Forall_nil P).
+  - intros u us Hu Hus; exact (Forall_cons u Hu Hus).
+  - intros c Hargs; exact Hargs.
+  - exact Hnode.
+Qed.
+
 (** ** 3. Branchless Polynomial / Monus Hamiltonians [H = 0] *)
 
 Definition sqZ (z : Z) : nat := Z.to_nat (z * z).
 Definition eq_nat_ind (c a : nat) : nat := 1 - ((a - c) + (c - a)).
+
+Lemma sqZ_eq_0 z : sqZ z = 0 <-> z = 0%Z.
+Proof.
+  unfold sqZ; split; [| intros ->; reflexivity].
+  destruct z as [|p|p]; [reflexivity | |]; simpl; intros H;
+    pose proof (Pos2Nat.is_pos (p * p)); lia.
+Qed.
 
 Definition H_coord (h : Coord) : nat :=
   let s   := Z.of_nat (co_sort h) in
@@ -305,6 +326,9 @@ Definition cell_disp (ax : nat) {T : Type} (c : Cell T) : Z :=
 Definition cell_delta (ax : nat) {T : Type} (c : Cell T) : nat :=
   Z.to_nat (cell_disp ax c).
 
+(** Local lifting [lift ax amount cutoff t]:
+    Compares [Z.of_nat c] (the updated inner cutoff, fixing Issue #1) against
+    [co_index hd] directly in Z so negative raw coordinates are never clamped. *)
 Fixpoint lift (ax amount cutoff : nat) (t : tm) : tm :=
   let fix go_list (c : nat) (ts : list tm) : list tm :=
     match ts with
@@ -315,7 +339,7 @@ Fixpoint lift (ax amount cutoff : nat) (t : tm) : tm :=
   let fix go_cells (c : nat) (cs : list (Cell tm)) (hd : Coord) : tm :=
     match cs with
     | [] =>
-        if andb (Nat.eqb (co_axis hd) ax) (Nat.leb cutoff (Z.to_nat (co_index hd)))
+        if andb (Nat.eqb (co_axis hd) ax) (Z.leb (Z.of_nat c) (co_index hd))
         then Node [] (mkCoord (co_sort hd) (co_axis hd)
                               (co_index hd + Z.of_nat amount)%Z (co_offset hd))
         else Node [] hd
@@ -345,11 +369,10 @@ Fixpoint unlift (ax cutoff : nat) (t : tm) : option tm :=
     match cs with
     | [] =>
         if Nat.eqb (co_axis hd) ax then
-          let idx := Z.to_nat (co_index hd) in
-          if Nat.ltb idx c then Some (Node [] hd)
-          else if Nat.eqb idx c then None
+          if Z.ltb (co_index hd) (Z.of_nat c) then Some (Node [] hd)
+          else if Z.eqb (co_index hd) (Z.of_nat c) then None
           else Some (Node [] (mkCoord (co_sort hd) (co_axis hd)
-                                      (Z.of_nat (idx - 1)) (co_offset hd)))
+                                      (co_index hd - 1)%Z (co_offset hd)))
         else Some (Node [] hd)
     | cell :: rest =>
         match go_list c (c_args cell) with
@@ -372,42 +395,47 @@ Definition splice_coord (hd hd_p : Coord) : Coord :=
           (co_index hd_p)
           (co_offset hd_p + co_offset hd).
 
-Fixpoint sub (ax : nat) (p : tm) (cutoff : nat) (t : tm) : tm :=
-  let fix go_list (d2 d4 : nat) (ts : list tm) : list tm :=
+Definition splice_tm (hd : Coord) (p : tm) : tm :=
+  match p with
+  | Node cs_p hd_p => Node cs_p (splice_coord hd hd_p)
+  end.
+
+(** 2D-lifted local substitution at explicit local depths [(d2, d4)] *)
+Fixpoint sub_at (ax : nat) (p : tm) (d2 d4 : nat) (t : tm) : tm :=
+  let fix go_list (e2 e4 : nat) (ts : list tm) : list tm :=
     match ts with
     | [] => []
-    | u :: us => sub_at d2 d4 u :: go_list d2 d4 us
+    | u :: us => sub_at ax p e2 e4 u :: go_list e2 e4 us
     end
-  with sub_at (d2 d4 : nat) (u : tm) : tm :=
-    match u with Node cs hd => go_cells d2 d4 cs hd end
-  with go_cells (d2 d4 : nat) (cs : list (Cell tm)) (hd : Coord) : tm :=
-    let target := if Nat.eqb ax 2 then d2 else d4 in
+  in
+  let fix go_cells (e2 e4 : nat) (cs : list (Cell tm)) (hd : Coord) : tm :=
+    let target := if Nat.eqb ax 2 then e2 else e4 in
     match cs with
     | [] =>
         if Nat.eqb (co_axis hd) ax then
-          let idx := Z.to_nat (co_index hd) in
-          if Nat.ltb idx target then Node [] hd
-          else if Nat.eqb idx target then
-            let p' := lift 2 d2 0 (lift 4 d4 0 p) in
-            match p' with
-            | Node cs_p hd_p => Node cs_p (splice_coord hd hd_p)
-            end
+          if Z.ltb (co_index hd) (Z.of_nat target) then Node [] hd
+          else if Z.eqb (co_index hd) (Z.of_nat target) then
+            let p' := if Nat.eqb ax 2 then lift 2 e2 0 p
+                      else lift 2 e2 0 (lift 4 e4 0 p) in
+            splice_tm hd p'
           else
             Node [] (mkCoord (co_sort hd) (co_axis hd)
-                             (Z.of_nat (idx - 1)) (co_offset hd))
+                             (co_index hd - 1)%Z (co_offset hd))
         else Node [] hd
     | cell :: rest =>
-        let args' := go_list d2 d4 (c_args cell) in
-        let cell' := with_args args' cell in
+        let cell' := with_args (go_list e2 e4 (c_args cell)) cell in
         if Nat.eqb (cell_mask ax cell) 0 then
           Node (cell' :: rest) hd
         else
-          let nd2 := c_k2 cell * d2 + Z.to_nat (c_ds cell) in
-          let nd4 := c_k4 cell * d4 + Z.to_nat (c_dt cell) in
+          let nd2 := c_k2 cell * e2 + Z.to_nat (c_ds cell) in
+          let nd4 := c_k4 cell * e4 + Z.to_nat (c_dt cell) in
           cell' |> go_cells nd2 nd4 rest hd
     end
   in
-  sub_at (eq_nat_ind 2 ax * cutoff) (eq_nat_ind 4 ax * cutoff) t.
+  match t with Node cs hd => go_cells d2 d4 cs hd end.
+
+Definition sub (ax : nat) (p : tm) (cutoff : nat) (t : tm) : tm :=
+  sub_at ax p (eq_nat_ind 2 ax * cutoff) (eq_nat_ind 4 ax * cutoff) t.
 
 Fixpoint subst_free (ax : nat) (rho : D -> tm) (t : tm) : tm :=
   let fix go_list (ts : list tm) : list tm :=
@@ -420,9 +448,7 @@ Fixpoint subst_free (ax : nat) (rho : D -> tm) (t : tm) : tm :=
     match cs with
     | [] =>
         if Nat.eqb (co_axis hd) ax then
-          match rho (mkD (co_index hd)) with
-          | Node cs_p hd_p => Node cs_p (splice_coord hd hd_p)
-          end
+          splice_tm hd (rho (mkD (co_index hd)))
         else Node [] hd
     | cell :: rest =>
         let cell' := with_args (go_list (c_args cell)) cell in
@@ -645,8 +671,8 @@ Fixpoint lookup_local {V : Type} (lift1 : V -> V) (L : list V) (idx : nat) : opt
   end.
 
 Definition lift_coord_stg (amount cutoff : nat) (c : Coord) : Coord :=
-  if andb (Nat.eqb (co_axis c) 2) (Nat.leb cutoff (Z.to_nat (co_index c)))
-  then mkCoord (co_sort c) 2 (co_index c + Z.of_nat amount)%Z (co_offset c)
+  if andb (Nat.eqb (co_axis c) 2) (Z.leb (Z.of_nat cutoff) (co_index c))
+  then mkCoord (co_sort c) (co_axis c) (co_index c + Z.of_nat amount)%Z (co_offset c)
   else c.
 
 Definition lift_sdecl (amount cutoff : nat) (d : StageDecl) : StageDecl :=
@@ -654,9 +680,7 @@ Definition lift_sdecl (amount cutoff : nat) (d : StageDecl) : StageDecl :=
               (lift_coord_stg amount cutoff (sd_up d))
               (map (lift_coord_stg amount cutoff) (sd_lows d)).
 
-(** Uniform cell-driven context transitions:
-    [step_ctx c C] is the exact context-level lifting of the Hamiltonian
-    affine scope update (k1*l1, k2*m + pos(ds), k3*l3, k4*n + pos(dt)). *)
+(** Uniform cell-driven context transitions *)
 Definition project_ctx (c : Cell tm) (C : Ctx) : Ctx :=
   if is_seal_b c then
     mkCtx (if Nat.eqb (c_k1 c) 1 then ctx_Gs C else [])
@@ -762,7 +786,6 @@ Inductive Cumul (C : Ctx) : tm -> tm -> Prop :=
 
 (** ** 7. Minimal Cell-Driven Judgment Kernel ([WfCtx], [HasType], [DefEq]) *)
 
-(** Unified leaf typing table for 0-cell coordinates (btm, ftm, and U(s)) *)
 Definition HeadType (C : Ctx) (hd : Coord) (T : tm) : Prop :=
   match co_sort hd, co_axis hd with
   | 1, _ => exists s2, StageLt C (c_to_stage hd) s2 /\ T = tm_univ s2
@@ -772,7 +795,6 @@ Definition HeadType (C : Ctx) (hd : Coord) (T : tm) : Prop :=
   | _, _ => False
   end.
 
-(** 4-Rule [WfCtx] + 2-Rule [WfDom]/[WfArg] + 6-Rule [HasType] *)
 Inductive WfCtx : Ctx -> Prop :=
 | ctx_emp is_b it_b :
     WfCtx (emp_ctx is_b it_b)
@@ -848,7 +870,6 @@ Scheme hastype_mut_ind := Induction for HasType Sort Prop
   with wfarg_mut_ind   := Induction for WfArg   Sort Prop.
 Combined Scheme typing_ind from hastype_mut_ind, wfdom_mut_ind, wfarg_mut_ind.
 
-(** 7-Rule Unified Definitional Equality [DefEq] *)
 Inductive DefEq : Ctx -> tm -> tm -> tm -> Prop :=
 | eq_conv C M N T :
     HasType C M T ->
@@ -890,8 +911,13 @@ Inductive DefEq : Ctx -> tm -> tm -> tm -> Prop :=
 Lemma wfctx_lengths C :
   WfCtx C -> length (ctx_Sg C) = ctx_m C /\ length (ctx_Dl C) = ctx_n C.
 Proof.
-  induction 1; simpl; auto.
-  - inversion H2; subst; simpl; [rewrite length_map |]; lia.
+  induction 1 as [is_b it_b | rs rt C0 Hm Hn HWf IHWf
+                 | C0 c s HWf IHWf Hm Hn HDom | C0 c s HWf IHWf HDom].
+  - simpl; split; reflexivity.
+  - simpl; exact IHWf.
+  - destruct HDom; simpl; exact IHWf.
+  - destruct IHWf as [HSg HDl]; destruct HDom; simpl;
+      [rewrite length_map |]; split; lia.
 Qed.
 
 Lemma typing_wfctx :
@@ -913,7 +939,19 @@ Proof. intros H; exact (ctx_local C c s (wfdom_wfctx C c s H) H). Qed.
 
 Lemma stage_coord_wf C s : StageWf C s -> co_sort s = 0.
 Proof.
-  intros [H _]; simpl in H; lia.
+  intros [H _]; cbn [H_scoped length] in H; lia.
+Qed.
+
+Lemma H_coord_c_univ s : H_coord s = 0 -> co_sort s = 0 -> H_coord (c_univ s) = 0.
+Proof.
+  intros Hc Es; destruct s as [srt ax idx off]; simpl in Es; subst srt.
+  unfold c_univ, H_coord in *; simpl in *.
+  assert (H3 : sqZ ((-2) * Z.of_nat ax * (Z.of_nat ax - 1) * (Z.of_nat ax - 2)) = 0) by lia.
+  assert (H4 : sqZ ((Z.of_nat ax - 1) * (Z.of_nat ax - 3) * Z.of_nat (Z.to_nat (- idx))) = 0) by lia.
+  apply sqZ_eq_0 in H3.
+  assert (H3' : ((-1) * Z.of_nat ax * (Z.of_nat ax - 1) * (Z.of_nat ax - 2) = 0)%Z) by lia.
+  apply sqZ_eq_0 in H3'.
+  lia.
 Qed.
 
 Lemma sdecl_roundtrip C d :
@@ -924,8 +962,8 @@ Proof.
   f_equal.
   - destruct up; simpl in *; subst; reflexivity.
   - induction lows as [|x xs IH]; [reflexivity |].
-    inversion Hl; subst; simpl; f_equal; [| apply IH; assumption].
-    pose proof (stage_coord_wf C x H1); destruct x; simpl in *; subst; reflexivity.
+    inversion Hl as [| ? ? Hx Hxs]; subst; simpl; f_equal; [| exact (IH Hxs)].
+    pose proof (stage_coord_wf C x Hx); destruct x; simpl in *; subst; reflexivity.
 Qed.
 
 (** 2-Rule [WfSpine] typing arbitrarily interleaved stage and term telescopes *)
@@ -968,7 +1006,7 @@ Lemma lift_univ_stg delta s :
   lift 2 delta 0 (tm_univ s) = tm_univ (lift_coord_stg delta 0 s).
 Proof.
   unfold tm_univ, c_univ, lift_coord_stg; simpl.
-  destruct (Nat.eqb (co_axis s) 2), (Nat.leb 0 (Z.to_nat (co_index s))); reflexivity.
+  destruct (Nat.eqb (co_axis s) 2), (Z.leb (Z.of_nat 0) (co_index s)); reflexivity.
 Qed.
 
 Theorem hastype_pi_spine C cs s B :
@@ -976,9 +1014,10 @@ Theorem hastype_pi_spine C cs s B :
   HasType (push_spine cs C) B (tm_univ (lift_spine_stg cs s)) ->
   HasType C (pi_spine cs B) (tm_univ s).
 Proof.
-  intros H; revert B; induction H; intros B HB; simpl in *; [exact HB |].
-  eapply h_pi; [exact H | exact H0 |].
-  rewrite lift_univ_stg; exact (IHWfSpine B HB).
+  intros H; revert B; induction H as [C0 s0 Hw Hs | C0 c cs0 s_dom s0 Hdom Hle Hsp IH];
+    intros B HB; simpl in *; [exact HB |].
+  eapply h_pi; [exact Hdom | exact Hle |].
+  rewrite lift_univ_stg; exact (IH B HB).
 Qed.
 
 Theorem hastype_lam_spine C cs s B M :
@@ -987,8 +1026,9 @@ Theorem hastype_lam_spine C cs s B M :
   HasType (push_spine cs C) M B ->
   HasType C (lam_spine cs M) (pi_spine cs B).
 Proof.
-  intros H; revert B M; induction H; intros B M HB HM; simpl in *; [exact HM |].
-  eapply h_lam; [exact H | exact (hastype_pi_spine _ _ _ _ H1 HB) | exact (IHWfSpine B M HB HM)].
+  intros H; revert B M; induction H as [C0 s0 Hw Hs | C0 c cs0 s_dom s0 Hdom Hle Hsp IH];
+    intros B M HB HM; simpl in *; [exact HM |].
+  eapply h_lam; [exact Hdom | exact (hastype_pi_spine _ _ _ _ Hsp HB) | exact (IH B M HB HM)].
 Qed.
 
 (** ** 9. Derivability of Specialized Typing, Congruence, and Eta Rules *)
@@ -1013,11 +1053,13 @@ Lemma h_univ_derived C s1 s2 :
   WfCtx C -> co_sort s1 = 0 -> StageLt C s1 s2 ->
   HasType C (tm_univ s1) (tm_univ s2).
 Proof.
-  intros Hw Es Hlt; destruct Hlt as [[Hc _] _].
-  apply h_head; [exact Hw | |].
-  - unfold H_coord in *; destruct s1; simpl in *; lia.
-  - unfold HeadType; simpl; exists s2; split; [| reflexivity].
-    destruct s1; simpl in *; subst; exact Hlt.
+  intros Hw Es Hlt.
+  pose proof Hlt as [[Hs1 _] _].
+  cbn [H_scoped length] in Hs1.
+  assert (Hc1 : H_coord s1 = 0) by lia.
+  apply h_head; [exact Hw | exact (H_coord_c_univ s1 Hc1 Es) |].
+  unfold HeadType; simpl; exists s2; split; [| reflexivity].
+  destruct s1; simpl in *; subst; exact Hlt.
 Qed.
 
 Lemma h_decl_lam_derived C A B M sa sb :
