@@ -1,6 +1,6 @@
 (** The typing mutual induction for stage substitution. *)
 From Stdlib Require Import List Arith Lia Bool.
-From VTape Require Import AlgebraicKernel NativeStageSlice NativeStageSubAlgebra
+From VTape Require Import AlgebraicKernel NativeTypingTransport NativeStageSubContext NativeStageSlice NativeStageSubAlgebra
  NativeTypingScopeTransfer NativeTypingScope NativeCanonicityShapes NativeCanonicityScope
  NativeContextProjection NativeInstantiationAlgebra NativeOpenSubCongruence NativeTermWeakening.
 Import ListNotations Algebraic.
@@ -49,6 +49,94 @@ Hypothesis R_drop : forall C C' p k mode, R C C' p k -> seal_mask mode (Local St
 Hypothesis R_head : forall C C' p k hd T, R C C' p k -> WfCtx C ->
  HeadType C hd T -> WfCtx C' -> HasType C' (stage_subst p k (Node [] hd)) (stage_subst p k T).
 
+(** Structural side conditions at cell boundaries, independent of the source typing induction. *)
+Lemma stage_transport_binder_struct C d role M T r :
+ Check C d (inl r) -> HasType (push_local d C) M T ->
+ structuralb (domain_cell role d|>>M)=true.
+Proof.
+ intros HD HM. pose proof (proj1 (stage_sub_typed_struct _ _ _ HM)) as HS.
+ rewrite structuralb_prepend,HS,andb_true_r.
+ destruct d as [[lim up lows]|A].
+ - unfold domain_cell,cell_stage; cbn [shape args arity_ok].
+   rewrite length_map; cbn [length Nat.leb andb]. apply forallb_forall.
+   intros x Hx. apply in_map_iff in Hx as [z [<- _]]. reflexivity.
+ - pose proof (check_domain_struct _ _ _ HD) as H.
+   cbn [domain_cell cell_term shape args arity_ok forallb]. now rewrite H.
+Qed.
+Lemma stage_transport_app_struct C d P M B :
+ HasType C M (domain_cell Pi d|>>B) -> Check C d (inr P) ->
+ structuralb (cell_apply (domain_axis d) P|>>M)=true.
+Proof.
+ intros HM HD; rewrite structuralb_prepend.
+ cbn [cell_apply shape args arity_ok forallb].
+ rewrite (image_structural _ _ (stage_sub_check_image _ _ _ HD)),
+   (proj1 (stage_sub_typed_struct _ _ _ HM)); reflexivity.
+Qed.
+Definition stage_transport_state := (StageExpr * nat)%type.
+Definition stage_transport_tm (st:stage_transport_state) := stage_subst (fst st) (snd st).
+Definition stage_transport_rank (st:stage_transport_state) := inst_stage_at (fst st) (snd st).
+Definition stage_transport_decl (st:stage_transport_state) := inst_decl_at (fst st) (snd st).
+Definition stage_transport_under (st:stage_transport_state) (d:Domain) :=
+ (fst st,snd st+domain_delta d).
+Definition stage_transport_relation (st:stage_transport_state) C C' :=
+ R C C' (fst st) (snd st) /\ WfCtx C'.
+
+Lemma stage_substitution_transport_laws :
+ @TypingTransportLaws stage_transport_state stage_transport_tm stage_transport_rank
+   stage_transport_decl stage_transport_under stage_transport_relation.
+Proof.
+ constructor.
+ - intros [p k] C C' [_ HC']; exact HC'.
+ - intros [p k] C C' d r [HR HW] HD HD'.
+   split; cbn [stage_transport_under fst snd].
+   + eapply R_push; [exact HR|eapply termweak_check_context; exact HD|exact HD].
+   + eapply ctx_local; eauto.
+ - intros [p k] C C' d q [HR HW] HC HQ.
+   change (StageCheck C' (inst_decl_at p k d) (stage_subst_query p k q)).
+   destruct q as [s|P]; cbn [stage_subst_query].
+   + eapply stage_check_slice_inl; eauto.
+   + simpl in HQ; destruct HQ as [s [-> Hin]]. rewrite stage_subst_stage_atom.
+     exists (inst_stage_at p k s); split; [reflexivity|eapply stage_in_slice; eauto].
+ - intros [p k] C C' hd T [HR HW] HC HH. eapply R_head; eauto.
+ - intros [p k] r; apply stage_subst_univ.
+ - intros [p k] C C' d role M T r [HR HW] HD HM.
+   change (stage_subst p k (domain_cell role d|>>M)=
+     domain_cell role (stage_subst_domain p k d)|>>stage_subst p (k+domain_delta d) M).
+   apply stage_subst_dom_cell; eapply stage_transport_binder_struct; eauto.
+ - intros [p k] C C' d M B [HR HW] HM.
+   change (stage_subst p k (domain_cell Pi d|>>B)=
+     domain_cell Pi (stage_subst_domain p k d)|>>stage_subst p (k+domain_delta d) B).
+   apply stage_subst_dom_cell; exact (proj2 (stage_sub_typed_struct _ _ _ HM)).
+ - intros [p k] C C' d P M B [HR HW] HM HD.
+   change (stage_subst p k (cell_apply (domain_axis d) P|>>M)=
+     cell_apply (domain_axis (stage_subst_domain p k d)) (stage_subst p k P)|>>stage_subst p k M).
+   rewrite stage_subst_domain_axis; apply stage_subst_apply; eapply stage_transport_app_struct; eauto.
+ - intros [p k] C C' s t [HR HW] Hle; eapply stage_le_slice; eauto.
+ - intros [p k] d r.
+   change (stage_subst p (k+domain_delta d) (lift Stage (domain_delta d) 0 (univ r))=
+     lift Stage (domain_delta (stage_subst_domain p k d)) 0 (univ (inst_stage_at p k r))).
+   rewrite stage_subst_delta; apply stage_subst_delta_univ.
+ - intros [p k] C C' d P M B B' [HR HW] HM HD E.
+   change (sub (domain_axis (stage_subst_domain p k d)) (stage_subst p k P) 0
+     (stage_subst p (k+domain_delta d) B)=Some (stage_subst p k B')).
+   rewrite stage_subst_domain_axis.
+   pose proof (proj2 (stage_sub_typed_struct _ _ _ HM)) as HB.
+   assert (Hstr:structuralb B=true) by (rewrite structuralb_prepend in HB; apply andb_true_iff in HB; tauto).
+   pose proof (stage_subst_beta p k (domain_axis d) P B B' (stage_sub_check_image _ _ _ HD) Hstr E) as E'.
+   assert (Hdel : bump Stage (domain_axis d)=domain_delta d) by (destruct d; reflexivity).
+   now rewrite Hdel in E'.
+ - intros [p k] C C' A B r [HR HW] HC HB; eapply stage_sub_cumul; eauto.
+ - intros [p k] C C' mode E T r [HR HW] HC HT HE.
+   pose proof (proj1 (stage_sub_typed_struct _ _ _ (h_seal C mode E T r HC HT HE))) as Hstr.
+   destruct (seal_mask mode (Local Stage)) eqn:Hkeep.
+   + left; exists (p,k); split.
+     * split; cbn [stage_transport_relation fst snd]; [eauto|apply native_project_wf; exact HW].
+     * unfold stage_transport_tm; cbn [fst snd]. rewrite stage_subst_seal by exact Hstr. rewrite Hkeep. auto.
+   + right; split; [eauto|split].
+     * unfold stage_transport_tm; cbn [fst snd]. rewrite stage_subst_seal by exact Hstr. now rewrite Hkeep.
+     * eapply stage_sub_sealed_type; eauto.
+Qed.
+
 Theorem stage_substitution_typing_mutual :
  (forall C, WfCtx C -> True) /\
  (forall C d q, Check C d q -> forall C' p k, R C C' p k -> WfCtx C' ->
@@ -56,63 +144,15 @@ Theorem stage_substitution_typing_mutual :
  (forall C M T, HasType C M T -> forall C' p k, R C C' p k -> WfCtx C' ->
     HasType C' (stage_subst p k M) (stage_subst p k T)).
 Proof.
- apply typing_ind; try (intros; exact I).
- - intros C d q HC IH HS C' p k HR HC'.
-   apply check_stg; [exact HC'|].
-   destruct q as [s|P]; cbn [stage_subst_query stage_subst_domain].
-   + eapply stage_check_slice_inl; eauto.
-   + simpl in HS. destruct HS as [s [-> Hin]]. rewrite stage_subst_stage_atom.
-     simpl. exists (inst_stage_at p k s); split; [reflexivity|eapply stage_in_slice; eauto].
- - intros C A q HT IH C' p k HR HC'. destruct q as [s|P]; cbn [stage_subst_query stage_subst_domain].
-   + apply check_tm; cbn [query_subject query_type]. pose proof (IH C' p k HR HC') as HH.
-     cbn [query_subject query_type] in HH. now rewrite stage_subst_univ in HH.
-   + apply check_tm; exact (IH C' p k HR HC').
- - intros C hd T HC IH HT C' p k HR HC'; eauto.
- - intros C d M B sd sc HD IHD HB IHB HM IHM C' p k HR HC'.
-   pose proof (h_lam C d M B sd sc HD HB HM) as HT.
-   destruct (stage_sub_typed_struct _ _ _ HT) as [HL HP].
-   rewrite !stage_subst_dom_cell by assumption.
-   pose proof (IHD C' p k HR HC') as HD'.
-   assert (HW:WfCtx (push_local (stage_subst_domain p k d) C')) by (eapply ctx_local; eauto).
-   pose proof (R_push C C' p k d sd HR (termweak_check_context C d sd HD) HD) as Hpush.
-   pose proof (IHB _ _ _ Hpush HW) as HB'; rewrite stage_subst_univ in HB'.
-   eapply h_lam; [exact HD'|exact HB'|exact (IHM _ _ _ Hpush HW)].
- - intros C d B sd s HD IHD Hle HB IHB C' p k HR HC'.
-   pose proof (h_pi C d B sd s HD Hle HB) as HT.
-   destruct (stage_sub_typed_struct _ _ _ HT) as [HP _].
-   rewrite stage_subst_dom_cell by exact HP. rewrite stage_subst_univ.
-   pose proof (IHD C' p k HR HC') as HD'.
-   assert (HW:WfCtx (push_local (stage_subst_domain p k d) C')) by (eapply ctx_local; eauto).
-   pose proof (R_push C C' p k d sd HR (termweak_check_context C d sd HD) HD) as Hpush.
-   pose proof (IHB _ _ _ Hpush HW) as HB'; rewrite stage_subst_delta_univ in HB'.
-   eapply h_pi; [exact HD'|eapply stage_le_slice; eauto|rewrite stage_subst_delta; exact HB'].
- - intros C d P M B B' HM IHM HD IHD E C' p k HR HC'.
-   pose proof (h_elim C d P M B B' HM HD E) as HT.
-   destruct (stage_sub_typed_struct _ _ _ HT) as [HP _].
-   rewrite stage_subst_apply by exact HP.
-   pose proof (IHM C' p k HR HC') as HM'.
-   destruct (stage_sub_typed_struct _ _ _ HM) as [_ HB].
-   rewrite stage_subst_dom_cell in HM' by exact HB.
-   assert (Hstr:structuralb B=true) by (rewrite structuralb_prepend in HB; apply andb_true_iff in HB; tauto).
-   pose proof (stage_subst_beta p k (domain_axis d) P B B' (stage_sub_check_image _ _ _ HD) Hstr E) as E'.
-   assert (Hdel : bump Stage (domain_axis d)=domain_delta d) by (destruct d; reflexivity).
-   rewrite Hdel in E'. rewrite <- (stage_subst_domain_axis p k d) in E' |- *.
-   eapply h_elim; [exact HM'|exact (IHD C' p k HR HC')|exact E'].
- - intros C mode E T s HC IH HT IHT HE IHE C' p k HR HC'.
-   pose proof (h_seal C mode E T s HC HT HE) as Horig.
-   destruct (stage_sub_typed_struct _ _ _ Horig) as [Hstr _].
-   rewrite stage_subst_seal by exact Hstr.
-   destruct (seal_mask mode (Local Stage)) eqn:Hkeep.
-   + pose proof (R_keep C C' p k mode HR Hkeep) as Hproj.
-     pose proof (native_project_wf _ HC' mode) as Hwf.
-     pose proof (IHT _ _ _ Hproj Hwf) as HT'; rewrite stage_subst_univ in HT'.
-     eapply h_seal; [exact HC'|exact HT'|exact (IHE _ _ _ Hproj Hwf)].
-   + rewrite (stage_sub_sealed_type p k C mode T s Hkeep HT).
-     pose proof (R_drop C C' p k mode HR Hkeep) as Hproj.
-     eapply h_seal; [exact HC'|rewrite <- Hproj; exact HT|rewrite <- Hproj; exact HE].
- - intros C M A B s HM IHM Hc HB IHB C' p k HR HC'.
-   pose proof (IHB C' p k HR HC') as HB'; rewrite stage_subst_univ in HB'.
-   eapply ty_cumul; [exact (IHM C' p k HR HC')|eapply stage_sub_cumul; eauto|exact HB'].
+ split; [intros; exact I|split].
+ - intros C d q H C' p k HR HW.
+   exact (@transport_check stage_transport_state stage_transport_tm stage_transport_rank stage_transport_decl
+     stage_transport_under stage_transport_relation stage_substitution_transport_laws
+     C d q H (p,k) C' (conj HR HW)).
+ - intros C M T H C' p k HR HW.
+   exact (@transport_typing stage_transport_state stage_transport_tm stage_transport_rank stage_transport_decl
+     stage_transport_under stage_transport_relation stage_substitution_transport_laws
+     C M T H (p,k) C' (conj HR HW)).
 Qed.
 End Transport.
 

@@ -2,7 +2,7 @@
     We store the well-formedness witnesses for extensions on the target
     side, rather than trying to recover an ambiguous two-axis history. *)
 From Stdlib Require Import List Arith Lia Bool.
-From VTape Require Import AlgebraicKernel NativeTermWeakening NativeContextEmbedding NativeCumulativity NativeCoherence NativeContextProjection.
+From VTape Require Import AlgebraicKernel NativeTypingTransport NativeTermWeakening NativeContextEmbedding NativeCumulativity NativeCoherence NativeContextProjection.
 Import ListNotations Algebraic.
 Local Infix "|>>" := prepend (at level 60,right associativity).
 Inductive LocalChange : Context -> Context -> Prop :=
@@ -110,26 +110,25 @@ Proof.
    + apply h_head; auto.
    + eapply ty_cumul; [apply h_head; eauto|left; exact HC|exact HT].
 Qed.
+Lemma local_change_identity_transport_laws (sw:StageWeakeningHere) (cv:StageLiftConv) :
+  IdentityTransportLaws LocalChange.
+Proof.
+  constructor.
+  - intros; eauto using local_change_target.
+  - intros; eauto using change_push.
+  - intros; eauto using local_change_stage_check.
+  - intros; eauto using local_change_head.
+  - intros; eauto using local_change_stage_le.
+  - intros; eauto using local_change_cumul.
+  - intros; right; eauto using local_change_project.
+Qed.
 Theorem local_change_typing_mutual (sw:StageWeakeningHere) (cv:StageLiftConv) :
  (forall C, WfCtx C -> True) /\
  (forall C d q, Check C d q -> forall C', LocalChange C C' -> Check C' d q) /\
  (forall C M T, HasType C M T -> forall C', LocalChange C C' -> HasType C' M T).
 Proof.
- apply typing_ind; try (intros; exact I).
- - intros C D q HC IH HS C' H. apply check_stg; eauto using local_change_target,local_change_stage_check.
- - intros C A q HT IH C' H. apply check_tm; auto.
- - intros C hd T HW IH HT C' H. eapply local_change_head; eauto.
- - intros C d M B sd sc HD IHD HB IHB HM IHM C' H.
-   pose proof (IHD _ H) as HD'. pose proof (change_push _ _ _ _ H HD') as H'.
-   eapply h_lam; eauto.
- - intros C d B sd s HD IHD Hle HB IHB C' H.
-   pose proof (IHD _ H) as HD'. pose proof (change_push _ _ _ _ H HD') as H'.
-   eapply h_pi; eauto using local_change_stage_le.
- - intros C d P M B B' HM IHM HD IHD Hsub C' H. eapply h_elim; eauto.
- - intros C mode E T s HW IH HT IHT HE IHE C' H.
-   eapply h_seal; [eauto using local_change_target|rewrite <- (local_change_project _ _ H mode); exact HT|rewrite <- (local_change_project _ _ H mode); exact HE].
- - intros C M A B s HM IHM Hc HB IHB C' H.
-   eapply ty_cumul; eauto using local_change_cumul.
+  destruct (identity_typing_transport _ (local_change_identity_transport_laws sw cv)) as [HC HT].
+  split; [intros; exact I|split; assumption].
 Qed.
 Theorem native_context_conversion (sw:StageWeakeningHere) (cv:StageLiftConv) C C' M T :
  LocalChange C C' -> HasType C M T -> HasType C' M T.

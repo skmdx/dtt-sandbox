@@ -1,7 +1,7 @@
 (** Scope-preserving context extensions; no renaming is required when a
     dropped scope is restored and existing de Bruijn indices are unchanged. *)
 From Stdlib Require Import List Arith Bool Lia ZArith.
-From VTape Require Import AlgebraicKernel NativeStageMembershipAction NativeStageValuation NativeFreeStageTyping NativeContextProjection.
+From VTape Require Import AlgebraicKernel NativeTypingTransport NativeStageMembershipAction NativeStageValuation NativeFreeStageTyping NativeContextProjection.
 Import ListNotations Algebraic.
 Local Infix "|>>" := prepend (at level 60,right associativity).
 Record ContextEmbedding C C' : Prop := {
@@ -91,29 +91,26 @@ Proof.
      now rewrite (Htl _ _ E).
  - constructor; cbn in *; try assumption. eapply lookup_local_push_transport; exact Htl.
 Qed.
+Lemma embedding_identity_transport_laws :
+  IdentityTransportLaws (fun C C' => ContextEmbedding C C' /\ WfCtx C').
+Proof.
+  constructor.
+  - intros C C' [_ HC']; exact HC'.
+  - intros C C' d r [HE HC'] HC HD.
+    split; [now apply embedding_push|eapply ctx_local; eauto].
+  - intros C C' d q [HE _] HC HS; eapply embedding_stage_check; eauto.
+  - intros C C' hd T [HE HC'] HC HH; apply h_head; eauto using embedding_head.
+  - intros C C' s t [HE _] H; eapply embedding_stage_le; eauto.
+  - intros C C' A B r [HE _] HC HT; eapply embedding_cumul; eauto.
+  - intros C C' mode [HE HC']; left; split; eauto using embedding_project,native_project_wf.
+Qed.
 Theorem embedding_typing_mutual :
  (forall C, WfCtx C -> True) /\
  (forall C d q, Check C d q -> forall C', ContextEmbedding C C' -> WfCtx C' -> Check C' d q) /\
  (forall C M T, HasType C M T -> forall C', ContextEmbedding C C' -> WfCtx C' -> HasType C' M T).
 Proof.
- apply typing_ind; try (intros; exact I).
- - intros C d q HC IH HS C' HE HC'. apply check_stg; eauto using embedding_stage_check.
- - intros C A q HT IH C' HE HC'. apply check_tm; auto.
- - intros C hd T HC IH HT C' HE HC'. apply h_head; eauto using embedding_head.
- - intros C d M B sd sc HD IHD HB IHB HM IHM C' HE HC'.
-   pose proof (IHD C' HE HC') as HD'.
-   assert (HW:WfCtx (push_local d C')) by (eapply ctx_local; eauto).
-   pose proof (embedding_push C C' d HE) as HE'.
-   eapply h_lam; eauto.
- - intros C d B sd s HD IHD Hle HB IHB C' HE HC'.
-   pose proof (IHD C' HE HC') as HD'.
-   assert (HW:WfCtx (push_local d C')) by (eapply ctx_local; eauto).
-   pose proof (embedding_push C C' d HE) as HE'.
-   eapply h_pi; eauto using embedding_stage_le.
- - intros C d P M B B' HM IHM HD IHD Hsub C' HE HC'. eapply h_elim; eauto.
- - intros C mode E T s HC IH HT IHT HE IHE C' Hemb HC'.
-   eapply h_seal; eauto using native_project_wf,embedding_project.
- - intros C M A B s HM IHM Hc HB IHB C' HE HC'. eapply ty_cumul; eauto using embedding_cumul.
+  destruct (identity_typing_transport _ embedding_identity_transport_laws) as [HC HT].
+  split; [intros; exact I|split; intros; [eapply HC|eapply HT]; eauto].
 Qed.
 Theorem native_embedding_typing C M T C' :
  HasType C M T -> ContextEmbedding C C' -> WfCtx C' -> HasType C' M T.

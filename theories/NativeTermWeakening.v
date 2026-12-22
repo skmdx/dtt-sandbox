@@ -4,6 +4,7 @@ From VTape Require Import AlgebraicKernel NativeBoundary NativeCanonicityScope N
   NativeCanonicityProgress NativeTypingScope NativeTypingScopeTransfer NativeStageValuation
   Internal.ReductionTransport Internal.OperationTransport Internal.TapeEncoding Internal.EncodingEquivalence.
 From VTape Require Internal.TapeScope Internal.TapeConfluence Internal.ReductionBridge.
+From VTape Require Import NativeLiftAlgebra.
 Import ListNotations Algebraic Encoding.
 Local Infix "|>>" := prepend (at level 60, right associativity).
 
@@ -27,21 +28,10 @@ Definition weak_index k i := if Nat.leb k i then i+1 else i.
 
 Lemma native_term_lift_comm t k :
   lift Term 1 0 (lift Term 1 k t) = lift Term 1 (S k) (lift Term 1 0 t).
-Proof.
-  assert (E : erase (lift Term 1 0 (lift Term 1 k t)) =
-      erase (lift Term 1 (S k) (lift Term 1 0 t))).
-  { rewrite !native_lift_erase; cbn [axis_num]. replace (S k) with (k+1) by lia.
-    apply TapeScope.lift_lift_comm; lia. }
-  apply (f_equal read) in E; now rewrite !read_erase in E.
-Qed.
+Proof. replace (S k) with (k+1) by lia; apply native_lift_comm_same; lia. Qed.
 Lemma native_stage_term_lift_comm t k :
   lift Stage 1 0 (lift Term 1 k t) = lift Term 1 k (lift Stage 1 0 t).
-Proof.
-  assert (E : erase (lift Stage 1 0 (lift Term 1 k t)) =
-      erase (lift Term 1 k (lift Stage 1 0 t))).
-  { rewrite !native_lift_erase; apply TapeScope.lift_comm_axes; discriminate. }
-  apply (f_equal read) in E; now rewrite !read_erase in E.
-Qed.
+Proof. apply native_lift_comm_distinct; discriminate. Qed.
 Lemma lift_term_scope_id t a fs m ft n k :
   scoped a (depth4 fs m ft n) t=true -> n<=k -> lift Term 1 k t=t.
 Proof. intros H Hk; exact (boundary_lift_absent t Term a (depth4 fs m ft n) 1 k H Hk). Qed.
@@ -219,6 +209,58 @@ Proof. destruct d; reflexivity. Qed.
 Lemma term_delta_axis d : term_delta d = bit (axis_eqb (domain_axis d) Term).
 Proof. destruct d; reflexivity. Qed.
 
+From VTape Require Import NativeTypingTransport.
+Definition term_weak_transport_rel (k:nat) C C' := TermWeak k C C' /\ WfCtx C'.
+Lemma term_weak_transport_laws :
+  @TypingTransportLaws nat (lift Term 1) (fun _ s=>s) (fun _ d=>d)
+    (fun k d=>k+term_delta d) term_weak_transport_rel.
+Proof.
+  constructor.
+  - intros k C C' [_ HW]; exact HW.
+  - intros k C C' d r [Hweak HW] HD HD'.
+    change (Check C' (lift_term_domain k d) (inl r)) in HD'.
+    change (term_weak_transport_rel (k+term_delta d) (push_local d C) (push_local (lift_term_domain k d) C')).
+    split; [apply termweak_push; exact Hweak|eapply ctx_local; eauto].
+  - intros k C C' d q [Hweak HW] HC HQ.
+    change (StageCheck C' d (lift_term_query k q)).
+    apply (proj1 (stage_check_termweak _ _ _ _ _ Hweak)); now apply stage_check_lift_term.
+  - intros k C C' hd T [Hweak HW] HC HT.
+    eapply term_weak_head; eauto.
+  - reflexivity.
+  - intros k C C' d r M T sd Hweak HD HM.
+    change (lift Term 1 k (domain_cell r d |>> M)=
+      domain_cell r (lift_term_domain k d) |>> lift Term 1 (k+term_delta d) M).
+    apply lift_term_domain_cell.
+  - intros k C C' d M B Hweak HM.
+    change (lift Term 1 k (domain_cell Pi d |>> B)=
+      domain_cell Pi (lift_term_domain k d) |>> lift Term 1 (k+term_delta d) B).
+    apply lift_term_domain_cell.
+  - intros k C C' d P M B Hweak HM HD.
+    change (lift Term 1 k (cell_apply (domain_axis d) P |>> M)=cell_apply (domain_axis (lift_term_domain k d)) (lift Term 1 k P) |>> lift Term 1 k M).
+    rewrite termweak_domain_axis; apply lift_term_apply.
+  - intros k C C' p q [Hweak HW] Hle.
+    now apply (proj1 (stage_le_termweak _ _ _ _ _ Hweak)).
+  - intros k d r.
+    change (lift Term 1 (k+term_delta d) (lift Stage (domain_delta d) 0 (univ r)) =
+     lift Stage (domain_delta (lift_term_domain k d)) 0 (univ r)).
+    rewrite termweak_domain_delta; apply lift_term_stage_lift_univ.
+  - intros k C C' d P M B B' Hweak HM HD Es.
+    assert (HBstr : structuralb B=true).
+    { pose proof (proj2 (native_typing_raw_wf _ _ _ HM)) as H.
+      apply raw_wf_structural in H; rewrite structuralb_prepend in H; now apply andb_true_iff in H as [_ H]. }
+    assert (HP : match domain_axis d with Stage=>exists s,P=stage s|Term=>True end).
+    { destruct d; simpl; auto. inversion HD; subst. match goal with H : StageCheck _ _ _ |- _ => destruct H as [s [E _]]; exists s; exact E end. }
+    change (sub (domain_axis (lift_term_domain k d)) (lift Term 1 k P) 0
+       (lift Term 1 (k+term_delta d) B)=Some(lift Term 1 k B')).
+    rewrite termweak_domain_axis,term_delta_axis.
+    exact (lift_term_sub_legacy (domain_axis d) P B B' k HP HBstr Es).
+  - intros k C C' A B r [Hweak HW] HC HB.
+    eapply native_cumul_lift_term; eauto.
+  - intros k C C' mode E T r [Hweak HW] HC HT HE.
+    right; split; [eapply termweak_project; exact Hweak|].
+    split; [apply lift_term_seal|eapply projected_type_lift_term; exact HT].
+Qed.
+
 Theorem term_weakening_mutual :
   (forall C, WfCtx C -> True) /\
   (forall C d q, Check C d q -> forall C' k, TermWeak k C C' -> WfCtx C' ->
@@ -226,47 +268,13 @@ Theorem term_weakening_mutual :
   (forall C M T, HasType C M T -> forall C' k, TermWeak k C C' -> WfCtx C' ->
     HasType C' (lift Term 1 k M) (lift Term 1 k T)).
 Proof.
-  apply typing_ind; try (intros; exact I).
-  - intros C d q HC IH HQ C' k Hweak HC'.
-    apply check_stg; [exact HC'|].
-    apply (proj1 (stage_check_termweak _ _ _ _ _ Hweak)); now apply stage_check_lift_term.
-  - intros C A q H IH C' k Hweak HC'. destruct q; simpl in *.
-    + apply check_tm; exact (IH C' k Hweak HC').
-    + apply check_tm; exact (IH C' k Hweak HC').
-  - intros C hd T HC IH HT C' k Hweak HC'. eapply term_weak_head; eauto.
-  - intros C d M B sd sc Hd IHd HB IHB HM IHM C' k Hweak HC'.
-    rewrite !lift_term_domain_cell.
-    assert (Hd' : Check C' (lift_term_domain k d) (inl sd)) by exact (IHd C' k Hweak HC').
-    assert (HC'' : WfCtx (push_local (lift_term_domain k d) C')) by (eapply ctx_local; eauto).
-    pose proof (termweak_push k C C' d Hweak) as Hpush.
-    eapply h_lam; [exact Hd'|exact (IHB _ _ Hpush HC'')|exact (IHM _ _ Hpush HC'')].
-  - intros C d B sd s Hd IHd Hle HB IHB C' k Hweak HC'.
-    rewrite lift_term_domain_cell.
-    assert (Hd' : Check C' (lift_term_domain k d) (inl sd)) by exact (IHd C' k Hweak HC').
-    assert (HC'' : WfCtx (push_local (lift_term_domain k d) C')) by (eapply ctx_local; eauto).
-    pose proof (termweak_push k C C' d Hweak) as Hpush.
-    change (HasType C' (domain_cell Pi (lift_term_domain k d) |>> lift Term 1 (k+term_delta d) B) (univ s)).
-    eapply h_pi; [exact Hd'|now apply (proj1 (stage_le_termweak _ _ _ _ _ Hweak))|].
-    rewrite termweak_domain_delta. exact (IHB _ _ Hpush HC'').
-  - intros C d P M B B' HM IHM Hd IHd Es C' k Hweak HC'.
-    rewrite lift_term_apply.
-    pose proof (IHM C' k Hweak HC') as HM'. rewrite lift_term_domain_cell in HM'.
-    pose proof (IHd C' k Hweak HC') as Hd'.
-    assert (HBstr : structuralb B=true).
-    { pose proof (proj2 (native_typing_raw_wf _ _ _ HM)) as H.
-      apply raw_wf_structural in H; rewrite structuralb_prepend in H; now apply andb_true_iff in H as [_ H]. }
-    assert (HP : match domain_axis d with Stage=>exists s, P=stage s|Term=>True end).
-    { destruct d; simpl; auto. inversion Hd; subst. match goal with H : StageCheck _ _ _ |- _ => destruct H as [s [E _]]; exists s; exact E end. }
-    pose proof (lift_term_sub_legacy (domain_axis d) P B B' k HP HBstr Es) as E.
-    rewrite <- term_delta_axis in E. rewrite <- (termweak_domain_axis k d) in E.
-    rewrite <- (termweak_domain_axis k d).
-    eapply h_elim; [exact HM'|exact Hd'|exact E].
-  - intros C mode E T s HC IH HT IHT HE IHE C' k Hweak HC'.
-    rewrite lift_term_seal, (projected_type_lift_term C mode T s k HT).
-    pose proof (termweak_project k C C' mode Hweak) as Hproj.
-    eapply h_seal; [exact HC'|rewrite <- Hproj; exact HT|rewrite <- Hproj; exact HE].
-  - intros C M A B s HM IHM Hc HB IHB C' k Hweak HC'.
-    eapply ty_cumul; [exact (IHM C' k Hweak HC')|eapply native_cumul_lift_term; eauto|exact (IHB C' k Hweak HC')].
+  split; [intros; exact I|split].
+  - intros C d q HD C' k Hweak HW.
+    exact (@transport_check nat (lift Term 1) (fun _ s=>s) (fun _ d=>d) (fun k d=>k+term_delta d) term_weak_transport_rel term_weak_transport_laws
+      C d q HD k C' (conj Hweak HW)).
+  - intros C M T HT C' k Hweak HW.
+    exact (@transport_typing nat (lift Term 1) (fun _ s=>s) (fun _ d=>d) (fun k d=>k+term_delta d) term_weak_transport_rel term_weak_transport_laws
+      C M T HT k C' (conj Hweak HW)).
 Qed.
 
 Theorem native_term_weakening C M T k C' :

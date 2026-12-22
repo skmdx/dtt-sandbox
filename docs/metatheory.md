@@ -55,7 +55,25 @@
 **範囲:** 自由参照のスコープ検査は宣言数ではなく有無を用い、自由座標のキーとカーソルは別に保存される。抽象グレード代数は新しいシールを追加しない。割当の種類は保証されても任意の像のスコープや型は保証されない。型付き保存は整形式の前提をもつ上記生成経路に対する定理であり、任意の割当の型保存や全ての文脈射の完全な特徴付けを主張しない。
 
 
-型付き割当 `TypedAssignment C D rho` は、C の宣言検索に成功する各参照について、D において宣言を再添字付けした型・ステージ域に像が所属することを保証する。一般の型付き割当が任意の型判断を保存する定理や合成閉性は未証明であり、上記の型判断保存は証明済みの生成子の経路についての結果である。局所拡張の内包則・対の一意性はその点ごとの割当等式について証明した。
+型付き割当 `TypedAssignment C D rho` は、C の宣言検索に成功する各参照について、D において宣言を再添字付けした型・ステージ域に像が所属することを保証する。一般の型付き割当の型保存は、シール下で可視性を失う像の反例により偽である。上記の型判断保存は証明済みの生成子の経路についての結果である。局所拡張の内包則・対の一意性はその点ごとの割当等式について証明した。
+
+### 割当の可視性とスコープ保存
+
+| モジュール・主要定理 | 検証内容 |
+| --- | --- |
+| `NativeSealAssignment.unrestricted_typed_assignment_fails_seal_transport` | 整形式な文脈間の型付き割当と型付き項でも、シール下の編集結果がいかなる型も持たなくなる反例 |
+| `seal_compatible_identity` / `seal_compatible_project_closed` / `seal_compatible_pointwise` | 全射影下で型付き割当であるという追加条件の恒等・射影・点ごとの等式に関する閉性 |
+| `seal_compatible_projection` / `seal_compatible_section` / `seal_compatible_restriction_inclusion` | 型付き再添字付けの全生成子がシール整合的な条件を満たす |
+| `retained_stage_section_positive` | 局所ステージを保持するシール下でも、自由ステージ像への切断が実際に実行される正の例 |
+| `reindex_path_seal_compatible` / `seal_compatible_path_compose` / `seal_compatible_path_project` / `assignment_path_append` | 生成経路のシール整合的な割当列による実行、列の連接と射影 |
+| `NativeGradeScopedAssignment.grade_assignment_preserves_scope` | グレード以下の像のスコープを保証すると、任意の生スコープ内の項の編集が成功しスコープを保存する |
+| `grade_scoped_identity` / `grade_assignment_restrict` / `grade_assignment_principal` | 恒等割当、シール・主下方閉集合による制限の互換性 |
+| `grade_assignment_compose_image` / `grade_assignment_compose_closed` | 生スコープの各有効ポートの像を順に編集でき、合成像もグレード整合的 |
+| `NativeSealSupport.seal_compatible_declared_support` | シール整合割当の宣言された参照像は、その参照のグレード以下の文脈でスコープ整合する |
+| `seal_compatible_scope_on_covered_refs` | スコープ上利用可能な参照が実際に宣言されているという追加条件のもとで、シール整合割当が生スコープを保存する |
+| `NativeAssignmentStageAction.typed_assignment_stage_action` / `typed_assignment_stage_formation` / `typed_assignment_stage_member` | 任意の型付き割当から一つの妥当な評価の引き戻しを構成し、ステージの形成・所属・順序を保存する |
+
+`SealCompatibleAssignment` は型付きの宣言参照に関する全射影での条件であり、`GradeScopedAssignment` は生スコープ内の参照全てに関する別の条件である。実際の宣言への参照については主下方閉集合への射影からグレード制約を導出できる。生の自由参照のスコープ検査自体はキーの宣言存在を検査しないため、この区別は重要である。ステージの意味論的所属は任意の型付き割当について保存するが、任意のシール整合的割当の一般の項型保存は未証明。像の合成閉性や割当列の実行の証明は、一般の同時代入の実行合成則を主張しない。
 
 ## 簡約・合流性・型保存
 
@@ -75,7 +93,16 @@ HasType C M T  ->  Step M N  ->  HasType C N T
 HasType C M T  ->  Steps M N ->  HasType C N T
 ```
 
-証明は両軸任意カットオフの弱化、文脈変換・埋込、シール射影の整形式性、型付き代入の相互帰納法に基づく。ステージ代入は `StageSlice` による評価の引き戻しを用いる。
+証明は両軸任意カットオフの弱化、文脈変換・埋込、シール射影の整形式性、型付き代入に基づく。ステージ代入は `StageSlice` による評価の引き戻しを用いる。
+
+### 型判断移送の共通化
+
+- `NativeTypingTransport.transport_typing_mutual`、`transport_check`、`transport_typing`: 明示した局所移送則 `TypingTransportLaws` から、検査・型判断を相互帰納法で保存する。
+- `identity_transport_laws`、`identity_typing_transport`: 項を変更しない文脈関係に対する専用アダプタ。
+- `term_weakening_mutual`、`stage_weakening_mutual`、`embedding_typing_mutual`、`local_change_typing_mutual`、`typed_term_substitution_mutual`、`stage_substitution_typing_mutual`: 既存の六つの相互帰納証明を共通定理のインスタンスに置き換えた。公開定理の命題は変えていない。
+- `NativeLiftAlgebra.native_lift_comm_same`、`native_lift_comm_distinct`: 任意の生項に対する同軸・異軸の lift の交換則（同軸ではカットオフの順序条件）。数値内部表現を経由せず直接証明する。
+
+共通移送定理の依存先は判断核であり、各アダプタへの循環依存はない。個別の証明義務は局所則に移されるので、ソース行数の減少は一般には保証されない。任意の型付き割当をこの枠に入れられるわけでもない。
 
 ## Canonicity
 

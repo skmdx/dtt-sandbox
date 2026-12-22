@@ -18,7 +18,8 @@
 | 無矛盾性 | 最下位宇宙の非可住性、体系内部の空型の存在 |
 | 経路・境界・フレーム代数 | スコープ経路の合成、参照の由来と境界編集、型付きフレーム列の合同 |
 | 所属・文脈拡張 | グレード付き所属と射影、形成・所属判断の既存核との同値、型付き再添字付けと生成変数 |
-| 型保存 | 型付き代入、型妥当性、真の縮約・並列簡約とその閉包 |
+| 型保存 | 型付き代入、型妥当性、真の縮約・並列簡約とその閉包。弱化・文脈変換・埋込・代入の共通型判断移送 |
+| 割当の可視性 | グレード整合的な割当のスコープ保存・像の合成閉性、シールに整合的な生成再添字付け（任意の型付き割当の型保存は反例あり） |
 | 決定手続き | ステージ側条件、型付き項の変換・累積性、整形式文脈での正規項・正規型の型検査、ステージ宣言のみの文脈整形式性 |
 | 証明書検査 | 文脈・引数・型判断の有限導出証明書の検査と半決定可能性 |
 
@@ -39,6 +40,9 @@
 | [NativeComprehension.v](theories/NativeComprehension.v), [NativeAssignmentNaturality.v](theories/NativeAssignmentNaturality.v) | 種類付き参照割当と文脈拡張の分解、射影と切断の自然性・β則 |
 | [NativeStageMembershipAction.v](theories/NativeStageMembershipAction.v), [NativeMembershipTransport.v](theories/NativeMembershipTransport.v) | ステージ評価の引き戻しと型付き再添字付けの生成子、所属・形成の保存 |
 | [NativeTypedAssignment.v](theories/NativeTypedAssignment.v) | 宣言された変数の型付き割当、局所文脈内包の分解・対形成・一意性 |
+| [NativeTypingTransport.v](theories/NativeTypingTransport.v), [NativeLiftAlgebra.v](theories/NativeLiftAlgebra.v) | 局所移送則からの共通型判断移送、両軸の引き上げ交換則 |
+| [NativeGradeScopedAssignment.v](theories/NativeGradeScopedAssignment.v), [NativeSealAssignment.v](theories/NativeSealAssignment.v) | グレード整合的な像のスコープ保存、型付き割当のシール反例、シール整合的な生成経路 |
+| [NativeSealSupport.v](theories/NativeSealSupport.v), [NativeAssignmentStageAction.v](theories/NativeAssignmentStageAction.v) | シール整合割当の宣言像のグレード制約、任意の型付き割当によるステージ所属・形成・順序の保存 |
 | [NativeFrameAlgebra.v](theories/NativeFrameAlgebra.v) | 型付き一穴フレーム列の合成・分解・等式と簡約の合同 |
 | [NativeScopeOperations.v](theories/NativeScopeOperations.v), [NativeReductionScope.v](theories/NativeReductionScope.v) | ネイティブの代入・簡約のスコープ保存（内部表現非依存） |
 | [SurfaceDTT.v](theories/SurfaceDTT.v), [SurfaceElaboration.v](theories/SurfaceElaboration.v) | 通常の λΠ 計算と埋め込み |

@@ -3,7 +3,7 @@ From Stdlib Require Import List Arith Bool Lia.
 From VTape Require Import AlgebraicKernel NativeTermWeakening NativeStageWeakening NativeContextProjection
   NativeTypingScope NativeTypingScopeTransfer NativeStageValuation NativeCanonicityScope
   NativeCanonicityShapes NativeCanonicityProgress NativeClosureCongruence NativeInstantiationAlgebra
-  NativeOpenClosure Internal.ReductionTransport Internal.OperationTransport Internal.TapeEncoding Internal.EncodingEquivalence Canonicity.
+  NativeOpenClosure NativeTypingTransport Internal.ReductionTransport Internal.OperationTransport Internal.TapeEncoding Internal.EncodingEquivalence Canonicity.
 From VTape Require Internal.TapeScope Internal.TapeConfluence Internal.ReductionBridge.
 Import ListNotations Algebraic Encoding.
 Local Infix "|>>" := prepend (at level 60, right associativity).
@@ -395,6 +395,116 @@ Definition TermSubCheckResult p d2 d4 C' d q :=
 Definition TermSubTypeResult p d2 d4 C' M T :=
   exists M' T', tsub p d2 d4 M=Some M' /\ tsub p d2 d4 T=Some T' /\ HasType C' M' T'.
 
+(** Totalized traversal used only on structurally valid source operands.
+    [ts_action_good] certifies that the fallback is never used there. *)
+Definition TSState := (tm * (nat * nat))%type.
+Definition ts_action (s:TSState) M :=
+  match tsub (fst s) (fst (snd s)) (snd (snd s)) M with Some U=>U | None=>M end.
+Definition ts_rank (_:TSState) (r:StageExpr) := r.
+Definition ts_stage_decl (_:TSState) (d:StageDecl) := d.
+Definition ts_under (s:TSState) d :=
+  (fst s,(fst (snd s)+domain_delta d,snd (snd s)+term_delta d)).
+Definition ts_rel (s:TSState) C C' :=
+  TermSubCtx (fst s) (fst (snd s)) (snd (snd s)) C C'.
+
+Lemma ts_action_good p d2 d4 M :
+  raw_wf p -> structuralb M=true ->
+  tsub p d2 d4 M=Some (ts_action (p,(d2,d4)) M).
+Proof.
+  intros HP HM; destruct (tsub_total p d2 d4 M HP HM) as [U [E _]].
+  unfold ts_action; cbn [fst snd]; now rewrite E.
+Qed.
+Lemma ts_action_eq p d2 d4 M U :
+  tsub p d2 d4 M=Some U -> ts_action (p,(d2,d4)) M=U.
+Proof. unfold ts_action; cbn [fst snd]; intro E; now rewrite E. Qed.
+Lemma ts_domain_good p d2 d4 d :
+  raw_wf p ->
+  (match d with StageDomain _=>True | TermDomain A=>structuralb A=true end) ->
+  tsub_domain p d2 d4 d=Some (transport_domain ts_action ts_stage_decl (p,(d2,d4)) d).
+Proof.
+  destruct d as [D|A]; simpl; [reflexivity|]. intros HP HA; now rewrite (ts_action_good p d2 d4 A HP HA).
+Qed.
+Lemma ts_check_domain_struct C d q :
+  Check C d q -> match d with StageDomain _=>True | TermDomain A=>structuralb A=true end.
+Proof.
+  destruct d; [exact (fun _=>I)|]. intro H; inversion H; subst.
+  destruct q; cbn in *.
+  - match goal with HT:HasType _ _ _ |- _ => exact (raw_wf_structural _ (proj1 (native_typing_raw_wf _ _ _ HT))) end.
+  - match goal with HT:HasType _ _ _ |- _ => exact (raw_wf_structural _ (proj2 (native_typing_raw_wf _ _ _ HT))) end.
+Qed.
+Lemma ts_pi_domain_struct C d M B :
+  HasType C M (domain_cell Pi d |>> B) ->
+  match d with StageDomain _=>True | TermDomain A=>structuralb A=true end.
+Proof.
+  destruct d; [exact (fun _=>I)|]. intro H.
+  pose proof (raw_wf_structural _ (proj2 (native_typing_raw_wf _ _ _ H))) as HS.
+  rewrite structuralb_prepend in HS. cbn [domain_cell cell_term shape args arity_ok forallb] in HS.
+  simpl in HS; rewrite andb_true_r in HS; now apply andb_true_iff in HS as [HS _].
+Qed.
+
+Lemma ts_transport_laws :
+  @TypingTransportLaws TSState ts_action ts_rank ts_stage_decl ts_under ts_rel.
+Proof.
+  constructor; intros [p [d2 d4]]; cbn [ts_rel ts_rank ts_stage_decl ts_under fst snd] in *.
+  - intros C C' HR. exact (proj2 (tsc_wf _ _ _ _ _ HR)).
+  - intros C C' d r HR HD HD'. eapply tsc_bind; eauto.
+    apply ts_domain_good; [eauto using tsc_arg_raw|exact (ts_check_domain_struct _ _ _ HD)].
+  - intros C C' d [r|P] HR HW HS.
+    + exact (tsc_stage_check _ _ _ _ _ _ _ HR HS).
+    + destruct HS as [s [-> HS]].
+      cbn [transport_query]. rewrite (ts_action_eq _ _ _ _ _ (tsub_stage_leaf p d2 d4 s)).
+      apply (tsc_stage_check p d2 d4 C C' d (inr (stage s)) HR). now exists s.
+  - intros C C' hd T HR HW HH.
+    pose proof (native_typing_raw_wf _ _ _ (h_head C hd T HW HH)) as [HM HT].
+    eapply tsc_head; eauto; apply ts_action_good; eauto using tsc_arg_raw,raw_wf_structural.
+  - intro r. apply ts_action_eq,tsub_univ.
+  - intros C C' d role M T r HR HD HM.
+    apply ts_action_eq. apply tsub_domain_cell.
+    + apply ts_domain_good; [eauto using tsc_arg_raw|exact (ts_check_domain_struct _ _ _ HD)].
+    + apply ts_action_good; eauto using tsc_arg_raw.
+      exact (raw_wf_structural _ (proj1 (native_typing_raw_wf _ _ _ HM))).
+  - intros C C' d M B HR HM.
+    apply ts_action_eq. apply tsub_domain_cell.
+    + apply ts_domain_good; [eauto using tsc_arg_raw|exact (ts_pi_domain_struct _ _ _ _ HM)].
+    + apply ts_action_good; eauto using tsc_arg_raw,tsub_pi_body_structural.
+  - intros C C' d P M B HR HM HP.
+    assert (Haxis: domain_axis (transport_domain ts_action ts_stage_decl (p,(d2,d4)) d)=domain_axis d) by (destruct d; reflexivity).
+    rewrite Haxis; apply ts_action_eq,tsub_apply.
+    + apply ts_action_good; eauto using tsc_arg_raw.
+      pose proof (tsub_arg_image _ _ _ HP) as HI.
+      destruct d; [destruct HI as [s ->]; reflexivity|exact HI].
+    + apply ts_action_good; eauto using tsc_arg_raw.
+      exact (raw_wf_structural _ (proj1 (native_typing_raw_wf _ _ _ HM))).
+  - intros C C' u v HR Hle. eapply tsc_stage_le; eauto.
+  - intros d r. assert (E:domain_delta (transport_domain ts_action ts_stage_decl (p,(d2,d4)) d)=domain_delta d) by (destruct d; reflexivity).
+    rewrite E; apply ts_action_eq,tsub_lifted_stage_univ.
+  - intros C C' d P M B B' HR HM HP HS.
+    assert (Haxis: domain_axis (transport_domain ts_action ts_stage_decl (p,(d2,d4)) d)=domain_axis d) by (destruct d; reflexivity).
+    rewrite Haxis.
+    eapply tsub_beta_square; eauto using tsc_arg_raw,tsub_arg_image,tsub_pi_body_structural.
+    + apply ts_action_good; eauto using tsc_arg_raw.
+      pose proof (tsub_arg_image _ _ _ HP) as HI.
+      destruct d; [destruct HI as [s ->]; reflexivity|exact HI].
+    + rewrite <- stage_delta_axis,<- term_delta_axis.
+      apply ts_action_good; eauto using tsc_arg_raw,tsub_pi_body_structural.
+    + apply ts_action_good; eauto using tsc_arg_raw.
+      exact (raw_wf_structural _ (proj2 (native_typing_raw_wf _ _ _ (h_elim C d P M B B' HM HP HS)))).
+  - intros C C' A B r HR HC HB.
+    assert (HA : raw_wf A).
+    { destruct HC as [[HA _]|[s [t [[HA _] _]]]]; exact HA. }
+    eapply tsc_cumul; eauto; apply ts_action_good; eauto using tsc_arg_raw,raw_wf_structural.
+    exact (raw_wf_structural _ (proj1 (native_typing_raw_wf _ _ _ HB))).
+  - intros C C' mode E T r HR HW HT HE. right.
+    split; [eapply tsc_project; exact HR|split].
+    + apply ts_action_eq,tsub_seal.
+      exact (raw_wf_structural _ (proj1 (native_typing_raw_wf _ _ _ HE))).
+    + apply ts_action_eq.
+      pose proof (native_typing_scope _ _ _ HT) as [_ [HTsc _]].
+      assert (Hz : depth_term (project_ctx (Seal mode) C)=0) by (destruct mode as [[a b]|]; reflexivity).
+      unfold cdepth in HTsc; rewrite Hz in HTsc.
+      exact (tsub_absent_term _ _ _ _ _ _ _ _ _ HTsc (Nat.le_0_l _)).
+Qed.
+
 Theorem typed_term_substitution_mutual :
   (forall C, WfCtx C -> True) /\
   (forall C d q, Check C d q -> forall p d2 d4 C', TermSubCtx p d2 d4 C C' ->
@@ -402,80 +512,23 @@ Theorem typed_term_substitution_mutual :
   (forall C M T, HasType C M T -> forall p d2 d4 C', TermSubCtx p d2 d4 C C' ->
     TermSubTypeResult p d2 d4 C' M T).
 Proof.
-  apply typing_ind; try (intros; exact I).
-  - intros C D q HC IH HQ p d2 d4 C' Hctx.
-    assert (HW' := proj2 (tsc_wf _ _ _ _ _ Hctx)).
-    pose proof (tsc_stage_check _ _ _ _ _ _ _ Hctx HQ) as H'.
-    destruct q as [s|P].
-    + exists (StageDomain D),(inl s); split; [reflexivity|split; [reflexivity|now apply check_stg]].
-    + destruct HQ as [s [-> _]].
-      exists (StageDomain D),(inr (stage s)); split; [reflexivity|split; [reflexivity|now apply check_stg]].
-  - intros C A q HA IH p d2 d4 C' Hctx. destruct q as [s|P]; simpl in HA,IH.
-    + destruct (IH _ _ _ _ Hctx) as [A' [T' [EA [ET HA']]]].
-      rewrite tsub_univ in ET; inversion ET; subst T'.
-      exists (TermDomain A'),(inl s). split; [simpl; now rewrite EA|split; [reflexivity|now apply check_tm]].
-    + destruct (IH _ _ _ _ Hctx) as [P' [A' [EP [EA HP']]]].
-      exists (TermDomain A'),(inr P'). split; [simpl; now rewrite EA|split; [simpl; now rewrite EP|now apply check_tm]].
-  - intros C hd T HC IH HT p d2 d4 C' Hctx.
-    pose proof (tsc_arg_raw _ _ _ _ _ Hctx) as HPr.
-    pose proof (native_typing_raw_wf _ _ _ (h_head C hd T HC HT)) as [HM HT'].
-    destruct (tsub_total p d2 d4 (Node [] hd) HPr (raw_wf_structural _ HM)) as [m [EM _]].
-    destruct (tsub_total p d2 d4 T HPr (raw_wf_structural _ HT')) as [t [ET _]].
-    exists m,t; split; [exact EM|split; [exact ET|exact (tsc_head _ _ _ _ _ _ _ Hctx HC HT _ _ EM ET)]].
-  - intros C d M B sd sc Hd IHd HB IHB HM IHM p d2 d4 C' Hctx.
-    destruct (IHd _ _ _ _ Hctx) as [d' [q' [Ed [Eq Hd']]]].
-    simpl in Eq; inversion Eq; subst q'.
-    pose proof (tsc_bind _ _ _ _ _ _ _ _ Hctx Hd Ed Hd') as Hpush.
-    destruct (IHB _ _ _ _ Hpush) as [B' [T' [EB [ET HB']]]].
-    rewrite tsub_univ in ET; inversion ET; subst T'.
-    destruct (IHM _ _ _ _ Hpush) as [M' [B'' [EM [EB' HM']]]].
-    rewrite EB in EB'; inversion EB'; subst B''.
-    exists (domain_cell Lambda d' |>> M'),(domain_cell Pi d' |>> B').
-    split; [eapply tsub_domain_cell; eauto|split; [eapply tsub_domain_cell; eauto|eapply h_lam; eauto]].
-  - intros C d B sd s Hd IHd Hle HB IHB p d2 d4 C' Hctx.
-    destruct (IHd _ _ _ _ Hctx) as [d' [q' [Ed [Eq Hd']]]].
-    simpl in Eq; inversion Eq; subst q'.
-    pose proof (tsc_bind _ _ _ _ _ _ _ _ Hctx Hd Ed Hd') as Hpush.
-    destruct (IHB _ _ _ _ Hpush) as [B' [T' [EB [ET HB']]]].
-    rewrite tsub_lifted_stage_univ in ET; inversion ET; subst T'.
-    exists (domain_cell Pi d' |>> B'),(univ s).
-    split; [eapply tsub_domain_cell; eauto|split; [reflexivity|]].
-    eapply h_pi; [exact Hd'|exact (tsc_stage_le _ _ _ _ _ _ _ Hctx Hle)|].
-    rewrite (tsub_domain_delta _ _ _ _ _ Ed); exact HB'.
-  - intros C d P M B B' HM IHM Hd IHd ES p d2 d4 C' Hctx.
-    pose proof (tsc_arg_raw _ _ _ _ _ Hctx) as HPr.
-    destruct (IHM _ _ _ _ Hctx) as [M' [T' [EM [ET HM']]]].
-    destruct (IHd _ _ _ _ Hctx) as [d' [q' [Ed [Eq Hd']]]].
-    simpl in Eq. destruct (tsub p d2 d4 P) as [P'|] eqn:EP; simpl in Eq; try discriminate.
-    inversion Eq; subst q'.
-    assert (HBstr : structuralb B=true) by exact (tsub_pi_body_structural _ _ _ _ HM).
-    destruct (tsub_total p (d2+domain_delta d) (d4+term_delta d) B HPr HBstr) as [Bclosed [EB _]].
-    rewrite (tsub_domain_cell _ _ _ _ Pi _ _ _ Ed EB) in ET; inversion ET; subst T'.
-    destruct (tsub_total p d2 d4 B' HPr (raw_wf_structural _ (proj2 (native_typing_raw_wf _ _ _
-      (h_elim C d P M B B' HM Hd ES))))) as [U [EU _]].
-    assert (Esub : sub (domain_axis d) P' 0 Bclosed=Some U).
-    { eapply tsub_beta_square; [exact HPr|exact (tsub_arg_image _ _ _ Hd)|exact HBstr|exact ES|exact EP| |exact EU].
-      rewrite <- stage_delta_axis,<- term_delta_axis; exact EB. }
-    exists (cell_apply (domain_axis d) P' |>> M'),U; split.
-    + eapply tsub_apply; eauto.
-    + split; [exact EU|]. rewrite <- (tsub_domain_axis _ _ _ _ _ Ed) in Esub |- *.
-      eapply h_elim; eauto.
-  - intros C mode E T s HC IH HT IHT HE IHE p d2 d4 C' Hctx.
-    assert (HW' := proj2 (tsc_wf _ _ _ _ _ Hctx)).
-    pose proof (tsc_project _ _ _ _ _ mode Hctx) as Hproj.
-    pose proof (native_typing_scope _ _ _ HT) as [_ [HTsc _]].
-    assert (Hz : depth_term (project_ctx (Seal mode) C)=0) by (destruct mode as [[a b]|]; reflexivity).
-    unfold cdepth in HTsc; rewrite Hz in HTsc.
-    exists (cell_seal mode |>> E),T.
-    split; [apply tsub_seal; exact (raw_wf_structural _ (proj1 (native_typing_raw_wf _ _ _ HE)))|].
-    split; [exact (tsub_absent_term _ _ _ _ _ _ _ _ _ HTsc (Nat.le_0_l _))|].
-    eapply h_seal; [exact HW'|rewrite <- Hproj; exact HT|rewrite <- Hproj; exact HE].
-  - intros C M A B s HM IHM HC HB IHB p d2 d4 C' Hctx.
-    destruct (IHM _ _ _ _ Hctx) as [M' [A' [EM [EA HM']]]].
-    destruct (IHB _ _ _ _ Hctx) as [B' [T' [EB [ET HB']]]].
-    rewrite tsub_univ in ET; inversion ET; subst T'.
-    exists M',B'; split; [exact EM|split; [exact EB|]].
-    eapply ty_cumul; [exact HM'|eapply tsc_cumul; eauto|exact HB'].
+  split; [intros; exact I|].
+  pose proof (@transport_typing_mutual TSState ts_action ts_rank ts_stage_decl ts_under ts_rel ts_transport_laws) as [HCheck HType].
+  split.
+  - intros C d q HC p d2 d4 C' HR.
+    specialize (HCheck _ _ _ HC (p,(d2,d4)) C' HR).
+    exists (transport_domain ts_action ts_stage_decl (p,(d2,d4)) d), (transport_query ts_action ts_rank (p,(d2,d4)) q).
+    split; [apply ts_domain_good; [eauto using tsc_arg_raw|exact (ts_check_domain_struct _ _ _ HC)]|split; [|exact HCheck]].
+    destruct q as [s|P]; [reflexivity|]. cbn [tsub_query transport_query].
+    assert (HP:structuralb P=true).
+    { pose proof (tsub_arg_image _ _ _ HC) as HI; destruct d; [destruct HI as [s ->]; reflexivity|exact HI]. }
+    rewrite (ts_action_good p d2 d4 P (tsc_arg_raw _ _ _ _ _ HR) HP); reflexivity.
+  - intros C M T HM p d2 d4 C' HR.
+    specialize (HType _ _ _ HM (p,(d2,d4)) C' HR).
+    destruct (native_typing_raw_wf _ _ _ HM) as [HM' HT'].
+    exists (ts_action (p,(d2,d4)) M),(ts_action (p,(d2,d4)) T).
+    split; [|split; [|exact HType]];
+      apply ts_action_good; eauto using raw_wf_structural,tsc_arg_raw.
 Qed.
 
 Theorem native_typed_term_substitution_general p d2 d4 C C' M T U V :

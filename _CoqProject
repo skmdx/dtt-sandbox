@@ -3,6 +3,8 @@
 theories/AlgebraicScope.v
 theories/AlgebraicSyntax.v
 theories/AlgebraicKernel.v
+theories/NativeTypingTransport.v
+theories/NativeLiftAlgebra.v
 theories/NativeGradeAlgebra.v
 theories/NativeStageMembershipAction.v
 theories/NativeBoundary.v
@@ -24,6 +26,7 @@ theories/NativeUniverseCanonicity.v
 theories/NativeTypingScope.v
 theories/NativeScopePath.v
 theories/NativeScopeOperations.v
+theories/NativeGradeScopedAssignment.v
 theories/NativeReductionScope.v
 theories/NativeTypingScopeTransfer.v
 theories/NativePiInversion.v
@@ -119,6 +122,9 @@ theories/NativeStageSubstitutionTyped.v
 theories/NativeSubjectReduction.v
 theories/NativeMembershipTransport.v
 theories/NativeTypedAssignment.v
+theories/NativeSealAssignment.v
+theories/NativeSealSupport.v
+theories/NativeAssignmentStageAction.v
 theories/NativeFormationDecision.v
 theories/NativeSubjectReductionRegression.v
 theories/NativeNormalValidityDecision.v

@@ -13,6 +13,7 @@ on:
       - 'ci/rocq-native-cleanup'
       - 'ci/rocq-scope-algebra'
       - 'ci/rocq-membership'
+      - 'ci/rocq-transport'
   workflow_dispatch:
 permissions:
   contents: read
@@ -54,7 +55,7 @@ jobs:
               work=$(mktemp -d)
               mkdir -p "$work/theories"
               cd "$work"
-              modules=(AlgebraicScope AlgebraicSyntax AlgebraicKernel AlgebraicRegression SurfaceDTT SurfaceElaboration SurfaceRegression NativeCanonicityScope NativeCanonicityShapes NativeCanonicity NativeCanonicityProgress NativeStageValuation NativeUniverseCanonicity NativeTypingScope NativeScopeOperations NativeReductionScope NativeTypingScopeTransfer NativePiInversion SurfaceCanonicity SurfaceReducibility SurfaceCoherence SurfaceInstantiation SurfaceInstantiationReduction SurfaceFundamental CanonicityRegression NativeOrdinalTower NativeReducibility NativeReducibilityTower NativeStrictReduction NativeStrictReductionRegression NativeContractEnumeration NativeContextProjection NativeStageBounds NativeDifferenceLogic NativeStageDecision NativeSymbolicDifferenceLogic NativeSymbolicStageDecision NativeStageContextDecision NativeLinearFeasibility NativeBoundary NativeBoundaryLaws NativeScopePath NativeFrameAlgebra NativeGradeAlgebra NativeStageMembershipAction NativeMembership NativeMembershipRegression NativeComprehension NativeAssignmentNaturality)
+              modules=(AlgebraicScope AlgebraicSyntax AlgebraicKernel AlgebraicRegression SurfaceDTT SurfaceElaboration SurfaceRegression NativeCanonicityScope NativeCanonicityShapes NativeCanonicity NativeCanonicityProgress NativeStageValuation NativeUniverseCanonicity NativeTypingScope NativeScopeOperations NativeReductionScope NativeTypingScopeTransfer NativePiInversion SurfaceCanonicity SurfaceReducibility SurfaceCoherence SurfaceInstantiation SurfaceInstantiationReduction SurfaceFundamental CanonicityRegression NativeOrdinalTower NativeReducibility NativeReducibilityTower NativeStrictReduction NativeStrictReductionRegression NativeContractEnumeration NativeContextProjection NativeStageBounds NativeDifferenceLogic NativeStageDecision NativeSymbolicDifferenceLogic NativeSymbolicStageDecision NativeStageContextDecision NativeLinearFeasibility NativeBoundary NativeBoundaryLaws NativeScopePath NativeFrameAlgebra NativeGradeAlgebra NativeStageMembershipAction NativeMembership NativeMembershipRegression NativeComprehension NativeAssignmentNaturality NativeTypingTransport NativeLiftAlgebra NativeGradeScopedAssignment)
               for module in "${modules[@]}"; do
                 cp "/source/theories/$module.v" theories/
                 rocq c -Q theories VTape "theories/$module.v"
@@ -72,7 +73,7 @@ jobs:
               cd "$work"
               rocq -v
               mapfile -t modules < <(sed -n "s|^theories/\(.*\)\.v$|\1|p" _CoqProject)
-              test "${#modules[@]}" -eq 127
+              test "${#modules[@]}" -eq 133
               for module in "${modules[@]}"; do
                 echo "=== COMPILE: $module ==="
                 rocq c -Q theories VTape "theories/$module.v"
@@ -91,7 +92,7 @@ jobs:
               done
               echo "=== NAMED THEOREM ASSUMPTIONS ==="
               cat > ClosureCheck.v <<EOF
-          Require Import VTape.Internal.TapeConfluence VTape.Internal.ReductionBridge VTape.Internal.EncodingEquivalence VTape.AlgebraicScope VTape.AlgebraicRegression VTape.Internal.OperationTransport VTape.Internal.ReductionTransport VTape.SurfaceRegression VTape.NativeCanonicityScope VTape.NativeCanonicityShapes VTape.NativeCanonicityProgress VTape.NativeStageValuation VTape.NativeScopeOperations VTape.NativeReductionScope VTape.NativeTypingScopeTransfer VTape.NativePiInversion VTape.Canonicity VTape.SurfaceReducibility VTape.SurfaceReductionReflection VTape.SurfaceInstantiation VTape.SurfaceInstantiationReduction VTape.SurfaceFundamental VTape.SurfaceCanonicityFull VTape.CanonicityRegression VTape.NativeOrdinalTower VTape.NativeReducibility VTape.NativeReducibilityTower VTape.NativeLocalInstantiation VTape.NativeReducibilityTransfer VTape.NativeCoherence VTape.NativeSemanticElimination VTape.NativeClosureCongruence VTape.NativeInstantiationAlgebra VTape.NativeStageInstantiation VTape.NativeSemanticEnvironmentBase VTape.NativeSemanticEnvironmentPush VTape.NativeClosureLawsProof VTape.NativeFundamental VTape.NativeFundamentalConsequences VTape.NativeCanonicityFull VTape.NativeConsistency VTape.NativeStrictReduction VTape.NativeStrictReductionRegression VTape.NativeContractEnumeration VTape.NativeWeakCandidatesNotSN VTape.NativeStrongNormalization VTape.NativeSNSubstitution VTape.NativeSNArgCoherence VTape.NativeSNInterpretation VTape.NativeOpenClosure VTape.NativeSNRules VTape.NativeSNFundamental VTape.NativeFreeStageClosure VTape.SurfaceStrongNormalization VTape.SurfaceOpenSubstitution VTape.SurfaceStrongReducibility VTape.SurfaceStrongFundamental VTape.NativeFreeStageEvaluation VTape.NativeFreeStageTyping VTape.NativeFreeTermEnvironment VTape.NativeFreeTermSNIntroduction VTape.NativeFreeTermSNFundamental VTape.NativeSNFull VTape.NativeContextProjection VTape.NativeConversionDecision VTape.NativeDifferenceLogic VTape.NativeOpenSubCongruence VTape.NativeStageBounds VTape.NativeTermWeakening VTape.NativeTypingInversion VTape.NativeContextEmbedding VTape.NativeCumulativity VTape.NativeRankSkeleton VTape.NativeStageDecision VTape.NativeStageWeakening VTape.NativeTypeValidityBounds VTape.NativeContextConversion VTape.NativeStageSlice VTape.NativeTermSubstitutionTyped VTape.NativeTypeValidity VTape.NativeTypingCertificates VTape.NativeCertificateEnumeration VTape.NativeLookupValidity VTape.NativeStageSubAlgebra VTape.NativeDirectSubjectReduction VTape.NativeStageSubContext VTape.NativeStageSubstitutionTyped VTape.NativeSubjectReduction VTape.NativeFormationDecision VTape.NativeSubjectReductionRegression VTape.NativeNormalValidityDecision VTape.NativeSymbolicDifferenceLogic VTape.NativeSymbolicStageDecision VTape.NativeStageContextDecision VTape.NativeLinearFeasibility VTape.NativeFreeContextPop VTape.NativeBoundary VTape.NativeBoundaryLaws VTape.NativeScopePath VTape.NativeFrameAlgebra VTape.NativeGradeAlgebra VTape.NativeStageMembershipAction VTape.NativeMembership VTape.NativeMembershipRegression VTape.NativeComprehension VTape.NativeAssignmentNaturality VTape.NativeMembershipTransport VTape.NativeTypedAssignment.
+          Require Import VTape.Internal.TapeConfluence VTape.Internal.ReductionBridge VTape.Internal.EncodingEquivalence VTape.AlgebraicScope VTape.AlgebraicRegression VTape.Internal.OperationTransport VTape.Internal.ReductionTransport VTape.SurfaceRegression VTape.NativeCanonicityScope VTape.NativeCanonicityShapes VTape.NativeCanonicityProgress VTape.NativeStageValuation VTape.NativeScopeOperations VTape.NativeReductionScope VTape.NativeTypingScopeTransfer VTape.NativePiInversion VTape.Canonicity VTape.SurfaceReducibility VTape.SurfaceReductionReflection VTape.SurfaceInstantiation VTape.SurfaceInstantiationReduction VTape.SurfaceFundamental VTape.SurfaceCanonicityFull VTape.CanonicityRegression VTape.NativeOrdinalTower VTape.NativeReducibility VTape.NativeReducibilityTower VTape.NativeLocalInstantiation VTape.NativeReducibilityTransfer VTape.NativeCoherence VTape.NativeSemanticElimination VTape.NativeClosureCongruence VTape.NativeInstantiationAlgebra VTape.NativeStageInstantiation VTape.NativeSemanticEnvironmentBase VTape.NativeSemanticEnvironmentPush VTape.NativeClosureLawsProof VTape.NativeFundamental VTape.NativeFundamentalConsequences VTape.NativeCanonicityFull VTape.NativeConsistency VTape.NativeStrictReduction VTape.NativeStrictReductionRegression VTape.NativeContractEnumeration VTape.NativeWeakCandidatesNotSN VTape.NativeStrongNormalization VTape.NativeSNSubstitution VTape.NativeSNArgCoherence VTape.NativeSNInterpretation VTape.NativeOpenClosure VTape.NativeSNRules VTape.NativeSNFundamental VTape.NativeFreeStageClosure VTape.SurfaceStrongNormalization VTape.SurfaceOpenSubstitution VTape.SurfaceStrongReducibility VTape.SurfaceStrongFundamental VTape.NativeFreeStageEvaluation VTape.NativeFreeStageTyping VTape.NativeFreeTermEnvironment VTape.NativeFreeTermSNIntroduction VTape.NativeFreeTermSNFundamental VTape.NativeSNFull VTape.NativeContextProjection VTape.NativeConversionDecision VTape.NativeDifferenceLogic VTape.NativeOpenSubCongruence VTape.NativeStageBounds VTape.NativeTermWeakening VTape.NativeTypingInversion VTape.NativeContextEmbedding VTape.NativeCumulativity VTape.NativeRankSkeleton VTape.NativeStageDecision VTape.NativeStageWeakening VTape.NativeTypeValidityBounds VTape.NativeContextConversion VTape.NativeStageSlice VTape.NativeTermSubstitutionTyped VTape.NativeTypeValidity VTape.NativeTypingCertificates VTape.NativeCertificateEnumeration VTape.NativeLookupValidity VTape.NativeStageSubAlgebra VTape.NativeDirectSubjectReduction VTape.NativeStageSubContext VTape.NativeStageSubstitutionTyped VTape.NativeSubjectReduction VTape.NativeFormationDecision VTape.NativeSubjectReductionRegression VTape.NativeNormalValidityDecision VTape.NativeSymbolicDifferenceLogic VTape.NativeSymbolicStageDecision VTape.NativeStageContextDecision VTape.NativeLinearFeasibility VTape.NativeFreeContextPop VTape.NativeBoundary VTape.NativeBoundaryLaws VTape.NativeScopePath VTape.NativeFrameAlgebra VTape.NativeGradeAlgebra VTape.NativeStageMembershipAction VTape.NativeMembership VTape.NativeMembershipRegression VTape.NativeComprehension VTape.NativeAssignmentNaturality VTape.NativeMembershipTransport VTape.NativeTypedAssignment VTape.NativeTypingTransport VTape.NativeLiftAlgebra VTape.NativeGradeScopedAssignment VTape.NativeSealAssignment VTape.NativeSealSupport VTape.NativeAssignmentStageAction.
           Print Assumptions VTape.Internal.TapeConfluence.msteps_confluence.
           Print Assumptions VTape.Internal.TapeConfluence.conv_trans.
           Print Assumptions VTape.AlgebraicScope.run_compose.
@@ -606,7 +607,65 @@ jobs:
           Print Assumptions VTape.NativeTypedAssignment.assignment_pair_unique.
           Print Assumptions VTape.NativeTypedAssignment.typed_assignment_restriction_inclusion.
           Print Assumptions VTape.NativeTypedAssignment.reindex_step_typed_assignment.
+          Print Assumptions VTape.NativeTypingTransport.transport_typing_mutual.
+          Print Assumptions VTape.NativeTypingTransport.transport_check.
+          Print Assumptions VTape.NativeTypingTransport.transport_typing.
+          Print Assumptions VTape.NativeTypingTransport.identity_transport_laws.
+          Print Assumptions VTape.NativeTypingTransport.identity_typing_transport.
+          Print Assumptions VTape.NativeLiftAlgebra.native_lift_comm_same.
+          Print Assumptions VTape.NativeLiftAlgebra.native_lift_comm_distinct.
+          Print Assumptions VTape.NativeGradeScopedAssignment.grade_assignment_preserves_scope.
+          Print Assumptions VTape.NativeGradeScopedAssignment.grade_boundary_raw_scoped.
+          Print Assumptions VTape.NativeGradeScopedAssignment.grade_scoped_identity.
+          Print Assumptions VTape.NativeGradeScopedAssignment.grade_assignment_restrict.
+          Print Assumptions VTape.NativeGradeScopedAssignment.grade_assignment_principal.
+          Print Assumptions VTape.NativeGradeScopedAssignment.grade_assignment_compose_image.
+          Print Assumptions VTape.NativeGradeScopedAssignment.grade_assignment_compose_closed.
+          Print Assumptions VTape.NativeSealAssignment.unrestricted_typed_assignment_counterexample_typed.
+          Print Assumptions VTape.NativeSealAssignment.seal_cex_source_typing.
+          Print Assumptions VTape.NativeSealAssignment.seal_cex_edit_exact.
+          Print Assumptions VTape.NativeSealAssignment.seal_cex_image_not_typed.
+          Print Assumptions VTape.NativeSealAssignment.unrestricted_typed_assignment_fails_seal_transport.
+          Print Assumptions VTape.NativeSealAssignment.seal_cex_not_compatible.
+          Print Assumptions VTape.NativeSealAssignment.seal_compatible_typed.
+          Print Assumptions VTape.NativeSealAssignment.seal_compatible_project.
+          Print Assumptions VTape.NativeSealAssignment.seal_compatible_identity.
+          Print Assumptions VTape.NativeSealAssignment.seal_compatible_project_closed.
+          Print Assumptions VTape.NativeSealAssignment.seal_compatible_pointwise.
+          Print Assumptions VTape.NativeSealAssignment.seal_compatible_projection.
+          Print Assumptions VTape.NativeSealAssignment.seal_compatible_section.
+          Print Assumptions VTape.NativeSealAssignment.seal_compatible_restriction_inclusion.
+          Print Assumptions VTape.NativeSealAssignment.retained_stage_section_positive.
+          Print Assumptions VTape.NativeSealAssignment.reindex_step_seal_compatible.
+          Print Assumptions VTape.NativeSealAssignment.assignment_path_append.
+          Print Assumptions VTape.NativeSealAssignment.seal_compatible_path_compose.
+          Print Assumptions VTape.NativeSealAssignment.reindex_path_seal_compatible.
+          Print Assumptions VTape.NativeSealAssignment.seal_compatible_path_project.
+          Print Assumptions VTape.NativeTermWeakening.term_weak_transport_laws.
+          Print Assumptions VTape.NativeTermWeakening.term_weakening_mutual.
+          Print Assumptions VTape.NativeStageWeakening.stage_weak_transport_laws.
+          Print Assumptions VTape.NativeStageWeakening.stage_weakening_mutual.
+          Print Assumptions VTape.NativeContextEmbedding.embedding_identity_transport_laws.
+          Print Assumptions VTape.NativeContextEmbedding.embedding_typing_mutual.
+          Print Assumptions VTape.NativeContextConversion.local_change_identity_transport_laws.
+          Print Assumptions VTape.NativeContextConversion.local_change_typing_mutual.
+          Print Assumptions VTape.NativeTermSubstitutionTyped.ts_transport_laws.
+          Print Assumptions VTape.NativeTermSubstitutionTyped.typed_term_substitution_mutual.
+          Print Assumptions VTape.NativeStageSubstitutionTyped.stage_substitution_transport_laws.
+          Print Assumptions VTape.NativeStageSubstitutionTyped.stage_substitution_typing_mutual.
+          Print Assumptions VTape.NativeSealSupport.principal_mode_exact.
+          Print Assumptions VTape.NativeSealSupport.principal_context_depth.
+          Print Assumptions VTape.NativeSealSupport.principal_context_lookup.
+          Print Assumptions VTape.NativeSealSupport.seal_compatible_declared_support.
+          Print Assumptions VTape.NativeSealSupport.seal_compatible_implies_grade_scoped_on_covered_refs.
+          Print Assumptions VTape.NativeSealSupport.seal_compatible_scope_on_covered_refs.
+          Print Assumptions VTape.NativeAssignmentStageAction.assignment_stage_map_exact.
+          Print Assumptions VTape.NativeAssignmentStageAction.assignment_stage_decl_map_exact.
+          Print Assumptions VTape.NativeAssignmentStageAction.assignment_stage_valid_pullback.
+          Print Assumptions VTape.NativeAssignmentStageAction.typed_assignment_stage_action.
+          Print Assumptions VTape.NativeAssignmentStageAction.typed_assignment_stage_formation.
+          Print Assumptions VTape.NativeAssignmentStageAction.typed_assignment_stage_member.
           EOF
               rocq c -Q theories VTape ClosureCheck.v 2>&1 | tee closure.log
-              test "$(grep -Fxc "Closed under the global context" closure.log)" -eq 514
+              test "$(grep -Fxc "Closed under the global context" closure.log)" -eq 572
             '
