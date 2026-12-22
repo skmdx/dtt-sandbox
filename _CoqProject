@@ -44,3 +44,13 @@ theories/NativeLocalInstantiation.v
 theories/NativeReducibilityTransfer.v
 theories/NativeCoherence.v
 theories/NativeSemanticElimination.v
+theories/NativeClosureCongruence.v
+theories/NativeInstantiationAlgebra.v
+theories/NativeStageInstantiation.v
+theories/NativeSemanticEnvDef.v
+theories/NativeSemanticEnvironmentBase.v
+theories/NativeSemanticEnvironmentPush.v
+theories/NativeClosureLawsProof.v
+theories/NativeFundamental.v
+theories/NativeFundamentalConsequences.v
+theories/NativeCanonicityFull.v

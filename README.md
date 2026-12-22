@@ -20,13 +20,25 @@ candidates と fundamental lemma から、追加の公理なしに閉じた項�
 の非可住性を証明しました。Elaboration の簡約反映も証明し、
 同じ到達性を elaboration 後のネイティブテープに移送しました。
 
-ステージ／シールを含むネイティブ体系全体では、型付けのスコープ整合性、
-ステージ評価の存在、Π単射性、弱頭 progress、決定的な燃料付き評価、
-宇宙の自己型付けの排除を検証しています。ω² 上の native reducibility
-candidates の構成、候補の整合性、両局所軸の閉じた代入、意味的な
-Π除去と累積も証明済みです。型付け全般と候補所属を結ぶ
-ネイティブ fundamental lemma が残る課題です。証明構造と正確な範囲は
-[Canonicity の検証ノート](notes/09_canonicity.md) を参照してください。
+**ステージ／シールを含むネイティブ体系全体でも弱頭 canonicity を証明しました。**
+ω² の候補階層、両軸の代入交換・弱化、ステージ評価、意味環境の射影と
+拡張から、全11推論規則の fundamental lemma を導出し、その前提の
+環境法則・閉包法則をすべて公理なしで解消しています。
+
+`NativeCanonicityFull.v` の無条件定理は以下です。
+
+- `native_canonicity`: 空文脈の任意の型付き項は `Steps` で
+  弱頭正規形（リテラル宇宙、項/ステージΠ、項/ステージλ）へ到達。
+- `native_universe_canonicity` / `native_function_canonicity`:
+  宇宙型なら宇宙またはΠ、Π型なら同じ軸のλへ到達。
+- `native_type0_consistency`: 最下位宇宙には閉じた型付き項が存在しない。
+- `native_universe_rank_canonicity`: 宇宙型から到達するリテラル宇宙の
+  序数ランクは元の型のランクより厳密に小さい。
+
+ここでの canonicity は論理的な並列簡約の推移閉包 `Steps` による
+**存在的な弱頭到達性**であり、強正規化や決定的評価戦略の終了性、
+一般の subject reduction は別の定理です。
+証明構造と正確な範囲は [Canonicity の検証ノート](notes/09_canonicity.md) を参照してください。
 
 ## ファイル構成
 

@@ -67,7 +67,7 @@
 - 回帰例として捕獲回避、シール付き恒等関数、ステージ抽象への
   具体的なステージ引数、および elaboration の多相恒等関数を評価する。
 
-**任意のネイティブ型付き項の正規化は未証明。**
+**第1段階では任意のネイティブ型付き項の弱頭到達性は未証明だった**（第3段階で解消）。
 `native_canonicity_from_head_metatheory` は残りの二つの前提
 `HeadSubjectReduction` と `ClosedHeadTermination` を明示した
 条件付き定理であり、これらの前提を隠したグローバル公理ではない。
@@ -114,6 +114,58 @@
 ある序数層と候補について `NativeRedTyAt rank T R /\ R M` を導くこと。
 それが得られると `native_canonicity_from_semantic_fundamental` および
 `native_type0_empty_from_fundamental` により、ネイティブ体系全体の
-弱頭 canonicity と最下位宇宙の非可住性が従う。この前提は依然として
-未証明であり、グローバルな公理として導入していない。意味的な証明経路
+弱頭 canonicity と最下位宇宙の非可住性が従う。第2段階ではこの前提を明示したままで、グローバルな公理として導入していない。
+第3段階で証明した。意味的な証明経路
 では別途一般の subject reduction を仮定する必要はない。
+
+
+## 第3段階：ネイティブ canonicity の完成
+
+`NativeCanonicityFull.v` の `native_closed_fundamental_proven` は
+`NativeClosedFundamental` を無条件に証明する。したがって、ネイティブ
+体系全体について以下の定理が追加公理なしで成立する。
+
+```coq
+Theorem native_canonicity sf tf M T :
+  HasType (emp_ctx sf tf) M T ->
+  exists N, Steps M N /\ HeadNormal N /\ NativeValue N.
+```
+
+`NativeValue` はリテラル宇宙、項/ステージΠ、項/ステージλの
+いずれか。`native_universe_canonicity` は宇宙型を宇宙またはΠへ、
+`native_function_canonicity` はΠ型を対応する軸のλへ絞る。
+`native_universe_rank_canonicity` はリテラル宇宙へ到達した場合の
+ランクが元の宇宙型より厳密に小さいことを保証し、
+`native_type0_consistency` は閉じた項の最下位宇宙への型付けを否定する。
+
+### 証明の完結
+
+- `NativeClosureCongruence.v`：閉じた代入について他軸のカットオフは
+  無関係。セルの引数と継続に対する代入・同時インスタンス化の分解と
+  結合、シールの保持軸/破棄軸の閉包法則。
+- `NativeInstantiationAlgebra.v`：項・ステージの混成β代入と閉じた
+  同時代入の交換則、束縛子下の閉包と意味環境拡張の交換則、
+  弱化と閉包の打消し。チェック済みの部分演算として証明する。
+- `NativeStageInstantiation.v`：ステージ値の評価と代入・引き上げの
+  整合性、区間充足・順序の保存、シール射影、有効評価の拡張、
+  依存するステージ余域の一様な序数上界。
+- `NativeSemanticEnvDef.v`：自由宣言を持たない文脈の意味環境。
+  ステージ変数の値列は有効評価を与え、項変数の値列は宣言の閉包の
+  reducibility candidate に属する。空文脈からの閉じた項には充分。
+- `NativeSemanticEnvironmentBase.v` と
+  `NativeSemanticEnvironmentPush.v`：空環境、検索と射影、項・ステージ
+  の文脈拡張。ステージ拡張時の項型の引き上げにも対応する。
+- `NativeClosureLawsProof.v`：環境内で宇宙・ステージ原子・束縛・適用・
+  β代入・シール・型を閉じる全法則を解消する。
+- `NativeFundamental.v`：`WfCtx`・`Check`・`HasType` の11規則に
+  対する意味的な相互帰納。ステージλの余域階層が束縛変数に依存する
+  場合にも一様上界を取り、項ΠとステージΠの導入・除去、シール、
+  宇宙累積を証明する。二つの明示された法則レコードは
+  `NativeCanonicityFull.v` で実際の定理により完全に解消される。
+
+この証明は空文脈から始まる任意のネイティブ閉項について成立する。
+自由宣言を持つ開項の一般の正規化、強正規化、決定的 `head_eval` の
+停止性、一般の subject reduction は主張していない。また、
+ネイティブ実行カーネル自体は数値参照実装をインポートしないが、
+この機械証明の代入代数・合流性補題は検証用の数値参照との同値性を
+利用する。証明に新しい公理を導入していない。
