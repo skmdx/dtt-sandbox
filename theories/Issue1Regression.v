@@ -1,7 +1,8 @@
 (** * Issue1Regression.v: Mechanized Counterexample Analysis & Regression Suite
       Verifies Acceptance Criteria 1 & 2 of Issue #1 without axioms:
       1. Formal reproduction of the pre-fix [buggy_lift] variable-capture divergence
-         (S ->* U_0 and S ->* U_1, non-confluence, and universe collapse U_0 : U_0).
+         (S ->* U_0 and S ->* U_1, non-confluence, and both conversion links
+          underlying the universe-collapse argument in Issue #1).
       2. Post-fix verification on [CoreSpec]:
          - Well-typedness [HasType (emp_ctx d0 d0) lift_reg_S lift_reg_A] (S : U_1)
          - Both inner-first and outer-first [msteps] paths converge to [lift_reg_U0]
@@ -62,15 +63,14 @@ Module LegacyBuggyModel.
     in
     match t with Node cs hd => go_cells cutoff cs hd end.
 
-  Fixpoint buggy_sub (ax : nat) (p : tm) (cutoff : nat) (t : tm) : tm :=
+  Fixpoint buggy_sub_at (ax : nat) (p : tm) (d2 d4 : nat) (t : tm) : tm :=
     let fix go_list (d2 d4 : nat) (ts : list tm) : list tm :=
       match ts with
       | [] => []
-      | u :: us => sub_at_b d2 d4 u :: go_list d2 d4 us
+      | u :: us => buggy_sub_at ax p d2 d4 u :: go_list d2 d4 us
       end
-    with sub_at_b (d2 d4 : nat) (u : tm) : tm :=
-      match u with Node cs hd => go_cells d2 d4 cs hd end
-    with go_cells (d2 d4 : nat) (cs : list (Cell tm)) (hd : Coord) : tm :=
+    in
+    let fix go_cells (d2 d4 : nat) (cs : list (Cell tm)) (hd : Coord) : tm :=
       let target := if Nat.eqb ax 2 then d2 else d4 in
       match cs with
       | [] =>
@@ -96,7 +96,10 @@ Module LegacyBuggyModel.
             cell' |> go_cells nd2 nd4 rest hd
       end
     in
-    sub_at_b (eq_nat_ind 2 ax * cutoff) (eq_nat_ind 4 ax * cutoff) t.
+    match t with Node cs hd => go_cells d2 d4 cs hd end.
+
+  Definition buggy_sub (ax : nat) (p : tm) (cutoff : nat) (t : tm) : tm :=
+    buggy_sub_at ax p (eq_nat_ind 2 ax * cutoff) (eq_nat_ind 4 ax * cutoff) t.
 
   Inductive buggy_pstep : tm -> tm -> Prop :=
   | bps_head hd :
@@ -159,18 +162,19 @@ Module LegacyBuggyModel.
       + split.
         * exists (c_k2 c * m + Z.to_nat (c_ds c)), (c_k4 c * n + Z.to_nat (c_dt c)).
           eapply H_scoped_mono; [| | | | exact He];
-            destruct B1 as [-> | ->], B3 as [-> | ->]; simpl; lia.
+            destruct B1 as [E1 | E1], B3 as [E3 | E3]; rewrite ?E1, ?E3; simpl; lia.
         * split.
           -- eapply Forall_impl; [| exact Hl]; intros u Hu.
              exists m, n; eapply H_scoped_mono; [| | | | exact Hu]; lia.
           -- intros Hs; destruct (H_cell_seal_inv c Hc Hs) as [_ [Ek4 [Eds [Edt _]]]].
              rewrite Ek4, Eds, Edt in He; simpl in He; rewrite !Nat.add_0_r in He.
              exists m; eapply H_scoped_mono; [| | | | exact He];
-               destruct B1 as [-> | ->], B3 as [-> | ->]; simpl; lia.
-      + clear IHe He; induction IHargs as [|u us IHu IHus]; [constructor |].
+               destruct B1 as [E1 | E1], B3 as [E3 | E3]; rewrite ?E1, ?E3; simpl; lia.
+      + clear IHe He H; induction IHargs as [|u us IHu Htail IHus]; [constructor |].
         inversion Hl as [| ? ? Hu Hus]; subst.
-        constructor; [eapply IHu; eauto | exact (IHus Hus)].
-      + eapply IHe;
+        constructor; [exact (IHu _ l1 m l3 n Hl1 Hl3 Hu) | exact (IHus Hus)].
+      + eapply (IHe 0 (c_k1 c * l1) (c_k2 c * m + Z.to_nat (c_ds c))
+                    (c_k3 c * l3) (c_k4 c * n + Z.to_nat (c_dt c)));
           [destruct B1 as [-> | ->]; simpl; lia
           | destruct B3 as [-> | ->]; simpl; lia
           | exact He].
@@ -190,7 +194,7 @@ Module LegacyBuggyModel.
     - split; [exists 0, (n + Z.to_nat (c_dt c)); exact He | split].
       + rewrite Ea; constructor; [exists 0, n; exact Ha | constructor].
       + intros Hs; congruence.
-    - rewrite Ea; constructor; [eapply buggy_scoped_refl; [lia | lia | exact Ha] | constructor].
+    - rewrite Ea; constructor; [eapply (buggy_scoped_refl a (Z.to_nat (c_ds c*c_ds c)) 1 0 1 n); [lia | lia | exact Ha] | constructor].
   Qed.
 
   Lemma buggy_beta_earg P A body res n :
@@ -202,7 +206,7 @@ Module LegacyBuggyModel.
   Proof.
     intros HP HA Hbody <-.
     assert (Hm : H_scoped 0 1 0 1 n (cell_decl 1 A |> body) = 0)
-      by (rewrite H_scoped_prepend; simpl; replace (n + 0 + 1) with (S n) by lia; lia).
+      by (rewrite H_scoped_prepend; simpl; change (PosDef.Pos.to_nat 1) with 1; replace (n + 0 + 1) with (S n) by lia; lia).
     eapply bps_beta with (p := P) (p' := P)
                          (m' := cell_decl 1 A |> body) (b' := body).
     - reflexivity.
@@ -211,10 +215,10 @@ Module LegacyBuggyModel.
       + simpl; constructor; [exists 0, n; exact HP | constructor].
       + intros Hs; discriminate.
     - reflexivity.
-    - eapply buggy_scoped_refl; [lia | lia | exact HP].
-    - eapply buggy_scoped_refl; [lia | lia | exact Hm].
-    - discriminate.
-    - reflexivity.
+    - eapply (buggy_scoped_refl P 0 1 0 1 n); [lia | lia | exact HP].
+    - eapply (buggy_scoped_refl (cell_decl 1 A |> body) 0 1 0 1 n); [lia | lia | exact Hm].
+    - intro E; rewrite peel_pos_prepend in E; discriminate.
+    - rewrite peel_pos_prepend; reflexivity.
   Qed.
 
   (** Legacy Path 1 (inner-first): S ->* U_0 *)
@@ -265,8 +269,10 @@ Module LegacyBuggyModel.
     buggy_msteps (Node [] hd) u -> u = Node [] hd.
   Proof.
     remember (Node [] hd) as t; intros H; induction H as [x | x y z H1 H2 IH]; [reflexivity |].
-    subst x; inversion H1;
-      [exact (IH eq_refl) | destruct m; discriminate | destruct m; discriminate | destruct m; discriminate].
+    subst x.
+    assert (Ey : y = Node [] hd) by
+      (inversion H1; [congruence | destruct m; discriminate | destruct m; discriminate | destruct m; discriminate]).
+    transitivity y; [exact (IH Ey) | exact Ey].
   Qed.
 
   (** Formal refutation of confluence in the pre-fix implementation *)
@@ -412,7 +418,7 @@ Proof.
   - split; [exists 0, (n + Z.to_nat (c_dt c)); exact He | split].
     + rewrite Ea; constructor; [exists 0, n; exact Ha | constructor].
     + intros Hs; congruence.
-  - rewrite Ea; constructor; [eapply H_scoped_pstep_refl; [lia | lia | exact Ha] | constructor].
+  - rewrite Ea; constructor; [eapply (H_scoped_pstep_refl a (Z.to_nat (c_ds c*c_ds c)) 1 0 1 n); [lia | lia | exact Ha] | constructor].
 Qed.
 
 Lemma beta_earg_step P A body res n :
@@ -424,7 +430,7 @@ Lemma beta_earg_step P A body res n :
 Proof.
   intros HP HA Hbody <-.
   assert (Hm : H_scoped 0 1 0 1 n (cell_decl 1 A |> body) = 0)
-    by (rewrite H_scoped_prepend; simpl; replace (n + 0 + 1) with (S n) by lia; lia).
+    by (rewrite H_scoped_prepend; simpl; change (PosDef.Pos.to_nat 1) with 1; replace (n + 0 + 1) with (S n) by lia; lia).
   eapply ps_beta with (p := P) (p' := P)
                       (m' := cell_decl 1 A |> body) (b' := body).
   - reflexivity.
@@ -433,10 +439,10 @@ Proof.
     + simpl; constructor; [exists 0, n; exact HP | constructor].
     + intros Hs; discriminate.
   - reflexivity.
-  - eapply H_scoped_pstep_refl; [lia | lia | exact HP].
-  - eapply H_scoped_pstep_refl; [lia | lia | exact Hm].
-  - discriminate.
-  - reflexivity.
+  - eapply (H_scoped_pstep_refl P 0 1 0 1 n); [lia | lia | exact HP].
+  - eapply (H_scoped_pstep_refl (cell_decl 1 A |> body) 0 1 0 1 n); [lia | lia | exact Hm].
+  - intro E; rewrite peel_pos_prepend in E; discriminate.
+  - rewrite peel_pos_prepend; reflexivity.
 Qed.
 
 (** Fixed Path 1 (inner-first): S ->* U_0 *)
