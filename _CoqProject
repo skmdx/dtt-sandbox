@@ -112,3 +112,7 @@ theories/NativeFormationDecision.v
 theories/NativeSubjectReductionRegression.v
 theories/NativeNormalValidityDecision.v
 theories/NativeSymbolicDifferenceLogic.v
+theories/NativeSymbolicStageDecision.v
+theories/NativeStageContextDecision.v
+theories/NativeLinearFeasibility.v
+theories/NativeFreeContextPop.v
