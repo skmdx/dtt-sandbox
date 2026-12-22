@@ -4,6 +4,9 @@ theories/AlgebraicScope.v
 theories/AlgebraicSyntax.v
 theories/AlgebraicKernel.v
 theories/AlgebraicRegression.v
+theories/SurfaceDTT.v
+theories/SurfaceElaboration.v
+theories/SurfaceRegression.v
 theories/CoreSpec.v
 theories/ScopeSub.v
 theories/Confluence.v

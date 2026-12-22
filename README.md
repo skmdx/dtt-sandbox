@@ -8,6 +8,10 @@
 
 旧数値核と移送式の核は検証専用に保持します。表現の同型、スコープ・引き上げ・逆引き上げ・局所/自由代入・並列簡約・変換の同値性、ネイティブ合流性、および型判断・型付き等式の旧判断への健全性を証明しています。一般の旧型判断から新型判断への完全性や `op_step` の任意入力での成功は未主張です。詳細は [独立カーネル設計](notes/07_native_kernel.md)。
 
+## 通常の de Bruijn 依存型理論からの elaboration
+
+`SurfaceDTT.v` は通常の明示型付き λ・Π・適用・有限 Russell 宇宙・0始まり de Bruijn 変数を独立定義します。`SurfaceElaboration.v` の `elaborate` はテープに直接変換し、`elaborate_program` は文脈と項のスコープを検査、`quote` は普通の構文部分を逆変換します。引き上げ・代入・β並列簡約・累積型付け・型付きη等式の保存を証明しています。旧数値実装は参照しません。実行例と範囲は [surface elaboration](notes/08_surface_elaboration.md) を参照してください。
+
 ## ファイル構成
 
 | パス | 内容 |
@@ -30,6 +34,10 @@
 | [theories/AlgebraicBridgeRegression.v](theories/AlgebraicBridgeRegression.v) | 旧移送方式の回帰検査 |
 | [theories/NativeOperationsEquivalence.v](theories/NativeOperationsEquivalence.v) | 独立演算との同値性・成功結果の対応 |
 | [theories/NativeKernelEquivalence.v](theories/NativeKernelEquivalence.v) | 独立簡約・変換の同値性と合流性、ステージ意味論・型判断の健全性 |
+| [theories/SurfaceDTT.v](theories/SurfaceDTT.v) | 独立した通常の依存型理論のソース構文・β変換・型判断・型付きη |
+| [theories/SurfaceElaboration.v](theories/SurfaceElaboration.v) | テープへの実行可能なelaboration、逆変換、型付けと等式の保存 |
+| [theories/SurfaceRegression.v](theories/SurfaceRegression.v) | 多相恒等関数の依存型付け・具体化・β簡約・η・スコープ検査 |
+| [notes/08_surface_elaboration.md](notes/08_surface_elaboration.md) | 通常の依存型理論からの変換設計と利用例 |
 | [notes/07_native_kernel.md](notes/07_native_kernel.md) | 独立核への移行と検証範囲 |
 | [notes/06_algebraic_kernel.md](notes/06_algebraic_kernel.md) | 代数的表現の設計・証明と検証範囲 |
 | [notes/01_audit_and_redesign.md](notes/01_audit_and_redesign.md) | 旧 `tape_syntax.md` における7つの構造的欠陥の根本原因分析と4つの再統合設計原理 |

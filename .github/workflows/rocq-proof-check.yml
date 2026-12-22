@@ -6,6 +6,7 @@ on:
       - 'ci/rocq-minimal-kernel'
       - 'ci/rocq-algebraic-kernel'
       - 'ci/rocq-native-kernel'
+      - 'ci/rocq-surface-elaboration'
   workflow_dispatch:
 permissions:
   contents: read
@@ -37,11 +38,11 @@ jobs:
               work=$(mktemp -d)
               mkdir -p "$work/theories"
               cd "$work"
-              for module in AlgebraicScope AlgebraicSyntax AlgebraicKernel AlgebraicRegression; do
+              for module in AlgebraicScope AlgebraicSyntax AlgebraicKernel AlgebraicRegression SurfaceDTT SurfaceElaboration SurfaceRegression; do
                 cp "/source/theories/$module.v" theories/
                 rocq c -Q theories VTape "theories/$module.v"
               done
-              rocq check -silent -o -Q theories VTape VTape.AlgebraicScope VTape.AlgebraicSyntax VTape.AlgebraicKernel VTape.AlgebraicRegression
+              rocq check -silent -o -Q theories VTape VTape.AlgebraicScope VTape.AlgebraicSyntax VTape.AlgebraicKernel VTape.AlgebraicRegression VTape.SurfaceDTT VTape.SurfaceElaboration VTape.SurfaceRegression
             '
       - name: Full compilation, kernel and assumption checks
         shell: bash
@@ -53,12 +54,12 @@ jobs:
               cp /source/_CoqProject "$work/"
               cd "$work"
               rocq -v
-              for module in AlgebraicScope AlgebraicSyntax AlgebraicKernel AlgebraicRegression CoreSpec ScopeSub Confluence Issue1Regression KernelEquivalence AlgebraicEncoding AlgebraicEquivalence AlgebraicBridge AlgebraicBridgeRegression NativeOperationsEquivalence NativeKernelEquivalence; do
+              for module in AlgebraicScope AlgebraicSyntax AlgebraicKernel AlgebraicRegression SurfaceDTT SurfaceElaboration SurfaceRegression CoreSpec ScopeSub Confluence Issue1Regression KernelEquivalence AlgebraicEncoding AlgebraicEquivalence AlgebraicBridge AlgebraicBridgeRegression NativeOperationsEquivalence NativeKernelEquivalence; do
                 echo "=== COMPILE: $module ==="
                 rocq c -Q theories VTape "theories/$module.v"
               done
               echo "=== STANDALONE KERNEL CHECK ==="
-              rocq check -silent -o -Q theories VTape VTape.AlgebraicScope VTape.AlgebraicSyntax VTape.AlgebraicKernel VTape.AlgebraicRegression VTape.CoreSpec VTape.ScopeSub VTape.Confluence VTape.Issue1Regression VTape.KernelEquivalence VTape.AlgebraicEncoding VTape.AlgebraicEquivalence VTape.AlgebraicBridge VTape.AlgebraicBridgeRegression VTape.NativeOperationsEquivalence VTape.NativeKernelEquivalence 2>&1 | tee kernel.log
+              rocq check -silent -o -Q theories VTape VTape.AlgebraicScope VTape.AlgebraicSyntax VTape.AlgebraicKernel VTape.AlgebraicRegression VTape.SurfaceDTT VTape.SurfaceElaboration VTape.SurfaceRegression VTape.CoreSpec VTape.ScopeSub VTape.Confluence VTape.Issue1Regression VTape.KernelEquivalence VTape.AlgebraicEncoding VTape.AlgebraicEquivalence VTape.AlgebraicBridge VTape.AlgebraicBridgeRegression VTape.NativeOperationsEquivalence VTape.NativeKernelEquivalence 2>&1 | tee kernel.log
               for expected in \
                 "* Theory: Set is predicative" \
                 "* Theory: Rewrite rules are not allowed" \
@@ -70,7 +71,7 @@ jobs:
               done
               echo "=== NAMED THEOREM ASSUMPTIONS ==="
               cat > ClosureCheck.v <<EOF
-          Require Import VTape.Confluence VTape.Issue1Regression VTape.KernelEquivalence VTape.AlgebraicBridgeRegression VTape.AlgebraicBridge VTape.AlgebraicEquivalence VTape.AlgebraicScope VTape.AlgebraicRegression VTape.NativeOperationsEquivalence VTape.NativeKernelEquivalence.
+          Require Import VTape.Confluence VTape.Issue1Regression VTape.KernelEquivalence VTape.AlgebraicBridgeRegression VTape.AlgebraicBridge VTape.AlgebraicEquivalence VTape.AlgebraicScope VTape.AlgebraicRegression VTape.NativeOperationsEquivalence VTape.NativeKernelEquivalence VTape.SurfaceRegression.
           Print Assumptions msteps_confluence.
           Print Assumptions conv_trans.
           Print Assumptions conv_decl_pi_inj.
@@ -148,7 +149,40 @@ jobs:
           Print Assumptions VTape.AlgebraicRegression.native_free_substitution.
           Print Assumptions VTape.AlgebraicRegression.native_unlift_cancels.
           Print Assumptions VTape.AlgebraicRegression.native_checked_rejects_bad_arity.
+          Print Assumptions VTape.SurfaceDTT.Surface.parallel_source.
+          Print Assumptions VTape.SurfaceDTT.Surface.parallel_refl.
+          Print Assumptions VTape.SurfaceDTT.Surface.lift_same_cutoff.
+          Print Assumptions VTape.SurfaceDTT.Surface.lookup_nth.
+          Print Assumptions VTape.SurfaceElaboration.elaborate_structural.
+          Print Assumptions VTape.SurfaceElaboration.elaborate_scope.
+          Print Assumptions VTape.SurfaceElaboration.elaborate_checked_spec.
+          Print Assumptions VTape.SurfaceElaboration.elaborate_stage_lift.
+          Print Assumptions VTape.SurfaceElaboration.elaborate_lift.
+          Print Assumptions VTape.SurfaceElaboration.elaborate_sub.
+          Print Assumptions VTape.SurfaceElaboration.elaborate_parallel.
+          Print Assumptions VTape.SurfaceElaboration.elaborate_steps.
+          Print Assumptions VTape.SurfaceElaboration.elaborate_conversion.
+          Print Assumptions VTape.SurfaceElaboration.elaborate_cumul.
+          Print Assumptions VTape.SurfaceElaboration.lookup_elaborate.
+          Print Assumptions VTape.SurfaceElaboration.elaborate_has_type.
+          Print Assumptions VTape.SurfaceElaboration.certified_elaboration.
+          Print Assumptions VTape.SurfaceElaboration.quote_exact.
+          Print Assumptions VTape.SurfaceElaboration.elaborate_injective.
+          Print Assumptions VTape.SurfaceElaboration.elaborate_defeq.
+          Print Assumptions VTape.SurfaceElaboration.elaborate_program_spec.
+          Print Assumptions VTape.SurfaceElaboration.elaborate_certified.
+          Print Assumptions VTape.SurfaceRegression.poly_id_source_type.
+          Print Assumptions VTape.SurfaceRegression.poly_id_elaborates.
+          Print Assumptions VTape.SurfaceRegression.poly_inst_source_type.
+          Print Assumptions VTape.SurfaceRegression.poly_inst_elaborates.
+          Print Assumptions VTape.SurfaceRegression.poly_inst_steps.
+          Print Assumptions VTape.SurfaceRegression.poly_inst_native_steps.
+          Print Assumptions VTape.SurfaceRegression.poly_id_eta_elaborates.
+          Print Assumptions VTape.SurfaceRegression.capture_avoidance.
+          Print Assumptions VTape.SurfaceRegression.program_rejects_bad_context.
+          Print Assumptions VTape.SurfaceRegression.reifier_rejects_stage_binder.
+          Print Assumptions VTape.SurfaceRegression.reifier_rejects_seal.
           EOF
               rocq c -Q theories VTape ClosureCheck.v 2>&1 | tee closure.log
-              test "$(grep -Fxc "Closed under the global context" closure.log)" -eq 77
+              test "$(grep -Fxc "Closed under the global context" closure.log)" -eq 110
             '
