@@ -6,7 +6,7 @@
 3. **$\omega^2$ 強累積 Russell 宇宙と2規則 `Cumul`**
 4. **公理ゼロ前層様相意味論**
 
-——および旧セル・テープ案（`tape_syntax.md`）の「カスタム直和型ゼロ・`bool` フィールドゼロの1次元セル・テープ構文と多項式ハミルトニアン $\mathcal{H} = 0$」を受け継ぎつつ、旧案に内在していた非対称性と7つの構造的欠陥を**部品の追加ではなく部品の削減と対称化**によって一挙に解消した再統合体系 **$\mathbf{V}^{\mathrm{Tape}}_{\mathrm{LN},\Box} + \mathcal{M}_{(\mathbb{D}_{\mathrm{stg}} \times \mathbb{N}_{\mathrm{stg}}) \times (\mathbb{D}_{\mathrm{tm}} \times \mathbb{N}_{\mathrm{tm}})}$** の完全仕様を記述します。
+——および旧セル・テープ案（`tape_syntax.md`）の「カスタム直和型ゼロ・`bool` フィールドゼロの1次元セル・テープ構文と多項式ハミルトニアン $\mathcal{H} = 0$」を受け継ぎつつ、旧案に内在していた非対称性と7つの構造的欠陥、および判断規則の手書き爆発を**部品の追加ではなく部品の削減と対称化**によって一挙に解消した再統合体系 **$\mathbf{V}^{\mathrm{Tape}}_{\mathrm{LN},\Box} + \mathcal{M}_{(\mathbb{D}_{\mathrm{stg}} \times \mathbb{N}_{\mathrm{stg}}) \times (\mathbb{D}_{\mathrm{tm}} \times \mathbb{N}_{\mathrm{tm}})}$** の完全仕様を記述します。
 
 ---
 
@@ -24,7 +24,7 @@
 | **8. ハミルトニアン $\mathcal{H} = 0$** | 論理述語 `wf_raw /\ lc_at` | $\mathcal{H}_{\mathrm{bound}}$ の符号バグで $\mathcal{U}_0$ が違法化；$\mu_{\mathrm{off}}, \mu_{\mathrm{up}}, \chi_\star$ が複雑 | **ステップ補助関数ゼロの多項式＋線形 `monus` 式（`lia` 自動決定可能）** | 副次枝ソートモードが単項式 $\sigma_{\mathrm{arg}} = d_s^2 \in \{0,1\}$ に潰れ、欠落拘束がゼロになる |
 | **9. スコープ変換と単一代入** | 軸・構成子別実装 | 1軸閾値のみの `sub ax`（`sub_tm` が `cell_stage` を跨ぐと局所ステージ変数を捕獲） | **無分岐接合 `splice_coord` ＋ 2次元局所深さ $(\Delta_2, \Delta_4)$ 引き上げ単一 `sub`** | ステージ・宇宙ヘッド・項変数の全4軸代入が1組のコードで異軸捕獲ゼロ・完全可換に動作 |
 | **10. 並列簡約と合流性** | `pstep` 10規則 ＋ `compl` | ボトムアップ連鎖消滅と GC 保留タイミングが未分離 | **4規則 `pstep` ＋ 元テープ隣接双極子のみを縮約する15行 `compl` / `op_step`** | Rocq の構造的停止検査を無加工で通過し、Tait–Martin-Löf 三角性質が4ケース帰納法で完結 |
-| **11. ステージ文脈の独立性** | `lctx`/`ictx` に項と混在（`NoBound` 必須） | $\Gamma$ に項とステージが混在 | **純粋ステージ文脈 `WfStageCtx (Gs \| Sg)` を `Typing` から完全分離** | 非反射律 $\neg(s < s)$・`Cumul` 推移律・`StageMap` が項や簡約に一切依存せず独立証明可能 |
+| **11. 型判断と定義的等式の核** | `WfCtx` 4 ＋ `HasType` 9 ＋ `DefEq` 10（＋ `NoBound`/`admissible`） | 仮想構成子ごとに手書き展開（`HasType` 12 ＋ `DefEq` 多数） | **セル電荷駆動の極小核：`WfCtx` 4規則・`HasType` 6規則・`DefEq` 7規則** | `HeadType`・`dual_elim`・`step_ctx`・`eta_expand` によりステージと項の重複規則が全廃 |
 | **12. 前層様相意味論** | 4モード格子 $\mathcal{M}_{\mathbb{D} \times \mathbb{N}}$ | 3軸8モード立方体 $\mathcal{M}_{\mathbb{D} \times \mathbb{N}^2}$ | **直積平方16モード超立方体 $\mathcal{M}_{(\mathbb{D} \times \mathbb{N})^2} \cong \mathcal{M}_{\mathbb{D} \times \mathbb{N}} \times \mathcal{M}_{\mathbb{D} \times \mathbb{N}}$** | オリジナル `Modalities.v` の4モード前層構造を2コピー直積するだけで全随伴・様相則が導出 |
 
 ---
@@ -60,7 +60,7 @@ $$\mathrm{Coord} \;:=\; \{\; \mathrm{co\_sort} : \mathbb{N},\quad \mathrm{co\_ax
 | $2$（項・型変数） | $3$ | $x \in \mathbb{Z}$ | $0$ | 自由項・型パラメータ $\mathsf{fv}_{\mathrm{tm}}(x)$ | `c_ftm x` |
 | $2$（項・型変数） | $4$ | $y \ge 0$ | $0$ | 局所項・型束縛変数 $\mathsf{bv}_{\mathrm{tm}}(y)$ | `c_btm y` |
 
-任意のステージ座標 $s$（`co_sort = 0`）とその Russell 宇宙ヘッド $\mathcal{U}(s)$（`co_sort = 1`）は `(co_axis, co_index, co_offset)` の3成分を完全に共有します。そのため、軸1・軸2に対する引き上げ・代入は `co_axis` の一致を見るだけでステージ引数と宇宙ヘッド $\mathcal{U}(s)$ の双方を単一のコードで同時に更新します。
+任意のステージ座標 $s$（`co_sort = 0`）とその Russell 宇宙ヘッド $\mathcal{U}(s)$（`co_sort = 1`）は `(co_axis, co_index, co_offset)` の3成分を完全に共有するため、軸1・軸2に対する引き上げ・代入は `co_axis` の一致を見るだけでステージ引数と宇宙ヘッド $\mathcal{U}(s)$ の双方を単一のコードで同時に更新します。
 
 ---
 
@@ -68,17 +68,15 @@ $$\mathrm{Coord} \;:=\; \{\; \mathrm{co\_sort} : \mathbb{N},\quad \mathrm{co\_ax
 
 ### 3.1 9フィールド純数値レコード `Cell` と単一容器 `Node`
 
-構文木からすべての直和タグと `bool` を排し、純数値直積レコード `Cell` と単一コンストラクタ `Node` のみで全構文を定義します。
-
 $$\mathrm{Cell}(T) \;:=\; \{\; r : \mathbb{N},\;\; k_1, k_2, k_3, k_4 : \mathbb{N},\;\; d_s, d_t : \mathbb{Z},\;\; L : \mathbb{N},\;\; \mathit{args} : \mathrm{list}\ T \;\}$$
 
 $$\mathrm{tm} \;::=\; \mathrm{Node}\big(\mathit{cells} : \mathrm{list}\ (\mathrm{Cell}(\mathrm{tm})),\;\; \mathit{head} : \mathrm{Coord}\big)$$
 
-セル先頭追加を $c \triangleright \mathrm{Node}(\mathit{cs}, \mathit{hd}) := \mathrm{Node}(c :: \mathit{cs}, \mathit{hd})$（`prepend_cell`）と記します。テープ `Node [c_1; ...; c_p] head` は外側から内側へ1穴フレーム $c_1, \dots, c_p$ を順に積み、主スパインの底に原子葉 `head` を置いた Zipper 分解を表します。
+セル先頭追加を $c \triangleright \mathrm{Node}(\mathit{cs}, \mathit{hd}) := \mathrm{Node}(c :: \mathit{cs}, \mathit{hd})$（Rocq 記法 `c |> t`）と記します。
 
-### 3.2 5種の標準基底セル（十字ポリトープ $\{( \pm 1,0 ), ( 0,\pm 1 ), ( 0,0 )\}$）
+### 3.2 5種の標準基底セルと双極子変換演算
 
-すべての整形式セルは、局所ステージ・局所項の電荷変位ベクトル $(d_s, d_t) \in \mathbb{Z}^2$ の $L^1$ 単位球（原点と4方向単位ベクトルからなる5点十字ポリトープ）と1対1に対応します。
+すべての整形式セルは、電荷変位ベクトル $(d_s, d_t) \in \mathbb{Z}^2$ の $L^1$ 単位球（5点十字ポリトープ）と1対1に対応します。
 
 | 基底セル名 | ロール $r$ | マスク $(k_1, k_2, k_3, k_4)$ | 電荷変位 $(d_s, d_t)$ | 極限 $L$ | 副次枝 `args` | 型理論的意味 |
 | --- | :---: | :---: | :---: | :---: | :---: | --- |
@@ -88,49 +86,35 @@ $$\mathrm{tm} \;::=\; \mathrm{Node}\big(\mathit{cells} : \mathrm{list}\ (\mathrm
 | **`cell_earg`** | $1$ | $(1, 1, 1, 1)$ | $(0,\ -1)$ | $0$ | $[P]$ | 関数適用（軸4の index $0$ に実引数項 $P$ を代入） |
 | **`cell_seal`** | $1$ | 下方閉5モード（$K=0$） | $(0,\ 0)$ | $0$ | $[\;]$ | 透過 $O(1)$ スコープ遮断シール（第4.2節の Birkhoff 5モード束） |
 
-### 3.3 二重の構造的正規化（未平坦化 $\Pi$ と非末尾宇宙の同時消滅）
+正電荷セル $c$（$Q = d_s + d_t = +1$）上の基本代数変換として、ロール置換 `with_role r' c` と**双対負セル生成**
 
-1. **自動 $\Pi$ 平坦化**：多引数依存積 $\Pi(x_1 : A_1)\Pi(x_2 : A_2). B$ は `cell_decl 2 A_1 :: cell_decl 2 A_2 :: cells(B)` という単一リストとしてのみ表現され、ステージ多相 $\Pi$ と項 $\Pi$ が混在する `Id_poly_ty(u)` も3セルの単一フラットリスト `[cell_stage 2 0 u []; cell_decl 2 (U(bstg 0)); cell_decl 2 (btm 0)]` となります。入れ子の純粋 $\Pi$ 木自体が存在しないため、`norm_pi` と `mk_pi` は定義から完全に消滅します。
-2. **自動末尾宇宙終端**：Russell 宇宙 $\mathcal{U}(s)$ はセルではなくテープ底の `head`（`co_sort = 1`）に住むため、旧案で問題となった「宇宙セルの後ろにさらにセルが連なる非正規テープ」もデータ構造上表現不能となり、構文定義から完全に消滅します。
+$$\mathrm{dual\_elim}(c, P) \;:=\; \mathrm{mkCell}\big(1,\; 1, 1, 1, 1,\; -d_s(c),\; -d_t(c),\; 0,\; [P]\big)$$
+
+を定義すると、`dual_elim (cell_decl 2 A) P = cell_earg P` および `dual_elim (cell_stage 2 ...) s = cell_estage s` が定義上厳密に一致します。また、未平坦化 $\Pi$ と非末尾宇宙はデータ構造上表現不能であり、構文定義から自動消滅します。
 
 ---
 
 ## 4. 無分岐多項式・`monus` ハミルトニアン $\mathcal{H} = 0$ と5モードシール束
 
-自然数の切り捨て減算を $a \stackrel{.}{-} b := \max(0, a - b)$（Rocq の `Nat.sub`）、整数の非負切り捨てを $\mathrm{pos}(z) := \mathrm{Z.to\_nat}(z) = \max(0, z)$、自然数の等値指示関数を
-
-$$\chi_{=c}(a) \;:=\; 1 \stackrel{.}{-} \big((a \stackrel{.}{-} c) + (c \stackrel{.}{-} a)\big) \;\in\; \{0, 1\}$$
-
-と定めます（$\chi_{=c}(a) = 1 \iff a = c$、かつ $a \neq c \implies \chi_{=c}(a) = 0$ が任意の $a, c \in \mathbb{N}$ に対して無分岐で成り立ち、Rocq の `lia` で直接決定可能です）。
+自然数の切り捨て減算を $a \stackrel{.}{-} b := \max(0, a - b)$、整数の非負切り捨てを $\mathrm{pos}(z) := \mathrm{Z.to\_nat}(z) = \max(0, z)$、自然数の等値指示関数を $\chi_{=c}(a) := 1 \stackrel{.}{-} ((a \stackrel{.}{-} c) + (c \stackrel{.}{-} a)) \in \{0, 1\}$ とします。
 
 ### 4.1 原子座標ハミルトニアン $\mathcal{H}_{\mathrm{coord}}(h) = 0$
-
-$h = (s, a, i, \mathit{off})$ に対し、次の5項和を定義します。
 
 $$\begin{aligned}
 \mathcal{H}_{\mathrm{coord}}(s, a, i, \mathit{off}) \;:=\;& \big(s(s-1)(s-2)\big)^2 + \big(s(s-1)(a-3)(a-4)\big)^2 + \big((s-2)a(a-1)(a-2)\big)^2 \\
 &+ \big((a-1)(a-3)\,\mathrm{pos}(-i)\big)^2 + \big(s(s-1)\,\mathit{off}\big)^2
 \end{aligned}$$
 
-**定理 4.1**：$\mathcal{H}_{\mathrm{coord}}(h) = 0$ が成り立つ必要十分条件は、$h$ が第2.2節の8族の標準座標のいずれかに厳密一致することである。
-
 ### 4.2 Birkhoff の5モード下方閉シール束とセル・ハミルトニアン $\mathcal{H}_{\mathrm{cell}}(c) = 0$
 
-4層環境 $(\Gamma_{\mathrm{stg}} \mid \Sigma \mid \Gamma_{\mathrm{tm}} \mid \Delta)$ において、$\Sigma$（ステージ区間）と $\Gamma_{\mathrm{tm}}$（局所閉で導入される自由項型）は互いに依存しないため、軸間の環境依存順序は4元ダイヤモンド半順序 **$1 \prec \{2, 3\} \prec 4$** をなします。この半順序の下方閉部分集合に対応するマスク $(k_1, k_2, k_3, k_4) \in \{0, 1\}^4$ は、4本の2次等式
+4層環境 $(\Gamma_{\mathrm{stg}} \mid \Sigma \mid \Gamma_{\mathrm{tm}} \mid \Delta)$ の環境依存順序 $1 \prec \{2, 3\} \prec 4$ の下方閉部分集合は、4本の2次等式 $k_2(1 - k_1) = 0,\ k_3(1 - k_1) = 0,\ k_4(1 - k_2) = 0,\ k_4(1 - k_3) = 0$ で特徴づけられ、$K := k_1 k_2 k_3 k_4 = 0$ の解は以下の5モード分配束に一致します：
+- **$(0, 0, 0, 0)$**：完全大域閉コンビネータシール（全4軸 $O(1)$ スキップ）
+- **$(1, 0, 0, 0)$**：外側ステージ多相閉シール（$\Sigma, \Gamma_{\mathrm{tm}}, \Delta$ を $O(1)$ スキップ）
+- **$(1, 1, 0, 0)$**：**多相テンプレートシール**（全項演算を $O(1)$ スキップしつつ、自由・局所ステージ具体化をバリア破壊ゼロで透過）
+- **$(1, 0, 1, 0)$**：Locally Closed シール（両局所軸 $\Sigma, \Delta$ を $O(1)$ スキップ）
+- **$(1, 1, 1, 0)$**：項局所閉シール（項の $(\beta)$ 簡約 `lift 4` / `sub 4` を $O(1)$ スキップ）
 
-$$k_2(1 - k_1) = 0, \quad k_3(1 - k_1) = 0, \quad k_4(1 - k_2) = 0, \quad k_4(1 - k_3) = 0$$
-
-のみで完全に特徴づけられます。$K := k_1 k_2 k_3 k_4 = 0$（真のシール；上記4式から自動的に $k_4 = 0$ が導出される）を満たす解は以下の**5モード分配束**に一致します。
-
-| シールマスク $(k_1, k_2, k_3, k_4)$ | 許容される変数軸 | $O(1)$ スキップされる演算 | 役割 |
-| :---: | --- | --- | --- |
-| **$(0, 0, 0, 0)$** | なし（定数のみ） | 全4軸すべての引き上げ・シフト・代入 | 完全大域閉コンビネータシール（旧 `STotal`） |
-| **$(1, 0, 0, 0)$** | $\Gamma_{\mathrm{stg}}$ のみ | $\Sigma, \Gamma_{\mathrm{tm}}, \Delta$ の全演算 | 外側ステージ多相閉型・閉項シール |
-| **$(1, 1, 0, 0)$** | $\Gamma_{\mathrm{stg}}, \Sigma$ | **全項演算（`lift 4`, `sub 4`, `subst_free 3`）** | **多相テンプレートシール**（自由・局所ステージ具体化をバリア破壊ゼロで透過） |
-| **$(1, 0, 1, 0)$** | $\Gamma_{\mathrm{stg}}, \Gamma_{\mathrm{tm}}$ | **全ローカル演算（`lift 2/4`, `sub 2/4`）** | Locally Closed シール（旧 `SLocal`） |
-| **$(1, 1, 1, 0)$** | $\Gamma_{\mathrm{stg}}, \Sigma, \Gamma_{\mathrm{tm}}$ | 高頻度の項 $(\beta)$ 簡約（`lift 4`, `sub 4`） | 項局所閉シール |
-
-セル $c = (r;\; k_1, k_2, k_3, k_4;\; d_s, d_t;\; L;\; \mathit{args})$ に対し、$A := |\mathit{args}|$、$K := k_1 k_2 k_3 k_4$、$S := d_s^2 + d_t^2$、$Q := d_s + d_t$ とおいてセル・ハミルトニアンを以下で定めます。
+$A := |\mathit{args}|$、$S := d_s^2 + d_t^2$、$Q := d_s + d_t$ とおくと、5基底セル全体を厳密に分類するセル・ハミルトニアンは次で与えられます。
 
 $$\begin{aligned}
 \mathcal{H}_{\mathrm{cell}}(c) \;:=\;& \sum_{j=1}^4 \big(k_j(k_j - 1)\big)^2 + \big(L(L - 1)\big)^2 \\
@@ -139,105 +123,87 @@ $$\begin{aligned}
 &+ \big((1 - S)A\big)^2 + \big(S(1 \stackrel{.}{-} A)\big)^2 + \big(S(d_s - 1)(A - 1)\big)^2
 \end{aligned}$$
 
-**定理 4.2**：$\mathcal{H}_{\mathrm{cell}}(c) = 0$ が成り立つ必要十分条件は、$c$ が第3.2節の5種の標準基底セル（シールについては上記5モードのいずれか）に厳密一致することである。特に $(S - K)^2 = 0$ により「変位ゼロ $(d_s, d_t) = (0,0) \iff$ シール $K = 0$」および「単位変位 $S = 1 \iff$ 全透過マスク $\vec{k} = (1,1,1,1)$」が単一の2乗項で強制される。
-
 ### 4.3 全木スコープ・ハミルトニアン $\mathcal{H}_{\mathrm{scoped}}(\sigma, l_1, m, l_3, n, t) = 0$
-
-期待ソートモード $\sigma \in \{0, 1\}$（$0$: 項・型、$1$: ステージ）、自由軸許可フラグ $l_1, l_3 \in \{0, 1\}$、局所スコープ上限 $(m, n) \in \mathbb{N}_{\mathrm{stg}} \times \mathbb{N}_{\mathrm{tm}}$ のもとで、境界ペナルティ $\mathcal{H}_{\mathrm{bound}}$ と全木ハミルトニアン $\mathcal{H}_{\mathrm{scoped}}$ を以下で定義します。
 
 $$\mathcal{H}_{\mathrm{bound}}(l_1, m, l_3, n, h) \;:=\; \chi_{=1}(a)(1 \stackrel{.}{-} l_1) + \chi_{=2}(a)\big((\mathrm{pos}(i) + 1) \stackrel{.}{-} m\big) + \chi_{=3}(a)(1 \stackrel{.}{-} l_3) + \chi_{=4}(a)\big((\mathrm{pos}(i) + 1) \stackrel{.}{-} n\big)$$
 
-- **葉（空セル列 `Node [] hd`）の基底エネルギー**：
-  $$\mathcal{H}_{\mathrm{leaf}}(\sigma, l_1, m, l_3, n, \mathit{hd}) \;:=\; (\sigma \stackrel{.}{-} 1) + \mathcal{H}_{\mathrm{coord}}(\mathit{hd}) + \mathcal{H}_{\mathrm{bound}}(l_1, m, l_3, n, \mathit{hd}) + (1 \stackrel{.}{-} \sigma)(1 \stackrel{.}{-} s_{\mathit{hd}}) + \sigma \cdot s_{\mathit{hd}}$$
-  （$\sigma = 0$ のとき $s_{\mathit{hd}} \in \{1, 2\}$〔宇宙ヘッドまたは項変数〕を強制し、$\sigma = 1$ のとき $s_{\mathit{hd}} = 0$〔ステージ原子〕を強制します。）
-- **セル列 `Node (c :: rest) hd` の再帰伝播**：
-  副次枝のソートモードは単項式 **$\sigma_{\mathrm{arg}}(c) := \mathrm{pos}(d_s^2) \in \{0, 1\}$** のみで一意に決まり（`cell_stage`, `cell_estage` で $1$、`cell_decl`, `cell_earg` で $0$）、後続テープへのスコープはアフィン変換
-  $$(l'_1,\; m',\; l'_3,\; n') \;:=\; \big(k_1 l_1,\;\; k_2 m + \mathrm{pos}(d_s),\;\; k_3 l_3,\;\; k_4 n + \mathrm{pos}(d_t)\big)$$
-  で更新されます。先頭にステージ0セル条件 $\sigma \cdot |\mathit{cells}|$ を加えることで、ステージ位置に非空セル列が入るキメラも排除されます。
+各セル通過時の副次枝ソートモードは単項式 $\sigma_{\mathrm{arg}}(c) := \mathrm{pos}(d_s^2) \in \{0, 1\}$ で定まり、継続テープへのスコープ状態はアフィン変換
 
-（なお構成的側では、`theories/CoreSpec.v` の `synthesize_coord` および `synthesize_cell` が任意の生数値タプルから基底多様体 $\mathcal{H}_{\mathrm{coord}} = 0$・$\mathcal{H}_{\mathrm{cell}} = 0$ へのベキ等レトラクションを与えます。）
+$$(l'_1,\; m',\; l'_3,\; n') \;:=\; \big(k_1 l_1,\;\; k_2 m + \mathrm{pos}(d_s),\;\; k_3 l_3,\;\; k_4 n + \mathrm{pos}(d_t)\big)$$
+
+で更新され、葉 `Node [] hd` で $(1 \stackrel{.}{-} \sigma)(1 \stackrel{.}{-} s_{\mathit{hd}}) + \sigma \cdot s_{\mathit{hd}} = 0$ により期待ソートとの整合が検査されます。
 
 ---
 
 ## 5. 4軸統一スコープ代数と非連鎖双極子並列簡約
 
-### 5.1 無分岐座標接合 `splice_coord` と2次元引き上げ単一 `sub`
-
-各軸 $\mathrm{ax} \in \{1, 2, 3, 4\}$ に対し、セル $c$ の維持マスク $k_{\mathrm{ax}} \in \{0, 1\}$ と ReLU 局所束縛増分 $\delta_{\mathrm{ax}} := \mathrm{pos}(\mathrm{disp}_{\mathrm{ax}}(c))$（$\mathrm{ax}=2$ で $\mathrm{pos}(d_s)$、$\mathrm{ax}=4$ で $\mathrm{pos}(d_t)$、$\mathrm{ax} \in \{1,3\}$ で $0$）が半直積モノイド $\{0, 1\} \ltimes \mathbb{N}$ の作用を定めます。
-
-1. **局所引き上げ `lift ax amount cutoff t`（$\mathrm{ax} \in \{2, 4\}$）と逆引き上げ `unlift ax cutoff t`**：
-   各セルの `args` を現在閾値で変換後、$k_{\mathrm{ax}} = 0$ なら後続テープを一切走査せず **$O(1)$ でそのまま返却**し、$k_{\mathrm{ax}} = 1$ なら閾値を $+\delta_{\mathrm{ax}}$ 進めます。特に $\mathrm{ax} = 2$ では、`head` の `co_axis = 2` を見るだけでステージ原子（$s=0$）と宇宙ヘッド $\mathcal{U}(\mathsf{bv}_{\mathrm{stg}}(j)^{+k})$（$s=1$）の双方を同時にシフトします。
-2. **無分岐の葉座標接合 `splice_coord`**：
-   対象葉 `hd = (s_h, a_h, i_h, off_h)` に代入項 `Node cs_p hd_p`（`hd_p = (s_p, a_p, i_p, off_p)`）を接合する際、新しい葉座標を単一の無分岐算術式で計算します：
+1. **無分岐座標接合 `splice_coord` と2次元引き上げ単一 `sub`**：
    $$\mathrm{splice\_coord}(\mathit{hd}, \mathit{hd}_p) \;:=\; \big(s_p + (2 \stackrel{.}{-} s_h)s_h,\;\; a_p,\;\; i_p,\;\; \mathit{off}_p + \mathit{off}_h\big)$$
-   この1式だけで、① ステージ引数へのステージ代入 $(0,0)\mapsto 0$（オフセット加算）、② 宇宙ヘッド $\mathcal{U}(\alpha^{+k})$ へのステージ代入 $(1,0)\mapsto 1$（宇宙ソート保持＋オフセット加算）、③ 項変数への宇宙代入 $(2,1)\mapsto 1$、④ 項変数への一般項代入 $(2,2)\mapsto 2$ の全4ケースが一様に処理されます。
-3. **異軸捕獲ゼロの2次元引き上げ局所代入 `sub ax p cutoff t`（$\mathrm{ax} \in \{2, 4\}$）**：
-   初期深さベクトル $(\Delta_2, \Delta_4) := (\chi_{=2}(\mathrm{ax})\cdot\mathit{cutoff},\ \chi_{=4}(\mathrm{ax})\cdot\mathit{cutoff})$ から開始し、$k_{\mathrm{ax}} = 0$ のシールでは後続テープを **$O(1)$ スキップ**し、$k_{\mathrm{ax}} = 1$ のセルを通過するたびに
-   $$(\Delta'_2,\; \Delta'_4) \;:=\; \big(k_2 \Delta_2 + \mathrm{pos}(d_s),\;\; k_4 \Delta_4 + \mathrm{pos}(d_t)\big)$$
-   と両局所軸の深さを同時追跡します。対象葉（$a_h = \mathrm{ax} \land i_h = \Delta_{\mathrm{ax}}$）に到達した際、
-   $$p' \;:=\; \mathrm{lift}\ 2\ \Delta_2\ 0\ (\mathrm{lift}\ 4\ \Delta_4\ 0\ p) \;=\; \mathrm{Node}\ \mathit{cs}_{p'}\ \mathit{hd}_{p'}$$
-   をテープ末尾へリスト連接し、`splice_coord hd hd_{p'}` を新ヘッドとします。これにより、項代入 `sub 4` がステージ束縛 `cell_stage` を潜った際にも実引数 $P$ 内の局所ステージ変数が正確に $+\Delta_2$ 引き上げられ、異軸変数捕獲が完全に防止されます。
-4. **シフト完全ゼロの自由パラメータ並列代入 `subst_free ax rho t`（$\mathrm{ax} \in \{1, 3\}$）**：
-   各像 $\rho(x)$ は $(m, n) = (0, 0)$（局所閉）を満たすため深さ追跡も引き上げも一切行わず、$k_{\mathrm{ax}} = 0$ のシールを $O(1)$ でスキップし、`co_axis hd = ax` の葉に $\rho(x)$ を `splice_coord` で直接連接します。
-
-### 5.2 非連鎖双極子対消滅と並列開発（`pstep` / `compl` / `op_step`）
-
-負電荷セル $c_-$（$r = 1 \land d_s + d_t = -1$、作用軸 $\mathrm{ax} = 2 \text{ if } d_s = -1 \text{ else } 4$、引数 $[p]$）と後続テープ $m$ に対し、先頭の透過シール列を読み飛ばして対応する正電荷 $\lambda/\Lambda$ セル（$r = 1 \land \mathrm{disp}_{\mathrm{ax}}(c_+) = +1$）の本体を取り出す関数を `peel_pos ax m : option tm` とします。
-
-- **4規則並列簡約 `pstep`**（`theories/CoreSpec.v` 第5節）：
-  1. `ps_head`：整形式座標葉 `Node [] hd` の反射簡約。
-  2. `ps_cell`：任意セル $c$ のヘッダ保持・副次枝と後続テープの並列合同簡約（シールの場合は内部境界条件 `cell_subsort_ok` を保持）。
-  3. `ps_seal_out`：整形式シールセル $c$ の透過アンラップ簡約 `prepend_cell c m => m'`。
-  4. `ps_beta`：元のテープで `peel_pos ax m <> None` が成り立ち、並列簡約後 `peel_pos ax m' = Some b'` かつ `p => p'` のとき、`prepend_cell c_- m => sub ax p' 0 b'`。
-- **極大並列開発 `compl` と実行時評価器 `op_step`**：
-  `compl` は全シールをアンラップしつつ、**元の未簡約後続テープ `orig_m` で `peel_pos ax orig_m <> None` であった隣接双極子のみ**を `sub ax (compl p) 0 body'` で1回縮約します（`sub` で新たに生じた双極子を同一パス内で連鎖消滅させないため、Rocq の構造的再帰のみで15行で停止し、Tait–Martin-Löf の三角性質 `pstep t u -> pstep u (compl t)` と Church–Rosser 合流性が成立します）。`op_step` はシールを温存し、関数と実引数が同一マスクのシールを持つ場合にシール内部で代入して同じシールを再装着する定数畳み込みを実行します。
+   局所代入 `sub ax p cutoff t`（$\mathrm{ax} \in \{2, 4\}$）は $k_{\mathrm{ax}} = 0$ のシールを $O(1)$ スキップし、$k_{\mathrm{ax}} = 1$ のセルで2次元局所深さ $(\Delta_2, \Delta_4) \mapsto (k_2 \Delta_2 + \mathrm{pos}(d_s),\ k_4 \Delta_4 + \mathrm{pos}(d_t))$ を同時追跡し、一致葉で $\mathrm{lift}_2(\Delta_2, 0)(\mathrm{lift}_4(\Delta_4, 0)(p))$ を連接します。自由パラメータ並列代入 `subst_free ax rho t`（$\mathrm{ax} \in \{1, 3\}$）はシフト完全ゼロで $k_{\mathrm{ax}} = 0$ を $O(1)$ スキップします。
+2. **4規則並列簡約 `pstep` と極大開発 `compl` / 実行時評価器 `op_step`**：
+   `ps_head`・`ps_cell`・`ps_seal_out`・`ps_beta` の4規則のみで全計算を定義します。`compl` は元の未簡約テープで `peel_pos ax orig_m <> None` を満たす隣接双極子のみを1回縮約することで連鎖消滅を防ぎ、Tait–Martin-Löf の三角性質 `pstep t u -> pstep u (compl t)` と合流性を保証します。
 
 ---
 
-## 6. 純粋 $\omega^2$ 両側区間順序・4層環境とコア型体系
+## 6. セル電荷駆動の極小判断核（`WfCtx` 4規則・`HasType` 6規則・`DefEq` 7規則）
 
-### 6.1 `Typing` から完全分離された純粋ステージ文脈 `WfStageCtx` と共通極限上界
+旧案や第1版実装のように仮想コンストラクタごとに型規則と合同規則を手書き展開する代わりに、**セル自身の電荷 $(d_s, d_t)$ とハミルトニアン遷移の持ち上げ**によって判断層全体を最小核へと統合します（完全な Rocq 定義と旧個別規則の導出証明は `theories/CoreSpec.v` 第6〜9節参照）。
 
-ステージ環境 $(\Gamma_{\mathrm{stg}} \mid \Sigma)$（状態 $(i_s, m)$）は項や計算簡約を一切含まず、`ord_w2`（$\omega \cdot t + k$、$t, k \in \mathbb{N}$ の辞書式順序）上の妥当評価 `ValidStageVal` のみによって独立に定義されます。
+### 6.1 単一環境レコード `Ctx` とハミルトニアン遷移の持ち上げ `step_ctx`
 
-- 区間宣言 $d = (\mathit{lim}, U, [s_1, \dots, s_k])$ に対する評価条件 `sat_decl` は、（$\mathit{lim} = 1$ ならば評価値が極限順序数 $\omega \cdot t\ (t \ge 1)$ であること）、すべての下界について $\llbracket s_r \rrbracket < \alpha$、および上界について $\alpha < \llbracket U \rrbracket$ が成り立つことです。
-- 環境拡張 `wsc_fstg`・`wsc_lstg` および `cell_stage` 形成には **区間非空性 `Inhabited`**（すべての妥当評価 $(F, B)$ に対し条件を満たす $\alpha \in \mathrm{Ord}_{\omega^2}$ が存在すること）を課します。これにより任意の開ステージ文脈に少なくとも1つの妥当評価が存在することが帰納的に保証され、**開文脈での非反射律 $\neg(\Gamma_{\mathrm{stg}} \mid \Sigma \vdash s < s)$**（したがって `no_self_universe` $\neg(\mathcal{U}(s) : \mathcal{U}(s))$）が成立します。
-- さらに天井 $\top$ を廃したことで、任意の開文脈においてすべての整形式ステージ $s$ がある定数極限 $\underline{\omega \cdot t}$ で上から抑えられる定理 **`stage_upper_bound`**（$\exists t \in \mathbb{N},\ s < \underline{\omega \cdot t}$）と2ステージの共通上界定理 **`stage_common`** が無条件に成立します。
+4層環境を単一レコード $C = (\Gamma_{\mathrm{stg}}, i_s;\ \Sigma, m;\ \Gamma_{\mathrm{tm}}, i_t;\ \Delta, n) : \mathrm{Ctx}$ にまとめ、変数参照を2つの型多相関数 `lookup_free`・`lookup_local` に統一します。ステージ区間宣言 $d = (\mathit{lim}, U, L)$ の標準セル埋め込みを $\mathrm{stage\_cell}(r, d)$ とします。
 
-### 6.2 4層環境 $(\Gamma_{\mathrm{stg}} \mid \Sigma \mid \Gamma_{\mathrm{tm}} \mid \Delta)$ と純粋 fibrant 型付け `HasType`（10規則）
+第4.3節のハミルトニアンのアフィン更新 $(k_1 l_1,\ k_2 m + \mathrm{pos}(d_s),\ k_3 l_3,\ k_4 n + \mathrm{pos}(d_t))$ をそのまま文脈 $C$ へ持ち上げた単一の文脈遷移関数
 
-変換同値 `Conv`（$\simeq$）上の2規則強累積部分型 `Cumul`（$\preceq$：`cum_conv` と `cum_u`）のもとで、`WfDomAt` や非 fibrant 擬似型を一切持たない純粋な fibrant 型付け判断 $\Gamma_{\mathrm{stg}} \mid \Sigma \mid \Gamma_{\mathrm{tm}} \mid \Delta \vdash_{(i_s, m, i_t, n)} M : T$ が以下の10規則で与えられます（完全な形式定義は `theories/CoreSpec.v` 第7節参照）。
+$$\mathrm{step\_ctx}(c, C) \;:=\; \mathrm{push\_local}\big(c,\; \mathrm{project\_ctx}(c, C)\big)$$
 
-1. **`h_btm`（局所項変数）**：$\mathrm{lookup\_ltm}(\Delta, y) = \mathrm{Some}\ T \implies \mathrm{Node}([], \mathsf{bv}_{\mathrm{tm}}(y)) : T$（軸4のみで $y+1$ 段引き上げ）。
-2. **`h_ftm`（自由項パラメータ）**：$x < i_t \land \mathrm{lookup\_ftm}(\Gamma_{\mathrm{tm}}, x) = \mathrm{Some}\ T \implies \mathrm{Node}([], \mathsf{fv}_{\mathrm{tm}}(x)) : T$（**全4軸でシフト完全ゼロ**）。
-3. **`h_univ`（強累積 Russell 宇宙形成）**：$\Gamma_{\mathrm{stg}} \mid \Sigma \vdash s_1 < s_2 \implies \mathcal{U}(s_1) : \mathcal{U}(s_2)$。
-4. **`h_decl_lam`（項 $\lambda$ 導入）**：$A : \mathcal{U}(s_a) \land (\Delta, A \vdash B : \mathcal{U}(s_b)) \land (\Delta, A \vdash M : B) \implies (\mathsf{decl}_1(A) \triangleright M) : (\mathsf{decl}_2(A) \triangleright B)$。
-5. **`h_decl_pi`（項 $\Pi$ 形成）**：$A : \mathcal{U}(s) \land (\Delta, A \vdash B : \mathcal{U}(s)) \implies (\mathsf{decl}_2(A) \triangleright B) : \mathcal{U}(s)$（軸4の拡張はステージ座標 $s$ を一切シフトしないため、コドメイン宇宙も無変換の $\mathcal{U}(s)$ そのままとなる）。
-6. **`h_stg_lam`（区間ステージ $\Lambda$ 導入）**：$\mathrm{Inhabited}(\mathit{lim}, U, L)$ のもとで $\Sigma' := (\Sigma, (\mathit{lim}, U, L))$、$\Delta' := \Delta^{\uparrow_2 1}_0$ とおくと、$(\Sigma' \mid \Delta' \vdash B : \mathcal{U}(s_b)) \land (\Sigma' \mid \Delta' \vdash M : B) \implies (\mathsf{stage}_1(\mathit{lim}, U, L) \triangleright M) : (\mathsf{stage}_2(\mathit{lim}, U, L) \triangleright B)$。
-7. **`h_stg_pi`（区間ステージ多相 $\Pi$ 形成）**：$\mathrm{Inhabited}(\mathit{lim}, U, L) \land (\Gamma_{\mathrm{stg}} \mid \Sigma \vdash U \le s) \land (\Sigma' \mid \Delta' \vdash B : \mathcal{U}(s^{\uparrow_2 1}_0)) \implies (\mathsf{stage}_2(\mathit{lim}, U, L) \triangleright B) : \mathcal{U}(s)$。
-8. **`h_earg`（関数適用）**：$M : (\mathsf{decl}_2(A) \triangleright B) \land P : A \implies (\mathsf{earg}(P) \triangleright M) : \mathrm{sub}_4(P, 0, B)$。
-9. **`h_estage`（ステージ具体化適用）**：$M : (\mathsf{stage}_2(\mathit{lim}, U, L) \triangleright B) \land s \in (L \prec_{\mathit{lim}} U) \implies (\mathsf{estage}(s) \triangleright M) : \mathrm{sub}_2(s, 0, B)$。
-10. **`h_seal`（Birkhoff 5モードシール導入）と `ty_cumul`（強累積変換）**：
-    - $\mathcal{H}_{\mathrm{cell}}(\mathsf{seal}(k_1, k_2, k_3, k_4)) = 0$ のとき、$k_{\mathrm{ax}} = 0$ の軸を空環境へ射影した制限環境 $\mathrm{project\_env}(\vec{k})$（常に自動で `WfCtx` を満たす）上で $T : \mathcal{U}(s)$ かつ $E : T$ ならば、元の環境上で $(\mathsf{seal}(k_1, k_2, k_3, k_4) \triangleright E) : T$。
-    - $M : A \land A \preceq B \land B : \mathcal{U}(s) \implies M : B$。
+を定めると、**5種すべての基底セルにおいて $c \triangleright M$ の継続テープ $M$ が住む文脈は例外なく $\mathrm{step\_ctx}(c, C)$ に一致します**（`stage_cell` は $\Sigma$ 拡張＋$\Delta$ の軸2引き上げ、`cell_decl` は $\Delta$ 拡張、`cell_estage`/`cell_earg` は恒等 $C$、`cell_seal` はマスク射影 $\mathrm{project\_ctx}(c, C)$）。
 
-定義的等式 `DefEq` は同値律・並列簡約 `eq_pstep`（$(\beta)$ とシール展開を統合）・累積 `eq_cumul`・各セルの合同規則に加え、**直交する2本の依存 $(\eta)$ 規則**を持ちます：
-- **項の依存 $(\eta)$ 規則（`eq_eta_tm`）**：$\mathsf{decl}_1(A) \triangleright \mathsf{earg}(\mathsf{bv}_{\mathrm{tm}}(0)) \triangleright (M^{\uparrow_4 1}_0) = M$。任意のステージ深さ $m$ のもとで、**$n = 0$（項局所閉境界）において $M^{\uparrow_4 1}_0 \equiv M$ と引き上げシフトが自動消滅**します。
-- **ステージの依存 $(\eta)$ 規則（`eq_eta_stg`）**：$\mathsf{stage}_1(\mathit{lim}, U, L) \triangleright \mathsf{estage}(\mathsf{bv}_{\mathrm{stg}}(0)) \triangleright (M^{\uparrow_2 1}_0) = M$。任意の項深さ $n$ のもとで、**$m = 0$（ステージ局所閉境界）において $M^{\uparrow_2 1}_0 \equiv M$ と引き上げシフトが自動消滅**します。
+### 6.2 4規則 `WfCtx`・2規則補助対 `WfDom`/`WfArg`・6規則 `HasType`
 
-また構造的メタ定理（軸2/軸4のリネーミング・代入、軸1/軸3の右端ゼロコスト弱化・並列代入・torsor シフト同変性）はすべてオリジナル `Typing.v` の一般文脈射 `CtxMor` パターンを4層環境に持ち上げるだけで単一の定理 `Typing_mor` から導出でき、さらに軸間同型 `open_stg`/`close_stg` と `open_tm`/`close_tm` も互いのソートに一切干渉せず独立に成立します。
+2規則累積部分型 `Cumul C A B`（`cum_conv` と `cum_u`）および0セル葉の分類表 `HeadType C hd T`（$s=1$: 宇宙 $\mathcal{U}(s_1) : \mathcal{U}(s_2)$、$(s,a)=(2,3)$: 無変換自由項参照、$(s,a)=(2,4)$: 軸4引き上げ局所項参照）のもとで、環境と項の型付けは以下の極小相互帰納ブロックのみで完結します。
+
+1. **正セル・ドメイン妥当性 `WfDom C c s_dom`（2規則：`dom_stg`, `dom_tm`）と双対実引数適合 `WfArg C P c`（2規則：`arg_stg`, `arg_tm`）**：
+   - `dom_stg`：$\vdash C\ \mathrm{ctx} \land \mathrm{Inhabited}(C, d) \implies \mathrm{WfDom}(C,\ \mathrm{stage\_cell}(2, d),\ U_d)$
+   - `dom_tm`：$C \vdash A : \mathcal{U}(s) \implies \mathrm{WfDom}(C,\ \mathsf{decl}_2(A),\ s)$
+   - `arg_stg`：$\vdash C\ \mathrm{ctx} \land s \in_C d \implies \mathrm{WfArg}(C,\ \mathrm{tm\_stage}(s),\ \mathrm{stage\_cell}(2, d))$
+   - `arg_tm`：$C \vdash P : A \implies \mathrm{WfArg}(C,\ P,\ \mathsf{decl}_2(A))$
+2. **環境形成 `WfCtx C`（4規則）**：
+   - `ctx_emp`（空環境）、`ctx_pad`（$m=n=0$ での両 torsor 空スロット拡張）、`ctx_free`（$m=n=0$ での `WfDom` に沿った自由軸拡張 `push_free c C`）、`ctx_local`（任意の $(m,n)$ での `WfDom` に沿った局所軸拡張 `push_local c C`）。
+   - この4規則上の直接帰納法だけで、別個の `WfStageCtx` を定義することなく妥当ステージ評価の存在・非反射律 $\neg(s < s)$・定数極限上界定理 `stage_upper_bound`・シール射影整形式性 `seal_ctx` がすべて導出されます。
+3. **純粋 fibrant 型付け `HasType C t T`（6規則 — セル・テープの幾何形状と1対1対応）**：
+   - **`h_head`（全0セル葉）**：$\vdash C\ \mathrm{ctx} \land \mathcal{H}_{\mathrm{coord}}(\mathit{hd}) = 0 \land \mathrm{HeadType}(C, \mathit{hd}, T) \implies C \vdash \mathrm{Node}([], \mathit{hd}) : T$
+   - **`h_lam`（全正電荷抽象 $Q=+1, r=1$）**：$\mathrm{WfDom}(C, c, s_{\mathrm{dom}}) \land (\mathrm{push\_local}(c, C) \vdash B : \mathcal{U}(s_{\mathrm{cod}})) \land (\mathrm{push\_local}(c, C) \vdash M : B) \implies C \vdash (\mathrm{with\_role}(1, c) \triangleright M) : (c \triangleright B)$
+   - **`h_pi`（全正電荷依存積 $Q=+1, r=2$）**：$\mathrm{WfDom}(C, c, s_{\mathrm{dom}}) \land (C \vdash s_{\mathrm{dom}} \le s) \land (\mathrm{push\_local}(c, C) \vdash B : \mathrm{lift}_2(\mathrm{pos}(d_s(c)), 0, \mathcal{U}(s))) \implies C \vdash (c \triangleright B) : \mathcal{U}(s)$
+   - **`h_elim`（全負電荷除去 $Q=-1, r=1$）**：$(C \vdash M : (c \triangleright B)) \land \mathrm{WfArg}(C, P, c) \implies C \vdash (\mathrm{dual\_elim}(c, P) \triangleright M) : \mathrm{sub}(\mathrm{pos\_axis}(c), P, 0, B)$
+   - **`h_seal`（全5モード中性シール $Q=0, K=0$）**：$\vdash C\ \mathrm{ctx} \land \mathcal{H}_{\mathrm{cell}}(c) = 0 \land \mathrm{is\_seal}(c) \land (\mathrm{project\_ctx}(c, C) \vdash T : \mathcal{U}(s)) \land (\mathrm{project\_ctx}(c, C) \vdash E : T) \implies C \vdash (c \triangleright E) : T$
+   - **`ty_cumul`（強累積変換）**：$(C \vdash M : A) \land (C \vdash A \preceq B) \land (C \vdash B : \mathcal{U}(s)) \implies C \vdash M : B$
+
+さらに、ステージ束縛と項束縛を任意の順序で混在させたセル列 `cs` を一括処理する2規則述語 `WfSpine C cs s` により、多引数多相積 `pi_spine cs B` と多相関数 `lam_spine cs M`（`Id_poly_ty` や `I_poly_bounded` など）の型付けがそれぞれ1行の帰納法で導出されます。
+
+### 6.3 7規則の統合定義的等式 `DefEq`（`step_ctx` 合同と両軸単一 `eta_expand`）
+
+強累積宇宙下での Geuvers 反例（$\lambda(x:\mathcal{U}_0). ((\lambda(y:\mathcal{U}_1). y)\ x)$）による合流性崩壊を避けるため、`Conv` は型なし $(\beta)$＋シール展開に固定し、型付き $(\eta)$ とその合同閉包を以下の**7規則のフラットな帰納判断 `DefEq C M N T`**（Rocq 標準の `DefEq_ind` がそのまま生成され、`defeq_typed` が1行で成立）として定義します。
+
+1. **`eq_conv`**：$C \vdash M : T \land C \vdash N : T \land M \simeq N \implies C \vdash M = N : T$（反射律 `eq_refl` と1ステップ簡約 `eq_pstep` を包含）
+2. **`eq_sym`** / 3. **`eq_trans`** / 4. **`eq_cumul`**：対称・推移・強累積型変換
+5. **`eq_eta`（両局所軸統合 $\eta$ 規則）**：
+   任意の正 $\Pi$ セル $c$（$\mathcal{H}_{\mathrm{cell}}(c) = 0 \land r(c) = 2$）に対し、直近局所変数 $\mathrm{var0\_for}(c) := \mathrm{Node}([], \mathrm{mkCoord}(2 \cdot \mathrm{pos}(d_t(c)), \mathrm{pos\_axis}(c), 0, 0))$ を用いた単一展開式
+   $$\eta_{\mathrm{expand}}(c, M) \;:=\; \mathrm{with\_role}(1, c) \triangleright \mathrm{dual\_elim}\big(c, \mathrm{var0\_for}(c)\big) \triangleright \mathrm{lift}(\mathrm{pos\_axis}(c), 1, 0, M)$$
+   によって $C \vdash M : (c \triangleright B) \implies C \vdash \eta_{\mathrm{expand}}(c, M) = M : (c \triangleright B)$ を与えます（$n = 0$ で項 $\eta$ の引き上げがゼロになり、$m = 0$ でステージ $\eta$ の引き上げがゼロになります）。
+6. **`eq_body`（全5セル共通の継続テープ合同規則）**：
+   $$C \vdash (c \triangleright M) : T \;\land\; C \vdash (c \triangleright M') : T \;\land\; \mathrm{step\_ctx}(c, C) \vdash M = M' : U \;\implies\; C \vdash (c \triangleright M) = (c \triangleright M') : T$$
+7. **`eq_arg`（副次枝項を持つ全セル `decl_1`, `decl_2`, `earg` 共通の引数合同規則）**：
+   $$d_s(c) = 0 \;\land\; \mathit{args}(c) = [a] \;\land\; C \vdash (c \triangleright M) : T \;\land\; C \vdash (c[a'] \triangleright M) : T \;\land\; C \vdash a = a' : U \;\implies\; C \vdash (c \triangleright M) = (c[a'] \triangleright M) : T$$
+
+旧14規則のセル別合同規則はすべて `eq_body` 単体（ステージ系・シール系）または `eq_trans (eq_body ...) (eq_arg ...)`（項束縛系・関数適用系）として1〜3行で完全に導出されます。
 
 ---
 
 ## 7. 直積平方16モード前層意味論 $\mathcal{M}_{(\mathbb{D} \times \mathbb{N})^2}$
 
-最後に、外層様相意味論は新しい前層構成を1つも発明することなく、オリジナルの `theories/Modalities.v` で公理ゼロ検証済みの2軸4モード2-圏 $\mathcal{M}_{\mathbb{D} \times \mathbb{N}}$ の**厳密2-圏としての直積平方**
+外層様相意味論は、オリジナルの `theories/Modalities.v` で公理ゼロ検証済みの2軸4モード2-圏 $\mathcal{M}_{\mathbb{D} \times \mathbb{N}}$ の**厳密2-圏としての直積平方**
 
 $$\mathcal{M}_{(\mathbb{D}_{\mathrm{stg}} \times \mathbb{N}_{\mathrm{stg}}) \times (\mathbb{D}_{\mathrm{tm}} \times \mathbb{N}_{\mathrm{tm}})} \;\cong\; \mathcal{M}_{\mathbb{D} \times \mathbb{N}} \;\times\; \mathcal{M}_{\mathbb{D} \times \mathbb{N}}$$
 
-（基底前順序 $(\mathbb{D}_{\mathrm{stg}}, \le) \times (\mathbb{N}_{\mathrm{stg}}, \le) \times (\mathbb{D}_{\mathrm{tm}}, \le) \times (\mathbb{N}_{\mathrm{tm}}, \le)$ 上の共変前層トポスと $4 \times 4 = 16$ モード超立方体 $\{0, 1\}^4$）として即座に与えられます。
-
-- **ステージ LN 因子 $\mathcal{M}_{\mathbb{D}_{\mathrm{stg}} \times \mathbb{N}_{\mathrm{stg}}}$**：可逆シフト群 $\mathsf{sh}^{\mathrm{fstg}}_k$、パラメータ閉鎖コモナド $\Box_1$（$k_1 = 0$）、凝集4段随伴 $(\Box_2, \sharp_2)$（$k_2 = 0$）、内部随伴 $\mathsf{next}_2 \dashv \mathsf{fresh}_2$（ステージ $(\eta)$ 規則に対応）。
-- **項 LN 因子 $\mathcal{M}_{\mathbb{D}_{\mathrm{tm}} \times \mathbb{N}_{\mathrm{tm}}}$**：可逆シフト群 $\mathsf{sh}^{\mathrm{ftm}}_k$、パラメータ閉鎖コモナド $\Box_3$（$k_3 = 0$）、凝集4段随伴 $(\Box_4, \sharp_4)$（$k_4 = 0$）、内部随伴 $\mathsf{next}_4 \dashv \mathsf{fresh}_4$（項の依存 $(\eta)$ 規則に対応）。
-
-4軸すべてのモダリティは点ごとに完全可換に共存し、16モード超立方体 $\{0, 1\}^4$ の閉鎖コモナドのうち、内層の依存文脈順序 $1 \prec \{2, 3\} \prec 4$ と両立する5つの下方閉コモナド——$\Box_4$ $(1,1,1,0)$、$\Box_2 \circ \Box_4$ $(1,0,1,0)$、$\Box_3 \circ \Box_4$ $(1,1,0,0)$〔多相テンプレートシール〕、$\Box_2 \circ \Box_3 \circ \Box_4$ $(1,0,0,0)$、$\Box_{\mathrm{tot}}$ $(0,0,0,0)$——が、構文上の5モード `cell_seal` と過不足なく1対1に対応する構造となっています。
+（16モード超立方体 $\{0, 1\}^4$）として即座に与えられ、そのうち内層の依存文脈順序 $1 \prec \{2, 3\} \prec 4$ と両立する5つの下方閉コモナド（$\Box_4$, $\Box_2 \circ \Box_4$, $\Box_3 \circ \Box_4$〔多相テンプレートシール〕, $\Box_2 \circ \Box_3 \circ \Box_4$, $\Box_{\mathrm{tot}}$）が構文上の5モード `cell_seal` と1対1に対応します。
