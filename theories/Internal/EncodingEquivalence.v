@@ -2,7 +2,7 @@
     The arithmetic implementation is an independent reference; malformed
     records are not silently accepted by the algebraic import. *)
 From Stdlib Require Import List Arith Lia ZArith Bool.
-From VTape Require Import ScopeSub AlgebraicScope AlgebraicSyntax AlgebraicEncoding.
+From VTape Require Import Internal.TapeScope AlgebraicScope AlgebraicSyntax Internal.TapeEncoding.
 Import ListNotations Algebraic Encoding.
 Local Infix "|>>" := Algebraic.prepend (at level 60, right associativity).
 
@@ -70,7 +70,7 @@ Proof.
   pose proof (limit_constraints c Hc) as [Bl Lz].
   unfold read_shape.
   destruct (O.is_seal_b c) eqn:Eseal.
-  - pose proof (H_cell_birkhoff c Hc) as [B1 [B2 [B3 [B4 [L21 [L31 [L42 [L43 ES]]]]]]]].
+  - pose proof (cell_mask_constraints c Hc) as [B1 [B2 [B3 [B4 [L21 [L31 [L42 [L43 ES]]]]]]]].
     pose proof (H_cell_seal_inv c Hc Eseal) as [Er [K4 [Eds [Edt [El Ea]]]]].
     destruct c as [r k1 k2 k3 k4 ds dt l xs]; simpl in *;
       subst r k4 ds dt l; destruct B1 as [-> | ->], B2 as [-> | ->], B3 as [-> | ->];
@@ -109,7 +109,7 @@ Proof.
     + destruct xs; [destruct r,l; discriminate| reflexivity].
     + assert (E : O.sqZ (Z.of_nat (length xs) - 1) = 0).
       { destruct r; unfold O.H_cell in H;
-        cbn [erase_header role_num role shape_action keep charge bit axis_eqb binder_axis
+        cbn [erase_header role_num role shape_action keep signed_binder_delta bit axis_eqb binder_axis
              limit_flag O.c_role O.c_k1 O.c_k2 O.c_k3 O.c_k4 O.c_ds O.c_dt O.c_lim O.c_args] in H;
         assert (E : O.sqZ ((Z.of_nat 0 * Z.of_nat 0 + Z.of_nat 1 * Z.of_nat 1) *
                      (Z.of_nat 0 - 1) * (Z.of_nat (length xs) - 1)) = 0) by lia;

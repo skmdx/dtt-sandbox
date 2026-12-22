@@ -3,9 +3,9 @@
 From Stdlib Require Import List Arith Lia Bool.
 From VTape Require Import AlgebraicKernel NativeClosureCongruence NativeInstantiationAlgebra NativeSNSubstitution
   NativeLocalInstantiation NativeStrongNormalization NativeCanonicityProgress NativeCanonicityShapes
-  NativeCanonicityScope NativeTypingScopeTransfer NativeReducibility AlgebraicEncoding AlgebraicEquivalence
-  NativeKernelEquivalence NativeOperationsEquivalence.
-From VTape Require ScopeSub AlgebraicBridge.
+  NativeCanonicityScope NativeTypingScopeTransfer NativeReducibility Internal.TapeEncoding Internal.EncodingEquivalence
+  Internal.ReductionTransport Internal.OperationTransport.
+From VTape Require Internal.TapeScope Internal.ReductionBridge.
 Import ListNotations Algebraic Encoding.
 Local Infix "|>>" := prepend (at level 60, right associativity).
 
@@ -300,10 +300,10 @@ Lemma sub_stage_at_scoped p M k fs m ft n U :
 Proof.
   intros HP HM Hk E.
   apply native_scoped_equiv in HP,HM. apply native_scoped_equiv.
-  rewrite sub_reference in E; apply AlgebraicBridge.sub_erase in E as [_ E].
-  rewrite E. cbn [AlgebraicBridge.axis_num]; rewrite ScopeSub.sub_2_eq.
+  rewrite sub_reference in E; apply ReductionBridge.sub_erase in E as [_ E].
+  rewrite E. cbn [ReductionBridge.axis_num]; rewrite TapeScope.sub_2_eq.
   cbn [depth4 sort_num] in *.
-  pose proof (ScopeSub.H_scoped_sub_at_2 (erase p) fs 0 HP (erase M) 0 k 0 (S m) ft n HM) as H.
+  pose proof (TapeScope.H_scoped_sub_at_2 (erase p) fs 0 HP (erase M) 0 k 0 (S m) ft n HM) as H.
   replace (Nat.max (S m-1) (0+k)) with m in H by lia. exact H.
 Qed.
 Lemma sub_open_term_at_scoped p M k m n U :
@@ -312,10 +312,10 @@ Lemma sub_open_term_at_scoped p M k m n U :
 Proof.
   intros HP HM Hk E. unfold OpenArg,open_depth in HP.
   apply native_scoped_equiv in HP,HM. apply native_scoped_equiv.
-  rewrite sub_reference in E; apply AlgebraicBridge.sub_erase in E as [_ E].
-  rewrite E. cbn [AlgebraicBridge.axis_num]; rewrite ScopeSub.sub_4_eq.
+  rewrite sub_reference in E; apply ReductionBridge.sub_erase in E as [_ E].
+  rewrite E. cbn [ReductionBridge.axis_num]; rewrite TapeScope.sub_4_eq.
   cbn [depth4 sort_num] in *.
-  pose proof (ScopeSub.H_scoped_sub_at_4 (erase p) 0 0 1 0 HP (erase M) 0 0 k m (S n) HM) as H.
+  pose proof (TapeScope.H_scoped_sub_at_4 (erase p) 0 0 1 0 HP (erase M) 0 0 k m (S n) HM) as H.
   replace (Nat.max m (0+0)) with m in H by lia.
   replace (Nat.max (S n-1) (0+k)) with n in H by lia. exact H.
 Qed.
@@ -394,7 +394,7 @@ Proof.
 Qed.
 
 From VTape Require Import Canonicity.
-From VTape Require Confluence.
+From VTape Require Internal.TapeConfluence.
 
 Lemma sub_local_step_at a p k M N U V :
   LocalImage a p -> Step M N ->
@@ -404,12 +404,12 @@ Proof.
   assert (Hpp : Step p p) by (apply (scoped_reflexive_native p a (depth4 1 0 1 0)); [intros []; apply Nat.le_refl|exact HP]).
   apply native_step_equiv in HS,Hpp. apply native_step_equiv.
   rewrite sub_reference in HU,HV.
-  apply AlgebraicBridge.sub_erase in HU as [_ HU].
-  apply AlgebraicBridge.sub_erase in HV as [_ HV].
+  apply ReductionBridge.sub_erase in HU as [_ HU].
+  apply ReductionBridge.sub_erase in HV as [_ HV].
   rewrite HU,HV. destruct a; cbn [axis_num].
-  - eapply Confluence.pstep_sub_2; [exact (local_image_stage_ref p HP)|exact Hpp|exact HS].
+  - eapply TapeConfluence.pstep_sub_2; [exact (local_image_stage_ref p HP)|exact Hpp|exact HS].
   - assert (Hr : raw_wf p) by (exists 0,0; exact HP).
-    apply AlgebraicBridge.raw_wf_equiv in Hr; eapply Confluence.pstep_sub_4; eauto.
+    apply ReductionBridge.raw_wf_equiv in Hr; eapply TapeConfluence.pstep_sub_4; eauto.
 Qed.
 Lemma sub_local_steps_at a p k M N :
   LocalImage a p -> raw_wf M -> Steps M N ->

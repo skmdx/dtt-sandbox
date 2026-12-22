@@ -1,14 +1,14 @@
-(** * Confluence.v: Parallel Reduction Scope Preservation & Church-Rosser Confluence
+(** * TapeConfluence.v: Parallel Reduction Scope Preservation & Church-Rosser TapeConfluence
       Verifies Acceptance Criterion 3 (Part 2) of Issue #1 without axioms:
       - Custom nested mutual induction [pstep_ind_full] for [pstep]
       - Scope preservation [pstep_H_scoped] / [msteps_H_scoped] and [pstep_refl]
       - Compatibility with lifting [pstep_lift] and substitution [pstep_sub_4]/[pstep_sub_2]
       - Tait-Martin-Lof Triangle Theorem [pstep_compl : pstep t u -> pstep u (compl t)]
       - Diamond property, Strip lemma, Church-Rosser [msteps_confluence], [conv_trans]
-      - Universe injectivity ([~ Conv U_0 U_1]), Pi-Universe disjointness, and Pi-injectivity *)
+      - Internal proof-only representation, consumed by native confluence. *)
 
 From Stdlib Require Import List Arith Lia ZArith Bool.
-From VTape Require Export ScopeSub.
+From VTape Require Export Internal.TapeScope.
 Import ListNotations.
 
 (** ** 1. Mutual Induction Principle for [pstep] and Basic Helpers *)
@@ -166,7 +166,7 @@ Proof.
     cbn [peel_pos_cells] in Hpeel.
     destruct (is_seal_b c) eqn:Es.
     + destruct (H_cell_seal_inv c Hc Es) as [_ [_ [Eds [Edt _]]]].
-      destruct (H_cell_birkhoff c Hc) as [B1 [B2 [B3 [B4 _]]]].
+      destruct (cell_mask_constraints c Hc) as [B1 [B2 [B3 [B4 _]]]].
       rewrite Eds, Edt in Hrest; simpl in Hrest.
       assert (Hrest' : H_scoped 0 l1 m0 l3 n0 (Node rest hd) = 0).
       { eapply H_scoped_mono; [| | | | exact Hrest];
@@ -177,7 +177,7 @@ Proof.
         [injection Hpeel as <- | discriminate].
       apply andb_true_iff in Epos as [_ Edisp]; apply Z.eqb_eq in Edisp.
       destruct (H_cell_active_masks c Hc Es) as [K1 [K2 [K3 K4]]].
-      destruct (H_cell_birkhoff c Hc) as [_ [_ [_ [_ [_ [_ [_ [_ ES]]]]]]]].
+      destruct (cell_mask_constraints c Hc) as [_ [_ [_ [_ [_ [_ [_ [_ ES]]]]]]]].
       rewrite K1, K2, K3, K4 in Hrest; rewrite K4 in ES; simpl in ES.
       apply z_sq_sum_one in ES.
       split; intros ->; unfold cell_disp in Edisp; simpl in Edisp.
@@ -246,7 +246,7 @@ Proof.
   - destruct sigma as [|sig]; [| destruct m; cbn [prepend_cell H_scoped length] in Ht; lia].
     rewrite H_scoped_prepend in Ht.
     destruct (H_cell_seal_inv c Hc Hs) as [_ [_ [Eds [Edt _]]]].
-    destruct (H_cell_birkhoff c Hc) as [B1 [B2 [B3 [B4 _]]]].
+    destruct (cell_mask_constraints c Hc) as [B1 [B2 [B3 [B4 _]]]].
     rewrite Eds, Edt in Ht; simpl in Ht.
     assert (He : H_scoped 0 (c_k1 c * l1) (c_k2 c * m0 + 0)
                             (c_k3 c * l3) (c_k4 c * n0 + 0) m = 0) by lia.
@@ -321,7 +321,7 @@ Proof.
   destruct (is_seal_b c) eqn:Es.
   - destruct (Hseal eq_refl) as [m3 Hms].
     destruct (H_cell_seal_inv c Hc Es) as [_ [Ek4 [Eds [Edt _]]]].
-    destruct (H_cell_birkhoff c Hc) as [B1 [_ [B3 _]]].
+    destruct (cell_mask_constraints c Hc) as [B1 [_ [B3 _]]].
     exists (Nat.max m2 m3), n2; rewrite H_scoped_prepend, Hc, Ek4, Eds, Edt; simpl.
     rewrite !Nat.mul_1_r, !Nat.add_0_r.
     rewrite Eds in Hl; change (H_scoped_list 0 1 m2 1 n2 (c_args c) = 0) in Hl.
@@ -410,7 +410,7 @@ Proof.
     assert (Hl : H_scoped_list (Z.to_nat (c_ds c * c_ds c)) l1 m l3 n (c_args c) = 0) by lia.
     assert (He : H_scoped 0 (c_k1 c * l1) (c_k2 c * m + Z.to_nat (c_ds c))
                             (c_k3 c * l3) (c_k4 c * n + Z.to_nat (c_dt c)) e = 0) by lia.
-    destruct (H_cell_birkhoff c Hc) as [B1 [B2 [B3 [B4 _]]]].
+    destruct (cell_mask_constraints c Hc) as [B1 [B2 [B3 [B4 _]]]].
     apply H_scoped_list_iff in Hl.
     apply ps_cell; [exact Hc | | apply same_header_refl | |].
     + split.
@@ -486,7 +486,7 @@ Proof.
       <- (same_header_disp _ _ _ (same_header_with_args _ _)); cbn [with_args c_role].
   destruct (is_seal_b cell) eqn:Es.
   - destruct (H_cell_seal_inv cell Hc Es) as [_ [Ek4 [Eds [Edt _]]]].
-    destruct (H_cell_birkhoff cell Hc) as [B1 [_ [B3 _]]].
+    destruct (cell_mask_constraints cell Hc) as [B1 [_ [B3 _]]].
     rewrite Eds, Edt in Hrest; simpl in Hrest; rewrite !Nat.add_0_r in Hrest.
     destruct (Nat.eqb (cell_mask ax cell) 0) eqn:Em.
     + rewrite Hpeel; f_equal; symmetry.
@@ -514,7 +514,7 @@ Proof.
       [injection Hpeel as <- | discriminate].
     apply andb_true_iff in Epos as [_ Edisp]; apply Z.eqb_eq in Edisp.
     destruct (H_cell_active_masks cell Hc Es) as [K1 [K2 [K3 K4]]].
-    destruct (H_cell_birkhoff cell Hc) as [_ [_ [_ [_ [_ [_ [_ [_ ES]]]]]]]].
+    destruct (cell_mask_constraints cell Hc) as [_ [_ [_ [_ [_ [_ [_ [_ ES]]]]]]]].
     rewrite K4 in ES; simpl in ES; apply z_sq_sum_one in ES.
     assert (Em : Nat.eqb (cell_mask ax cell) 0 = false)
       by (destruct Hax as [-> | ->]; [rewrite cell_mask_2, K2 | rewrite cell_mask_4, K4]; reflexivity).
@@ -548,7 +548,7 @@ Proof.
       apply Nat.eqb_neq in Em.
       destruct Hax as [-> | ->].
       * rewrite cell_mask_2 in Em.
-        destruct (H_cell_birkhoff c Hc) as [_ [Bk2 _]].
+        destruct (cell_mask_constraints c Hc) as [_ [Bk2 _]].
         assert (Ek2 : c_k2 c = 1) by lia.
         rewrite Ek2 in Hms |- *; simpl in Hms |- *; rewrite Nat.add_0_r in Hms.
         exists (ms + k); rewrite Nat.add_0_r; apply H_scoped_lift_2, Hms.
@@ -712,7 +712,7 @@ Proof.
       [injection Hpeel as <- | discriminate].
     apply andb_true_iff in Epos as [_ Edisp]; apply Z.eqb_eq in Edisp.
     destruct (H_cell_active_masks cell Hc Es) as [K1 [K2 [K3 K4]]].
-    destruct (H_cell_birkhoff cell Hc) as [_ [_ [_ [_ [_ [_ [_ [_ ES]]]]]]]].
+    destruct (cell_mask_constraints cell Hc) as [_ [_ [_ [_ [_ [_ [_ [_ ES]]]]]]]].
     rewrite K4 in ES; rewrite K2, K4; simpl in ES |- *; rewrite !Nat.add_0_r.
     apply z_sq_sum_one in ES.
     f_equal; destruct Haxp as [-> | ->]; unfold cell_disp in Edisp; cbn [Nat.eqb] in Edisp;
@@ -744,7 +744,7 @@ Proof.
       <- (same_header_disp _ _ _ (same_header_with_args _ _)); cbn [with_args c_role].
   destruct (is_seal_b cell) eqn:Es.
   - destruct (H_cell_seal_inv cell Hc Es) as [_ [Ek4 [Eds [Edt _]]]].
-    destruct (H_cell_birkhoff cell Hc) as [B1 [Bk2 [B3 _]]].
+    destruct (cell_mask_constraints cell Hc) as [B1 [Bk2 [B3 _]]].
     rewrite Ek4, Eds, Edt in Hrest |- *.
     change (H_scoped 0 (c_k1 cell) (c_k2 cell * m0 + 0) (c_k3 cell) 0 (Node rest hd) = 0) in Hrest.
     rewrite Nat.add_0_r in Hrest; cbn [Nat.mul Nat.add].
@@ -764,7 +764,7 @@ Proof.
       [injection Hpeel as <- | discriminate].
     apply andb_true_iff in Epos as [_ Edisp]; apply Z.eqb_eq in Edisp.
     destruct (H_cell_active_masks cell Hc Es) as [K1 [K2 [K3 K4]]].
-    destruct (H_cell_birkhoff cell Hc) as [_ [_ [_ [_ [_ [_ [_ [_ ES]]]]]]]].
+    destruct (cell_mask_constraints cell Hc) as [_ [_ [_ [_ [_ [_ [_ [_ ES]]]]]]]].
     rewrite K4 in ES; rewrite K2, K4; simpl in ES |- *; rewrite !Nat.add_0_r.
     apply z_sq_sum_one in ES.
     f_equal; destruct Haxp as [-> | ->]; unfold cell_disp in Edisp; cbn [Nat.eqb] in Edisp;
@@ -812,7 +812,7 @@ Proof.
     + intros Hs; destruct (Hseal Hs) as [ms Hms].
       destruct (H_cell_seal_inv c Hc Hs) as [_ [Ek4 [Eds [Edt _]]]].
       rewrite cell_mask_2.
-      destruct (H_cell_birkhoff c Hc) as [Bk1 [Bk2 [_ [_ [L21 _]]]]].
+      destruct (cell_mask_constraints c Hc) as [Bk1 [Bk2 [_ [_ [L21 _]]]]].
       destruct Bk2 as [Ek2 | Ek2]; rewrite Ek2 in Hms |- *; simpl in Hms |- *; [exists ms; exact Hms |].
       assert (Ek1 : c_k1 c = 1) by lia.
       rewrite Ek1 in Hms |- *; simpl in Hms |- *; rewrite !Nat.add_0_r in Hms |- *.
@@ -950,7 +950,7 @@ Proof.
     + destruct (Nat.eqb (c_k2 c) 0); [exact Hm | apply IHm].
   - rewrite sub_at_prepend, cell_mask_2.
     destruct (H_cell_seal_inv c Hc Hs) as [_ [Ek4 [Eds [Edt [_ Eargs_nil]]]]].
-    destruct (H_cell_birkhoff c Hc) as [_ [Bk2 _]].
+    destruct (cell_mask_constraints c Hc) as [_ [Bk2 _]].
     destruct Bk2 as [Ek2 | Ek2]; rewrite Ek2; simpl.
     + replace (map (sub_at 2 p d2 d4) (c_args c)) with (c_args c) by (rewrite Eargs_nil; reflexivity).
       rewrite with_args_same.
@@ -1027,7 +1027,7 @@ Proof.
   exact (pstep_sub_at_2 p1 mp Hp1 t1 t2 Ht c 0).
 Qed.
 
-(** ** 5. Tait-Martin-Lof Triangle Theorem and Church-Rosser Confluence *)
+(** ** 5. Tait-Martin-Lof Triangle Theorem and Church-Rosser TapeConfluence *)
 
 Lemma compl_prepend c m :
   compl (c |> m) =
@@ -1211,7 +1211,7 @@ Proof.
     exists w; split; [eapply ms_step; [exact Huy | exact Hyw] | exact Hvw].
 Qed.
 
-(** Church-Rosser Confluence of [msteps] *)
+(** Church-Rosser TapeConfluence of [msteps] *)
 Theorem msteps_confluence t u v :
   msteps t u -> msteps t v -> exists w, msteps u w /\ msteps v w.
 Proof.
@@ -1249,129 +1249,3 @@ Qed.
 
 (** ** 6. Universe and Pi Normal-Form Inversions, Disjointness, and Injectivity *)
 
-Lemma pstep_leaf_inv hd u :
-  pstep (Node [] hd) u -> u = Node [] hd.
-Proof.
-  inversion 1; [reflexivity | destruct m; discriminate].
-Qed.
-
-Lemma msteps_leaf_inv hd u :
-  msteps (Node [] hd) u -> u = Node [] hd.
-Proof.
-  remember (Node [] hd) as t; intros H; induction H as [x | x y z H1 H2 IH]; [reflexivity |].
-  subst x; apply pstep_leaf_inv in H1; transitivity y; [exact (IH H1) | exact H1].
-Qed.
-
-Theorem conv_univ_inj s1 s2 :
-  Conv (tm_univ s1) (tm_univ s2) -> c_univ s1 = c_univ s2.
-Proof.
-  intros [_ [_ [w [_ [H1 H2]]]]].
-  apply msteps_leaf_inv in H1; apply msteps_leaf_inv in H2.
-  subst w; injection H2 as Ea Ei Eo; unfold c_univ; now rewrite Ea, Ei, Eo.
-Qed.
-
-Corollary conv_ord_univ_disjoint t1 off1 t2 off2 :
-  (t1 <> t2 \/ off1 <> off2) ->
-  ~ Conv (tm_univ (c_ord t1 off1)) (tm_univ (c_ord t2 off2)).
-Proof.
-  intros Hneq Hc; apply conv_univ_inj in Hc.
-  unfold c_univ, c_ord in Hc; simpl in Hc; injection Hc as Et Eoff; lia.
-Qed.
-
-Lemma pstep_pi_inv c B u :
-  c_role c = 2 ->
-  pstep (c |> B) u ->
-  exists c' B',
-    u = (c' |> B') /\
-    same_header c c' /\
-    Forall2 pstep (c_args c) (c_args c') /\
-    pstep B B'.
-Proof.
-  intros Er H; inversion H as
-    [ hd Hc Heq
-    | c0 c' m m' out Hc Hsub Hhdr Hargs Hm Ho Heq ].
-  - destruct B; discriminate.
-  - apply prepend_cell_inj in Heq as [<- <-].
-    destruct Ho as [-> | [[Hs ->] | [Hneg _]]].
-    + exists c', m'; split; [reflexivity | split; [exact Hhdr | split; assumption]].
-    + destruct (H_cell_seal_inv _ Hc Hs) as [Er1 _]; congruence.
-    + destruct (H_cell_neg_inv _ Hc Hneg) as [_ [Er1 _]]; congruence.
-Qed.
-
-Fixpoint Forall2_msteps (xs ys : list tm) : Prop :=
-  match xs, ys with
-  | [], [] => True
-  | x :: xs', y :: ys' => msteps x y /\ Forall2_msteps xs' ys'
-  | _, _ => False
-  end.
-
-Lemma Forall2_msteps_refl xs : Forall2_msteps xs xs.
-Proof. induction xs; simpl; [exact I | split; [apply ms_refl | assumption]]. Qed.
-
-Lemma Forall2_pstep_msteps xs ys zs :
-  Forall2 pstep xs ys -> Forall2_msteps ys zs -> Forall2_msteps xs zs.
-Proof.
-  intros H; revert zs; induction H as [|x y xs' ys' Hxy Hrest IH]; intros zs Hzs.
-  - destruct zs; simpl in *; assumption.
-  - destruct zs as [|z zs']; [contradiction |].
-    destruct Hzs as [Hyz Hzs']; simpl; split; [eapply ms_step; eauto | exact (IH zs' Hzs')].
-Qed.
-
-Lemma msteps_pi_inv c B u :
-  c_role c = 2 ->
-  msteps (c |> B) u ->
-  exists c' B',
-    u = (c' |> B') /\
-    same_header c c' /\
-    Forall2_msteps (c_args c) (c_args c') /\
-    msteps B B'.
-Proof.
-  intros Er H; remember (c |> B) as t; revert c B Er Heqt.
-  induction H as [x | x y z Hxy Hyz IH]; intros c B Er ->.
-  - exists c, B; split; [reflexivity | split; [apply same_header_refl | split; [apply Forall2_msteps_refl | apply ms_refl]]].
-  - destruct (pstep_pi_inv c B y Er Hxy) as [c1 [B1 [-> [Hhdr1 [Hargs1 HB1]]]]].
-    assert (Er1 : c_role c1 = 2) by (destruct Hhdr1; congruence).
-    destruct (IH c1 B1 Er1 eq_refl) as [c2 [B2 [-> [Hhdr2 [Hargs2 HB2]]]]].
-    exists c2, B2; split; [reflexivity | split; [| split]].
-    + exact (same_header_trans c c1 c2 Hhdr1 Hhdr2).
-    + exact (Forall2_pstep_msteps _ _ _ Hargs1 Hargs2).
-    + eapply ms_step; [exact HB1 | exact HB2].
-Qed.
-
-Theorem conv_univ_pi_disjoint s c B :
-  c_role c = 2 ->
-  ~ Conv (tm_univ s) (c |> B).
-Proof.
-  intros Er [_ [_ [w [_ [Hu Hpi]]]]].
-  apply msteps_leaf_inv in Hu; subst w.
-  destruct (msteps_pi_inv c B (tm_univ s) Er Hpi) as [c' [B' [Heq _]]].
-  destruct B'; discriminate.
-Qed.
-
-Theorem conv_decl_pi_inj A1 B1 A2 B2 :
-  Conv (cell_decl 2 A1 |> B1) (cell_decl 2 A2 |> B2) ->
-  Conv A1 A2 /\ Conv B1 B2.
-Proof.
-  intros [[m1 [n1 Hw1]] [[m2 [n2 Hw2]] [w [[mw [nw Hww]] [H1 H2]]]]].
-  destruct (msteps_pi_inv (cell_decl 2 A1) B1 w eq_refl H1) as [c1' [B1' [Ew1 [Hhdr1 [Ha1 Hb1]]]]].
-  destruct (msteps_pi_inv (cell_decl 2 A2) B2 w eq_refl H2) as [c2' [B2' [Ew2 [Hhdr2 [Ha2 Hb2]]]]].
-  subst w; apply prepend_cell_inj in Ew2 as [<- <-].
-  rewrite H_scoped_prepend in Hw1, Hw2, Hww; simpl in Hw1, Hw2, Hww.
-  destruct (c_args c1') as [|Aw [|? ?]]; [contradiction | | destruct Ha1 as [_ F]; contradiction].
-  destruct Ha1 as [HA1 _]; destruct Ha2 as [HA2 _]; simpl in Hww.
-  destruct Hhdr1 as [Er [Ek1 [Ek2 [Ek3 [Ek4 [Eds [Edt Elim]]]]]]].
-  rewrite <- Ek1, <- Ek2, <- Ek3, <- Ek4, <- Eds, <- Edt in Hww.
-  cbn [cell_decl c_k1 c_k2 c_k3 c_k4 c_ds c_dt] in Hww.
-  simpl in Hww; repeat rewrite Nat.add_0_r in Hw1, Hw2, Hww.
-  change (PosDef.Pos.to_nat 1) with 1 in Hw1, Hw2, Hww.
-  assert (HwA1 : wf_raw A1) by (exists m1, n1; lia).
-  assert (HwA2 : wf_raw A2) by (exists m2, n2; lia).
-  assert (HwAw : wf_raw Aw) by (exists mw, nw; lia).
-  assert (HwB1 : wf_raw B1) by (exists m1, (n1 + 1); lia).
-  assert (HwB2 : wf_raw B2) by (exists m2, (n2 + 1); lia).
-  assert (HwB1' : wf_raw B1')
-    by (exists mw, (nw + 1); lia).
-  split.
-  - split; [exact HwA1 | split; [exact HwA2 | exists Aw; auto]].
-  - split; [exact HwB1 | split; [exact HwB2 | exists B1'; auto]].
-Qed.

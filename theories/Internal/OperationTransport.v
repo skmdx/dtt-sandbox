@@ -1,12 +1,12 @@
 (** * Native edit proof. Reference computations are imported here, never by
     the standalone algebraic kernel. *)
 From Stdlib Require Import List Arith Lia ZArith Bool.
-From VTape Require Import Confluence AlgebraicKernel AlgebraicEncoding AlgebraicEquivalence.
-From VTape Require AlgebraicBridge.
+From VTape Require Import Internal.TapeConfluence AlgebraicKernel Internal.TapeEncoding Internal.EncodingEquivalence.
+From VTape Require Internal.ReductionBridge.
 Import ListNotations Algebraic Encoding.
 Local Infix "|>>" := Algebraic.prepend (at level 60, right associativity).
 Module N := AlgebraicKernel.
-Module B := AlgebraicBridge.
+Module B := ReductionBridge.
 
 Definition Agrees (out : option tm) (ref : option O.tm) : Prop :=
   (forall u, out = Some u -> ref = Some (erase u)) /\

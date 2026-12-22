@@ -42,3 +42,19 @@ Print Assumptions native_contract_subject_reduction_proven.
 Print Assumptions native_subject_reduction.
 Print Assumptions native_subject_reduction_steps.
 Print Assumptions native_cumul_dec_certified.
+
+(** The original conditional head-metatheory theorem is now a direct
+    consequence of the proved fundamental lemma and subject reduction. *)
+From VTape Require Import NativeCanonicityFull NativeCanonicity NativeCanonicityShapes Canonicity.
+Theorem native_typed_head_canonicity sf tf M T :
+ HasType (emp_ctx sf tf) M T ->
+ exists N, Steps M N /\ HasType (emp_ctx sf tf) N T /\
+ HeadNormal N /\ NativeCanonicalHead N T.
+Proof.
+ intro HT.
+ destruct (native_canonicity sf tf M T HT) as [N [HS [HN HV]]].
+ assert (HTN : HasType (emp_ctx sf tf) N T) by (eapply native_subject_reduction_steps; eauto).
+ exists N; repeat split; auto.
+ exact (native_closed_head_forms sf tf N T HTN HN).
+Qed.
+Print Assumptions native_typed_head_canonicity.

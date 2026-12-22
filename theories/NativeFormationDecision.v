@@ -284,7 +284,7 @@ Defined.
 Print Assumptions native_formation_univ_dec.
 Print Assumptions native_formation_target_dec.
 
-From VTape Require Import NativeKernelEquivalence NativeSemanticElimination NativeCanonicityProgress.
+From VTape Require Import NativeSemanticElimination NativeCanonicityProgress.
 Definition normal_as_pi (T : tm) : option (Domain*tm) :=
  match T with Node (c::cs) hd =>
    match shape c with Positive _ Pi => option_map (fun d => (d,Node cs hd)) (as_domain c) | _=>None end

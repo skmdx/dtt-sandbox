@@ -78,15 +78,15 @@ Proof.
   apply sat_sem_decl; exact H.
 Qed.
 
-From VTape Require Import NativeKernelEquivalence AlgebraicEncoding AlgebraicEquivalence.
-From VTape Require ScopeSub.
+From VTape Require Import Internal.ReductionTransport Internal.TapeEncoding Internal.EncodingEquivalence.
+From VTape Require Internal.TapeScope.
 Import Encoding.
 
 Lemma native_lift_term_stage_commute M :
   lift Term 1 0 (lift Stage 1 0 M) = lift Stage 1 0 (lift Term 1 0 M).
 Proof.
   assert (E : erase (lift Term 1 0 (lift Stage 1 0 M)) = erase (lift Stage 1 0 (lift Term 1 0 M))).
-  { rewrite !native_lift_erase. apply ScopeSub.lift_comm_axes. discriminate. }
+  { rewrite !native_lift_erase. apply TapeScope.lift_comm_axes. discriminate. }
   apply (f_equal read) in E; now rewrite !read_erase in E.
 Qed.
 

@@ -2,17 +2,17 @@
 From Stdlib Require Import List Arith Bool Lia.
 From VTape Require Import AlgebraicKernel NativeClosureCongruence NativeOpenSubCongruence
  NativeInstantiationAlgebra NativeCanonicityShapes NativeCanonicityProgress
- NativeKernelEquivalence NativeOperationsEquivalence AlgebraicEncoding AlgebraicEquivalence.
+ Internal.ReductionTransport Internal.OperationTransport Internal.TapeEncoding Internal.EncodingEquivalence.
 From VTape Require Import NativeStageWeakening.
-From VTape Require ScopeSub AlgebraicBridge.
+From VTape Require Internal.TapeScope Internal.ReductionBridge.
 Import ListNotations Algebraic Encoding.
 Local Infix "|>>" := prepend (at level 60,right associativity).
 
 Lemma stage_sub_other_depth p d2 d4 M :
  sub_at Stage (stage p) d2 d4 M = sub Stage (stage p) d2 M.
 Proof.
- unfold sub; rewrite !sub_at_reference. unfold AlgebraicBridge.sub_at; cbn [axis_eqb axis_num AlgebraicBridge.axis_num].
- rewrite (ScopeSub.sub_at_2_d4_irrel _ _ d2 d4 0); reflexivity.
+ unfold sub; rewrite !sub_at_reference. unfold ReductionBridge.sub_at; cbn [axis_eqb axis_num ReductionBridge.axis_num].
+ rewrite (TapeScope.sub_at_2_d4_irrel _ _ d2 d4 0); reflexivity.
 Qed.
 Lemma stage_sub_prepend p k c M ys N :
  structuralb (c|>>M)=true ->
@@ -51,7 +51,7 @@ Lemma stage_subst_raw p k M : structuralb M=true ->
  erase (stage_subst p k M)=O.sub 2 (erase (stage p)) k (erase M).
 Proof.
  intro H; pose proof (stage_subst_exact p k M H) as E. rewrite sub_reference in E.
- apply AlgebraicBridge.sub_erase in E as [_ E]; exact E.
+ apply ReductionBridge.sub_erase in E as [_ E]; exact E.
 Qed.
 Lemma stage_subst_lift_cancel p k M : structuralb M=true ->
  stage_subst p k (lift Stage 1 k M)=M.
@@ -65,9 +65,9 @@ Proof.
  assert (E : erase (stage_subst p (S k) (lift Stage 1 0 M))=erase (lift Stage 1 0 (stage_subst p k M))).
  { rewrite stage_subst_raw by now apply lift_structural_native.
    rewrite !native_lift_erase,stage_subst_raw by exact H.
-   cbn [axis_num]. rewrite !ScopeSub.sub_2_eq.
+   cbn [axis_num]. rewrite !TapeScope.sub_2_eq.
    apply structural_equiv in H.
-   symmetry. replace (S k) with (k+1) by lia. apply ScopeSub.lift_sub_at_2_le; auto; lia. }
+   symmetry. replace (S k) with (k+1) by lia. apply TapeScope.lift_sub_at_2_le; auto; lia. }
  apply (f_equal read) in E; now rewrite !read_erase in E.
 Qed.
 Lemma stage_subst_lift_term p k M : structuralb M=true ->
@@ -82,17 +82,17 @@ Lemma stage_subst_beta p k a q M U :
 Proof.
  intros Hq HM E. pose proof (image_structural a q Hq) as Hqs.
  pose proof (checked_some _ _ E) as [_ HU].
- rewrite sub_reference in E |- *; apply AlgebraicBridge.sub_erase in E as [_ E].
- apply AlgebraicBridge.sub_erase; split; [now apply stage_subst_struct|].
+ rewrite sub_reference in E |- *; apply ReductionBridge.sub_erase in E as [_ E].
+ apply ReductionBridge.sub_erase; split; [now apply stage_subst_struct|].
  rewrite !stage_subst_raw by auto. rewrite E.
  apply structural_equiv in HM,Hqs.
  destruct (stage_image_legacy (stage p) (ex_intro _ p eq_refl)) as [mp Hp].
- destruct a; cbn [axis_num AlgebraicBridge.axis_num bump axis_eqb bit].
+ destruct a; cbn [axis_num ReductionBridge.axis_num bump axis_eqb bit].
  - destruct (stage_image_legacy q Hq) as [mq Hq'].
-   pose proof (ScopeSub.sub_at_sub_zero_2_2 _ 1 mp _ 1 mq _ k 0 Hp Hq' HM) as He.
-   rewrite !ScopeSub.sub_2_eq in He. rewrite !ScopeSub.sub_2_eq. replace (k+1) with (S k) by lia. exact He.
- - rewrite Nat.add_0_r. rewrite !ScopeSub.sub_2_eq, !ScopeSub.sub_4_eq.
-   pose proof (ScopeSub.sub_at_sub_zero_2_4 _ 1 mp _ _ k 0 Hp Hqs HM) as He. rewrite ?ScopeSub.sub_2_eq,?ScopeSub.sub_4_eq in He. exact He.
+   pose proof (TapeScope.sub_at_sub_zero_2_2 _ 1 mp _ 1 mq _ k 0 Hp Hq' HM) as He.
+   rewrite !TapeScope.sub_2_eq in He. rewrite !TapeScope.sub_2_eq. replace (k+1) with (S k) by lia. exact He.
+ - rewrite Nat.add_0_r. rewrite !TapeScope.sub_2_eq, !TapeScope.sub_4_eq.
+   pose proof (TapeScope.sub_at_sub_zero_2_4 _ 1 mp _ _ k 0 Hp Hqs HM) as He. rewrite ?TapeScope.sub_2_eq,?TapeScope.sub_4_eq in He. exact He.
 Qed.
 From VTape Require Import NativeSNSubstitution NativeTypingScope.
 Lemma stage_subst_scope_id p k a M fs ls ft lt :

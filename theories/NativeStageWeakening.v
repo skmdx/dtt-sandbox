@@ -3,9 +3,9 @@
 From Stdlib Require Import List Arith Bool Lia.
 From VTape Require Import AlgebraicKernel NativeCanonicityScope NativeCanonicityShapes
   NativeCanonicityProgress NativeTypingScope NativeTypingScopeTransfer NativeStageValuation
-  NativeKernelEquivalence NativeOperationsEquivalence AlgebraicEncoding AlgebraicEquivalence
+  Internal.ReductionTransport Internal.OperationTransport Internal.TapeEncoding Internal.EncodingEquivalence
   NativeTermWeakening.
-From VTape Require ScopeSub Confluence AlgebraicBridge.
+From VTape Require Internal.TapeScope Internal.TapeConfluence Internal.ReductionBridge.
 Import ListNotations Algebraic Encoding.
 Local Infix "|>>" := prepend (at level 60, right associativity).
 
@@ -34,7 +34,7 @@ Proof.
   assert (E : erase (lift Stage 1 0 (lift Stage 1 k t)) =
       erase (lift Stage 1 (S k) (lift Stage 1 0 t))).
   { rewrite !native_lift_erase; cbn [axis_num]. replace (S k) with (k+1) by lia.
-    apply ScopeSub.lift_lift_comm; lia. }
+    apply TapeScope.lift_lift_comm; lia. }
   apply (f_equal read) in E; now rewrite !read_erase in E.
 Qed.
 Lemma stage_lift_comm s k :
@@ -56,7 +56,7 @@ Proof.
   intros H Hk.
   assert (E : erase (lift Stage 1 k t)=erase t).
   { rewrite native_lift_erase; cbn [axis_num].
-    apply (ScopeSub.lift_2_scoped_id (erase t) (sort_num a) fs m ft n 1 k).
+    apply (TapeScope.lift_2_scoped_id (erase t) (sort_num a) fs m ft n 1 k).
     - exact (proj1 (native_scoped_equiv t a (depth4 fs m ft n)) H).
     - exact Hk. }
   apply (f_equal read) in E; now rewrite !read_erase in E.
@@ -85,7 +85,7 @@ Lemma lift_term0_stage_comm k t :
 Proof.
   assert (E : erase (lift Term 1 0 (lift Stage 1 k t)) =
       erase (lift Stage 1 k (lift Term 1 0 t))).
-  { rewrite !native_lift_erase; apply ScopeSub.lift_comm_axes; discriminate. }
+  { rewrite !native_lift_erase; apply TapeScope.lift_comm_axes; discriminate. }
   apply (f_equal read) in E; now rewrite !read_erase in E.
 Qed.
 Lemma lookup_map_stage k L i :
@@ -234,7 +234,7 @@ Proof.
   - replace (k+1) with (S k) by lia. symmetry. exact (native_stage_lift_comm (univ s) k).
   - rewrite Nat.add_0_r.
     assert (E : forall t, lift Stage 0 0 t=t).
-    { intro t. assert (He : erase (lift Stage 0 0 t)=erase t) by (rewrite native_lift_erase; apply ScopeSub.lift_zero).
+    { intro t. assert (He : erase (lift Stage 0 0 t)=erase t) by (rewrite native_lift_erase; apply TapeScope.lift_zero).
       apply (f_equal read) in He; now rewrite !read_erase in He. }
     rewrite !E; reflexivity.
 Qed.
@@ -244,28 +244,27 @@ Lemma lift_stage_sub_legacy a p B U k :
 Proof.
   intros HB HU.
   rewrite sub_reference in HU |- *.
-  apply AlgebraicBridge.sub_erase in HU as [HUw EU].
-  apply AlgebraicBridge.sub_erase; split; [now apply lift_structural_native|].
+  apply ReductionBridge.sub_erase in HU as [HUw EU].
+  apply ReductionBridge.sub_erase; split; [now apply lift_structural_native|].
   rewrite !native_lift_erase, EU; apply structural_equiv in HB.
-  destruct a; cbn [AlgebraicBridge.axis_num axis_num axis_eqb bit].
-  - rewrite !ScopeSub.sub_2_eq. replace (k+1) with (S k) by lia.
-    pose proof (ScopeSub.lift_sub_at_2_ge (erase p) (erase B) HB 1 k 0 0 (Nat.le_0_l _)) as H.
+  destruct a; cbn [ReductionBridge.axis_num axis_num axis_eqb bit].
+  - rewrite !TapeScope.sub_2_eq. replace (k+1) with (S k) by lia.
+    pose proof (TapeScope.lift_sub_at_2_ge (erase p) (erase B) HB 1 k 0 0 (Nat.le_0_l _)) as H.
     now rewrite Nat.sub_0_r in H.
-  - rewrite !ScopeSub.sub_4_eq. rewrite Nat.add_0_r.
-    pose proof (ScopeSub.lift_2_sub_at_4_ge (erase p) (erase B) HB 1 k 0 0 (Nat.le_0_l _)) as H.
+  - rewrite !TapeScope.sub_4_eq. rewrite Nat.add_0_r.
+    pose proof (TapeScope.lift_2_sub_at_4_ge (erase p) (erase B) HB 1 k 0 0 (Nat.le_0_l _)) as H.
     now rewrite Nat.sub_0_r in H.
 Qed.
 
+From VTape Require Import NativeScopeOperations.
 Lemma native_raw_lift_stage k M : raw_wf M -> raw_wf (lift Stage 1 k M).
 Proof.
-  intro H. apply AlgebraicBridge.raw_wf_equiv in H.
-  apply AlgebraicBridge.raw_wf_equiv; rewrite native_lift_erase.
-  apply ScopeSub.wf_raw_lift; [left; reflexivity|exact H].
+ intros [m [n HM]]. exists (m+1),n. now apply native_lift_stage_scope_direct.
 Qed.
 Lemma native_step_lift_stage k M N : Step M N -> Step (lift Stage 1 k M) (lift Stage 1 k N).
 Proof.
   intro H; apply native_step_equiv in H; apply native_step_equiv.
-  rewrite !native_lift_erase; apply Confluence.pstep_lift; auto.
+  rewrite !native_lift_erase; apply TapeConfluence.pstep_lift; auto.
 Qed.
 Lemma native_steps_lift_stage k M N : Steps M N -> Steps (lift Stage 1 k M) (lift Stage 1 k N).
 Proof. induction 1; eauto using steps_refl,steps_next,native_step_lift_stage. Qed.

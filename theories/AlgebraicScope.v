@@ -1,6 +1,6 @@
 (** * Scope algebra independent of the numerical representation.
     Actions are pointwise, so their laws need no functional extensionality. *)
-From Stdlib Require Import Bool Arith Lia ZArith.
+From Stdlib Require Import Bool Arith Lia.
 
 Record ScopeAction (A : Type) := {
   keep : A -> bool;
@@ -128,14 +128,6 @@ Definition binder_axis (b : Binder) : Axis :=
   match b with Stg _ => Stage | Trm => Term end.
 Definition role (s : Shape) : Role :=
   match s with Positive _ r => r | _ => Lambda end.
-Definition limit_flag (s : Shape) : bool :=
-  match s with Positive (Stg l) _ => l | _ => false end.
-Definition charge (s : Shape) (a : Axis) : Z :=
-  match s with
-  | Seal _ => 0%Z
-  | Positive b _ => Z.of_nat (bit (axis_eqb (binder_axis b) a))
-  | Negative b => (- Z.of_nat (bit (axis_eqb b a)))%Z
-  end.
 Definition shape_action (s : Shape) : ScopeAction ScopeAxis :=
   {| keep := match s with Seal m => seal_mask m | _ => fun _ => true end;
      increment := match s with Positive b _ =>

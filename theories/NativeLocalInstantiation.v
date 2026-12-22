@@ -111,8 +111,8 @@ Proof.
       apply IH. exact Hs.
 Qed.
 
-From VTape Require Import NativeKernelEquivalence NativeOperationsEquivalence AlgebraicEquivalence AlgebraicEncoding.
-From VTape Require ScopeSub.
+From VTape Require Import Internal.ReductionTransport Internal.OperationTransport Internal.EncodingEquivalence Internal.TapeEncoding.
+From VTape Require Internal.TapeScope.
 Import Encoding.
 
 Lemma sub_closed_identity a p t :
@@ -121,9 +121,9 @@ Proof.
   intro H. rewrite sub_reference. apply checked_import_exact.
   split; [eapply scoped_structural; exact H|].
   pose proof (proj1 (native_scoped_equiv t Term (depth4 0 0 0 0)) H) as E.
-  destruct a; cbn [AlgebraicBridge.sub AlgebraicBridge.sub_at axis_eqb axis_num].
-  - symmetry. exact (ScopeSub.sub_at_2_scoped_id (erase p) (erase t) 0 0 0 0 0 0 0 E (Nat.le_refl 0)).
-  - symmetry. exact (ScopeSub.sub_at_4_scoped_id (erase p) (erase t) 0 0 0 0 0 0 0 E (Nat.le_refl 0)).
+  destruct a; cbn [ReductionBridge.sub ReductionBridge.sub_at axis_eqb axis_num].
+  - symmetry. exact (TapeScope.sub_at_2_scoped_id (erase p) (erase t) 0 0 0 0 0 0 0 E (Nat.le_refl 0)).
+  - symmetry. exact (TapeScope.sub_at_4_scoped_id (erase p) (erase t) 0 0 0 0 0 0 0 E (Nat.le_refl 0)).
 Qed.
 
 Lemma instantiate_closed_identity a rho t :
@@ -135,7 +135,7 @@ Qed.
 
 Lemma native_lift_zero a k t : lift a 0 k t = t.
 Proof.
-  assert (E : erase (lift a 0 k t) = erase t) by (rewrite native_lift_erase; apply ScopeSub.lift_zero).
+  assert (E : erase (lift a 0 k t) = erase t) by (rewrite native_lift_erase; apply TapeScope.lift_zero).
   apply (f_equal read) in E. now rewrite !read_erase in E.
 Qed.
 
@@ -165,22 +165,15 @@ Proof.
 Qed.
 
 From VTape Require Import Canonicity NativeReducibility.
-From VTape Require Confluence AlgebraicBridge.
+From VTape Require Internal.TapeConfluence Internal.ReductionBridge.
 
+From VTape Require Import NativeScopeOperations.
 Lemma native_sub_preserves_raw a p M N :
   NativeClosed a p -> raw_wf M -> sub a p 0 M = Some N -> raw_wf N.
 Proof.
-  intros HP HM E.
-  apply AlgebraicBridge.raw_wf_equiv in HM.
-  apply (proj2 (AlgebraicBridge.raw_wf_equiv N)).
-  rewrite sub_reference in E; apply AlgebraicBridge.sub_erase in E as [_ E].
-  rewrite E. destruct a; cbn [axis_num].
-  - apply (proj1 (native_scoped_equiv p Stage (depth4 0 0 0 0))) in HP.
-    rewrite ScopeSub.sub_2_eq. eapply ScopeSub.wf_raw_sub_at_2; [exact HP|exact HM].
-  - assert (Hr : raw_wf p).
-    { eapply scoped_to_raw; [|exact HP]. intros []; apply Nat.le_0_l. }
-    apply AlgebraicBridge.raw_wf_equiv in Hr. rewrite ScopeSub.sub_4_eq.
-    now apply ScopeSub.wf_raw_sub_at_4.
+ intros HP HM E. eapply native_raw_sub_direct; [|exact HM|exact E].
+ exists 0,0. eapply scoped_mono_native; [|exact HP].
+ intros [[]|[]]; cbn [depth4]; lia.
 Qed.
 
 Lemma native_sub_step_closed a p M N U V :
@@ -191,16 +184,16 @@ Proof.
   assert (Hpp : Step p p) by (apply (scoped_reflexive_native p a (depth4 0 0 0 0)); [intros []; apply Nat.le_0_l|exact HP]).
   apply native_step_equiv in HS,Hpp. apply native_step_equiv.
   rewrite sub_reference in HU,HV.
-  apply AlgebraicBridge.sub_erase in HU as [_ HU].
-  apply AlgebraicBridge.sub_erase in HV as [_ HV].
+  apply ReductionBridge.sub_erase in HU as [_ HU].
+  apply ReductionBridge.sub_erase in HV as [_ HV].
   rewrite HU,HV. destruct a; cbn [axis_num].
   - assert (Hp' : scoped Stage (depth4 1 0 0 0) p = true).
     { eapply scoped_mono_native; [|exact HP]. intros [[]|[]]; simpl; lia. }
     apply (proj1 (native_scoped_equiv p Stage (depth4 1 0 0 0))) in Hp'.
-    eapply Confluence.pstep_sub_2; [exact Hp'|exact Hpp|exact HS].
+    eapply TapeConfluence.pstep_sub_2; [exact Hp'|exact Hpp|exact HS].
   - assert (Hr : raw_wf p).
     { apply (scoped_to_raw p (depth4 0 0 0 0)); [intros []; apply Nat.le_0_l|exact HP]. }
-    apply AlgebraicBridge.raw_wf_equiv in Hr. eapply Confluence.pstep_sub_4; eauto.
+    apply ReductionBridge.raw_wf_equiv in Hr. eapply TapeConfluence.pstep_sub_4; eauto.
 Qed.
 
 Lemma native_sub_steps_closed a p M N :

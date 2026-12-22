@@ -1,9 +1,9 @@
 (** Closing substitutions and the two local binder axes. *)
 From Stdlib Require Import List Arith Lia Bool.
 From VTape Require Import AlgebraicKernel NativeLocalInstantiation NativeCanonicityProgress
-  NativeCanonicityShapes NativeKernelEquivalence NativeOperationsEquivalence
-  AlgebraicEquivalence AlgebraicEncoding NativeReducibility NativeClosureCongruence.
-From VTape Require ScopeSub AlgebraicBridge.
+  NativeCanonicityShapes Internal.ReductionTransport Internal.OperationTransport
+  Internal.EncodingEquivalence Internal.TapeEncoding NativeReducibility NativeClosureCongruence.
+From VTape Require Internal.TapeScope Internal.ReductionBridge.
 Import ListNotations Algebraic Encoding.
 Local Infix "|>>" := prepend (at level 60, right associativity).
 
@@ -42,8 +42,8 @@ Proof.
   intros H. apply (proj1 (native_scoped_equiv p b (depth4 0 0 0 0))) in H.
   assert (E : erase (lift a k c p) = erase p).
   { rewrite native_lift_erase. destruct a; cbn [axis_num].
-    - exact (ScopeSub.lift_2_scoped_id (erase p) (sort_num b) 0 0 0 0 k c H (Nat.le_0_l _)).
-    - exact (ScopeSub.lift_4_scoped_id (erase p) (sort_num b) 0 0 0 0 k c H (Nat.le_0_l _)). }
+    - exact (TapeScope.lift_2_scoped_id (erase p) (sort_num b) 0 0 0 0 k c H (Nat.le_0_l _)).
+    - exact (TapeScope.lift_4_scoped_id (erase p) (sort_num b) 0 0 0 0 k c H (Nat.le_0_l _)). }
   apply (f_equal read) in E; now rewrite !read_erase in E.
 Qed.
 
@@ -76,7 +76,7 @@ Proof.
         destruct (i <? k); [inversion E; eexists; reflexivity|].
         destruct (i =? k); [destruct z as [[n|v] off']|]; inversion E; eexists; reflexivity.
     + simpl in E. inversion E. eexists; reflexivity.
-  - rewrite sub_reference in E. apply AlgebraicBridge.sub_erase in E; tauto.
+  - rewrite sub_reference in E. apply ReductionBridge.sub_erase in E; tauto.
 Qed.
 
 
@@ -93,18 +93,18 @@ Proof.
   destruct a,b; cbn [axis_num bump axis_eqb bit] in *.
   - pose proof (proj1 (native_scoped_equiv p Stage (depth4 0 0 0 0)) HP) as Hps.
     destruct (stage_image_legacy q HQ) as [m Hqs].
-    pose proof (ScopeSub.sub_at_sub_zero_2_2 _ 0 0 _ 1 m _ k 0 Hps Hqs HM) as E.
-    repeat rewrite ScopeSub.sub_2_eq in E. replace (k+1) with (S k) by lia. repeat rewrite ScopeSub.sub_2_eq. exact E.
+    pose proof (TapeScope.sub_at_sub_zero_2_2 _ 0 0 _ 1 m _ k 0 Hps Hqs HM) as E.
+    repeat rewrite TapeScope.sub_2_eq in E. replace (k+1) with (S k) by lia. repeat rewrite TapeScope.sub_2_eq. exact E.
   - pose proof (proj1 (native_scoped_equiv p Stage (depth4 0 0 0 0)) HP) as Hps.
-    pose proof (ScopeSub.sub_at_sub_zero_2_4 _ 0 0 _ _ k 0 Hps HQw HM) as E.
-    repeat rewrite ScopeSub.sub_2_eq in E. replace (k+0) with k by lia. repeat rewrite ScopeSub.sub_2_eq. exact E.
+    pose proof (TapeScope.sub_at_sub_zero_2_4 _ 0 0 _ _ k 0 Hps HQw HM) as E.
+    repeat rewrite TapeScope.sub_2_eq in E. replace (k+0) with k by lia. repeat rewrite TapeScope.sub_2_eq. exact E.
   - pose proof (proj1 (native_scoped_equiv p Term (depth4 0 0 0 0)) HP) as Hps.
     destruct (stage_image_legacy q HQ) as [m Hqs].
-    pose proof (ScopeSub.sub_at_sub_zero_4_2 _ _ 1 m _ 0 k HPw Hqs HM) as E.
+    pose proof (TapeScope.sub_at_sub_zero_4_2 _ _ 1 m _ 0 k HPw Hqs HM) as E.
     rewrite (ref_sub_term_other_depth (erase p) (erase M) Hps 1 0 k) in E.
-    repeat rewrite ScopeSub.sub_4_eq in E. replace (k+0) with k by lia. repeat rewrite ScopeSub.sub_4_eq. exact E.
-  - pose proof (ScopeSub.sub_at_sub_zero_4_4 _ _ _ 0 k HPw HQw HM) as E.
-    repeat rewrite ScopeSub.sub_4_eq in E. replace (k+1) with (S k) by lia. repeat rewrite ScopeSub.sub_4_eq. exact E.
+    repeat rewrite TapeScope.sub_4_eq in E. replace (k+0) with k by lia. repeat rewrite TapeScope.sub_4_eq. exact E.
+  - pose proof (TapeScope.sub_at_sub_zero_4_4 _ _ _ 0 k HPw HQw HM) as E.
+    repeat rewrite TapeScope.sub_4_eq in E. replace (k+1) with (S k) by lia. repeat rewrite TapeScope.sub_4_eq. exact E.
 Qed.
 
 Lemma native_closed_beta_square a b p q M k :
@@ -124,7 +124,7 @@ Proof.
   rewrite EM1, EQ, EM2. cbn [bind_opt]. rewrite EU,EV.
   assert (E : erase U = erase V).
   { rewrite sub_reference in EM1,EU,EQ,EM2,EV.
-    apply AlgebraicBridge.sub_erase in EM1,EU,EQ,EM2,EV.
+    apply ReductionBridge.sub_erase in EM1,EU,EQ,EM2,EV.
     destruct EM1 as [_ EM1],EU as [_ EU], EQ as [_ EQ], EM2 as [_ EM2], EV as [_ EV].
     rewrite EU,EV,EM1,EQ,EM2.
     exact (legacy_closed_beta_comm a b p q M k HP HQ HM). }
@@ -192,14 +192,14 @@ Qed.
 
 Lemma sub_closed_identity_at a b p q k : NativeClosed b q -> sub a p k q = Some q.
 Proof.
-  intro H. rewrite sub_reference. apply AlgebraicBridge.sub_erase; split.
+  intro H. rewrite sub_reference. apply ReductionBridge.sub_erase; split.
   - eapply scoped_structural; exact H.
   - apply (proj1 (native_scoped_equiv q b (depth4 0 0 0 0))) in H.
-    symmetry. destruct a; cbn [AlgebraicBridge.axis_num].
-    + rewrite ScopeSub.sub_2_eq.
-      exact (ScopeSub.sub_at_2_scoped_id (erase p) (erase q) (sort_num b) 0 0 0 0 k 0 H (Nat.le_0_l _)).
-    + rewrite ScopeSub.sub_4_eq.
-      exact (ScopeSub.sub_at_4_scoped_id (erase p) (erase q) (sort_num b) 0 0 0 0 0 k H (Nat.le_0_l _)).
+    symmetry. destruct a; cbn [ReductionBridge.axis_num].
+    + rewrite TapeScope.sub_2_eq.
+      exact (TapeScope.sub_at_2_scoped_id (erase p) (erase q) (sort_num b) 0 0 0 0 k 0 H (Nat.le_0_l _)).
+    + rewrite TapeScope.sub_4_eq.
+      exact (TapeScope.sub_at_4_scoped_id (erase p) (erase q) (sort_num b) 0 0 0 0 0 k H (Nat.le_0_l _)).
 Qed.
 
 Lemma instantiate_closed_identity_at a b rho k q :
@@ -246,9 +246,9 @@ Qed.
 Lemma native_sub_lift_cancel a p k M :
   structuralb M = true -> sub a p k (lift a 1 k M) = Some M.
 Proof.
-  intro HM. rewrite sub_reference. apply AlgebraicBridge.sub_erase; split; [exact HM|].
+  intro HM. rewrite sub_reference. apply ReductionBridge.sub_erase; split; [exact HM|].
   rewrite native_lift_erase. symmetry.
-  apply ScopeSub.sub_lift_cancel.
+  apply TapeScope.sub_lift_cancel.
   - destruct a; simpl; auto.
   - now apply structural_equiv.
 Qed.
@@ -265,12 +265,12 @@ Proof.
   rewrite EM,EN. simpl.
   assert (E : erase N = erase (lift Term 1 c M')).
   { rewrite sub_reference in EM,EN.
-    apply AlgebraicBridge.sub_erase in EM,EN.
+    apply ReductionBridge.sub_erase in EM,EN.
     destruct EM as [_ EM],EN as [_ EN].
-    rewrite EN,!native_lift_erase,EM; cbn [axis_num AlgebraicBridge.axis_num].
+    rewrite EN,!native_lift_erase,EM; cbn [axis_num ReductionBridge.axis_num].
     destruct (stage_image_legacy p Hp) as [m Hps].
-    symmetry. rewrite !ScopeSub.sub_2_eq.
-    apply (ScopeSub.lift_4_sub_at_2 _ 1 m _ Hps).
+    symmetry. rewrite !TapeScope.sub_2_eq.
+    apply (TapeScope.lift_4_sub_at_2 _ 1 m _ Hps).
     now apply structural_equiv. }
   apply (f_equal read) in E; rewrite !read_erase in E; congruence.
 Qed.

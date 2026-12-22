@@ -1,10 +1,10 @@
 (** * The numerical representation is used solely in the reference adapter. *)
 From Stdlib Require Import List Arith Lia ZArith Bool.
-From VTape Require Import CoreSpec AlgebraicScope AlgebraicSyntax.
+From VTape Require Import Internal.TapeModel AlgebraicScope AlgebraicSyntax.
 Import ListNotations Algebraic.
 Local Infix "|>>" := Algebraic.prepend (at level 60, right associativity).
 Module Encoding.
-Module O := CoreSpec.
+Module O := TapeModel.
 Definition erase_D (x : D) : O.D := O.mkD (d_val x).
 Definition read_D (x : O.D) : D := mkD (O.d_val x).
 Lemma read_erase_D x : read_D (erase_D x) = x.
@@ -40,6 +40,15 @@ Definition read_coord (h : O.Coord) : Coord :=
   | _ => StageCoord Atom (read_stage h)
   end.
 
+(** Auxiliary tags for the internal encoding, not part of the native scope API. *)
+Definition limit_flag (s : Shape) : bool :=
+  match s with Positive (Stg l) _ => l | _ => false end.
+Definition signed_binder_delta (s : Shape) (a : Axis) : Z :=
+  match s with
+  | Seal _ => 0%Z
+  | Positive b _ => Z.of_nat (bit (axis_eqb (binder_axis b) a))
+  | Negative b => (- Z.of_nat (bit (axis_eqb b a)))%Z
+  end.
 Definition role_num (r : Role) : nat := match r with Lambda => 1 | Pi => 2 end.
 Definition erase_header {T} (s : Shape) (xs : list T) : O.Cell T :=
   O.mkCell (role_num (role s))
@@ -47,7 +56,7 @@ Definition erase_header {T} (s : Shape) (xs : list T) : O.Cell T :=
     (bit (keep (shape_action s) (Local Stage)))
     (bit (keep (shape_action s) (Free Term)))
     (bit (keep (shape_action s) (Local Term)))
-    (charge s Stage) (charge s Term) (bit (limit_flag s)) xs.
+    (signed_binder_delta s Stage) (signed_binder_delta s Term) (bit (limit_flag s)) xs.
 Definition read_shape {T} (c : O.Cell T) : Shape :=
   if O.is_seal_b c then
     Seal (if Nat.eqb (O.c_k1 c) 0 then None

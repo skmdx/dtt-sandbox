@@ -2,7 +2,8 @@
     The shape lemmas themselves do not import the reference calculus. *)
 From Stdlib Require Import List.
 From VTape Require Import AlgebraicKernel SurfaceDTT NativeCanonicity NativeCanonicityShapes NativeUniverseCanonicity NativePiInversion SurfaceCanonicity.
-From VTape Require NativeKernelEquivalence NativeTypingScopeTransfer NativeCanonicityProgress AlgebraicEncoding Confluence.
+From VTape Require Internal.ReductionTransport NativeTypingScopeTransfer NativeCanonicityProgress.
+From VTape Require Import NativeReductionScope.
 Import ListNotations Algebraic.
 Local Infix "|>>" := Algebraic.prepend (at level 60, right associativity).
 Module S := SurfaceDTT.Surface.
@@ -11,7 +12,7 @@ Module K := AlgebraicKernel.
 Lemma raw_confluence : RawConfluence.
 Proof.
   intros t u v Ht Hu Hv.
-  destruct (NativeKernelEquivalence.native_confluence t u v Hu Hv
+  destruct (ReductionTransport.native_confluence t u v Hu Hv
     (raw_wf_structural t Ht)) as [w [Huw [Hvw _]]].
   exists w; auto.
 Qed.
@@ -32,21 +33,21 @@ Proof. exact (closed_head_function raw_confluence sf tf M d B). Qed.
 
 Theorem surface_closed_normal_forms M T :
   S.HasType [] M T -> Normal M -> Canonical M.
-Proof. intros HT HN. exact (closed_normal_intro NativeKernelEquivalence.native_confluence [] M T HT eq_refl HN). Qed.
+Proof. intros HT HN. exact (closed_normal_intro ReductionTransport.native_confluence [] M T HT eq_refl HN). Qed.
 
 Theorem surface_closed_universe_forms M i :
   S.HasType [] M (S.TypeAt i) -> Normal M ->
   (exists k, M = S.TypeAt k) \/ (exists A B, M = S.Pi A B).
-Proof. exact (closed_normal_universe NativeKernelEquivalence.native_confluence M i). Qed.
+Proof. exact (closed_normal_universe ReductionTransport.native_confluence M i). Qed.
 
 Theorem surface_closed_function_forms M A B :
   S.HasType [] M (S.Pi A B) -> Normal M ->
   exists D P, M = S.Lam D P.
-Proof. exact (closed_normal_function NativeKernelEquivalence.native_confluence M A B). Qed.
+Proof. exact (closed_normal_function ReductionTransport.native_confluence M A B). Qed.
 
 Theorem surface_closed_head_progress M T :
   S.HasType [] M T -> Canonical M \/ exists N, HeadStep M N /\ S.Parallel 0 M N.
-Proof. exact (closed_typed_head_progress NativeKernelEquivalence.native_confluence M T). Qed.
+Proof. exact (closed_typed_head_progress ReductionTransport.native_confluence M T). Qed.
 
 Theorem native_closed_universe_rank sf tf s t :
   K.HasType (K.emp_ctx sf tf) (univ s) (univ t) ->
@@ -62,13 +63,7 @@ Module TS := NativeTypingScopeTransfer.
 
 Lemma native_step_preserves_scoped M N a x :
   K.Step M N -> K.scoped a x M = true -> K.scoped a x N = true.
-Proof.
-  intros HS Hsc.
-  apply (proj1 (NativeKernelEquivalence.native_scoped_equiv M a x)) in Hsc.
-  apply (proj2 (NativeKernelEquivalence.native_scoped_equiv N a x)).
-  apply NativeKernelEquivalence.native_step_equiv in HS.
-  eapply Confluence.pstep_H_scoped; eauto.
-Qed.
+Proof. intros HS Hsc. exact (native_step_scope_direct M N HS a x Hsc). Qed.
 
 Lemma native_step_preserves_raw M N :
   K.Step M N -> K.raw_wf M -> K.raw_wf N.
@@ -92,39 +87,6 @@ Theorem native_head_eval_sound fuel M N :
   K.raw_wf M -> H.head_eval fuel M = Some N ->
   K.Steps M N /\ K.raw_wf N /\ HeadNormal N.
 Proof. exact (H.head_eval_sound native_step_preserves_raw fuel M N). Qed.
-
-(** Precisely the two outstanding metatheoretic obligations. In particular,
-    the following reduction-to-canonical result is conditional, NOT a proof
-    of general canonicity or normalization. *)
-Definition HeadSubjectReduction :=
-  forall C M T N, K.HasType C M T -> H.HeadStep M N -> K.HasType C N T.
-
-Definition ClosedHeadTermination :=
-  forall sf tf M T, K.HasType (K.emp_ctx sf tf) M T -> Acc H.HeadNext M.
-
-Lemma typed_head_eval (pres : HeadSubjectReduction) fuel C M T N :
-  K.HasType C M T -> H.head_eval fuel M = Some N -> K.HasType C N T.
-Proof.
-  revert C M T N; induction fuel; intros C M T N HT E; simpl in E;
-    destruct (H.head_reduce M) as [u|] eqn:Hr.
-  - discriminate.
-  - now inversion E; subst.
-  - eapply IHfuel; [eapply pres; [exact HT|eapply H.head_reduce_sound; exact Hr]|exact E].
-  - now inversion E; subst.
-Qed.
-
-Theorem native_canonicity_from_head_metatheory
-  (pres : HeadSubjectReduction) (term : ClosedHeadTermination) sf tf M T :
-  K.HasType (K.emp_ctx sf tf) M T ->
-  exists N, K.Steps M N /\ K.HasType (K.emp_ctx sf tf) N T /\
-    HeadNormal N /\ NativeCanonicalHead N T.
-Proof.
-  intro HT. destruct (proj1 (H.head_accessible_iff_evaluates M) (term _ _ _ _ HT)) as [fuel [N E]].
-  pose proof (proj1 (TS.native_typing_raw_wf _ _ _ HT)) as Hraw.
-  destruct (native_head_eval_sound fuel M N Hraw E) as [HS [_ HN]].
-  pose proof (typed_head_eval pres fuel _ _ _ _ HT E) as HTN.
-  exists N; split; [exact HS|split; [exact HTN|split; [exact HN|exact (native_closed_head_forms sf tf N T HTN HN)]]].
-Qed.
 
 Theorem native_no_type_in_type C s :
   ~ K.HasType C (univ s) (univ s).

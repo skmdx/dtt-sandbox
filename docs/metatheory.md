@@ -1,0 +1,107 @@
+# メタ理論と決定手続き
+
+[現行カーネル](unified_tape_syntax.md) の `HasType`、`Step`、`Contract1` について機械検証済みの結果をまとめる。ここで列挙する主要定理は追加公理を要求しない。証明の補助表現を含む全依存モジュールを Rocq のカーネル検査対象とする。
+
+## 簡約・合流性・型保存
+
+- `Canonicity.raw_confluence`: 生構文妥当な項の論理的並列簡約の合流性。変換の推移性、Πの変換時のドメイン・余域の分離、宇宙の変換時のステージ同一性を利用できる。
+- `NativeStrictReduction.contract1_sound` と `parallel_sequentializes`: 真の一縮約から論理的並列簡約への対応（生構文のスコープ条件付き）と、並列簡約の有限真正縮約への逐次化。
+- `NativeSubjectReduction.native_typed_substitution`: 項・ステージの両束縛軸について、適合する引数の代入が型付けを保存する。
+- `native_type_validity_proven`: 型付き項の型は、ある宇宙に属する。
+- `NativeScopeOperations.native_scope_sub_at`: ネイティブセルの構造帰納法によるスコープ保存。両軸の lift・sub のスコープ保存とそこからの型付きスコープ規則は、内部数値表現に依存しない。
+- `NativeReductionScope.native_step_scope_direct`: ネイティブの並列簡約がスコープを保存することも、数値表現へ移送せずに証明している。
+- `native_contract_subject_reduction_proven`、`native_subject_reduction`、`native_subject_reduction_steps`、`native_contract_subject_reduction_steps`: 真の一縮約、並列簡約、および両者の閉包の型保存。自由・局所の項・ステージとシールを全て含む。
+
+型妥当性と型保存の中心となる命題は次の形。
+
+```text
+HasType C M T  ->  exists s, HasType C T (univ s)
+HasType C M T  ->  Step M N  ->  HasType C N T
+HasType C M T  ->  Steps M N ->  HasType C N T
+```
+
+証明は両軸任意カットオフの弱化、文脈変換・埋込、シール射影の整形式性、型付き代入の相互帰納法に基づく。ステージ代入は `StageSlice` による評価の引き戻しを用いる。
+
+## Canonicity
+
+`NativeCanonicityFull.v` の定理は空文脈 `emp_ctx sf tf` を対象とする。
+
+| 定理 | 結果 |
+| --- | --- |
+| `native_canonicity` | 型付き閉項が `Steps` により弱頭正規な値へ到達。値はリテラル宇宙、両軸のΠまたはλ |
+| `NativeSubjectReduction.native_typed_head_canonicity` | 到達した弱頭標準形も元と同じ型を持つ |
+| `native_universe_canonicity` | 宇宙型ならリテラル宇宙またはΠへ到達 |
+| `native_function_canonicity` | Π型なら対応する束縛軸のλへ到達 |
+| `native_universe_rank_canonicity` | リテラル宇宙型から到達するリテラル宇宙のランクは型のランクより厳密に小さい |
+| `native_type0_consistency` | 閉じた最下位宇宙は非可住 |
+
+証明は ω² 上の階層化された reducibility candidates、型の候補の整合性、ステージ意味論、意味環境の射影・拡張と閉代入の fundamental lemma を組み合わせる。弱頭での存在的到達性と、全縮約の終了性は別の主張である。
+
+通常のソース計算についても `SurfaceCanonicityFull.v` で対応する canonicity と `TypeAt 0` の非可住性、および elaboration 後の canonicity を証明している。
+
+## 強正規化と無矛盾性
+
+`NativeSNFull.native_strong_normalization`:
+
+```text
+HasType C M T -> ContractSN M
+```
+
+任意の文脈における型付き項を対象とする。自由・局所の項変数とステージ変数、任意のシール、型注釈内と束縛下の縮約を含む。
+
+`ContractSN M` は `Contract1 M N` の逆向き関係に関する accessibility。反射的な並列簡約そのものではない。開いた reducibility candidates と意味環境を用い、自由ステージを評価する変換が型付けと真正縮約を保存し、強正規化を反映することから一般文脈へ拡張している。`SurfaceStrongFundamental.surface_strong_normalization` により通常のソース計算の強正規化も証明済み。
+
+`NativeSNFull.v` の主な帰結:
+
+- `native_no_infinite_reduction`: 無限の真正縮約列は存在しない。
+- `native_strict_parallel_normalization`: 非反射的な並列簡約も強正規化する。
+- `native_head_eval_terminates` と `native_full_eval_terminates`: 型付き項では決定的な弱頭・全評価器に十分な燃料が存在する。
+- `native_full_normal_form` と `native_unique_full_normal_form`: 全正規形が存在し、一意である。
+
+全評価器 `contract_eval` は一縮約の有限列挙 `contract_successors` から決定的に次を選ぶ。燃料切れの `None` は十分な燃料がまだ与えられていないことを示す。既に強正規化を保証できる入力には `native_normalize_acc` が燃料不要の正規化を提供する。
+
+`NativeConsistency.v` は体系内部の型 `native_false = Π(A : U_1). A` が `U_2` に属しながら空文脈で非可住であることを証明している（`native_false_is_type`、`native_false_uninhabited`、`native_consistent`）。これは最下位宇宙や任意に選んだ基底記号に関する言明だけでなく、体系内部の空型による無矛盾性である。`native_no_false_equality` はその空型での型付き等式も存在しないことを与える。
+
+## 決定可能性：実装・証明済みの正確な範囲
+
+| 項目 | モジュール・入口 | 前提と意味 |
+| --- | --- | --- |
+| ステージ式・宣言の整形式性、順序、所属、区間の非空性 | `NativeStageDecision` の `native_stage_wf_dec`、`native_stage_decl_wf_dec`、`native_stage_le_dec`、`native_stage_lt_dec`、`native_stage_in_dec`、`native_inhabited_dec` | 評価に関する差分論理の量化消去と完全な反映定理。任意の文脈で成立 |
+| 真の縮約の列挙・正規性 | `NativeContractEnumeration.contract_successors_exact`、`contract_normal_dec` | 有限構文から全一縮約を列挙、縮約可能性と正規性を決定 |
+| 変換・累積性 | `NativeConversionDecision.native_typed_conv_dec`、`NativeSubjectReduction.native_cumul_dec_certified` | 型付きであることが分かっている項同士の `Conv` / `Cumul`。正規化と正規形の比較 |
+| 有限導出証明書 | `NativeTypingCertificates` | `WfCtx` / `Check` / `HasType` の証明書検査の健全性・完全性。変換証明書は共通還元先と有限縮約列 |
+| 半決定可能性 | `NativeCertificateEnumeration.native_judgment_semidecidable`、`native_typing_semidecidable` | 有限証明書を網羅的に列挙。正の判断は十分な予算で必ず受理されるが、否定の探索の停止は保証しない |
+| 正規項の型検査 | `NativeFormationDecision.native_raw_normal_check_dec` | 項が `ContractNormal` であり、期待型が何らかの宇宙に属するという証明を持つ場合。期待型自体は非正規でもよい |
+| 正規項・正規期待型の型検査 | `NativeNormalValidityDecision.native_raw_normal_both_dec` | 文脈の `WfCtx` と項・期待型の `ContractNormal` が前提。期待型の妥当性も内部で決定する |
+| ステージ宣言だけの文脈 | `NativeStageContextDecision.native_stage_only_wf_dec` | 自由・局所ステージ、任意のカーソルとパディングを持つ文脈の `WfCtx`。項宣言なし |
+
+正規形の型検査では、型付き正規項が宇宙・Π・λ・変数を頭部とする中立適用の構文に必ず入ることを `typed_normal_encoding` で証明する。構文解析 `parse_normal` はその像上で完全であり、型付き正規項になり得ない構文を排除できる。中立項には `native_neutral_synth` が累積性に関する主型を与え、型注釈を含むλは正規Π型とのドメイン比較と本体検査で扱う。
+
+`NativeFreeContextPop.free_ctx_pop_iff` は混在する自由宣言の文脈整形式性を、最後の宣言を取り除く有限探索に還元する。ただし項・ステージ局所宣言が混在する一般文脈の整形式性の全決定手続きは完成していない。
+
+## 未解決の範囲と現在の基盤
+
+**任意の生構文の `HasType C M T` の全決定手続き（正負とも有限停止）は未証明**。既に型付きと判明した項の正規化は停止するが、型付きかを調べる任意の入力の正規化が停止するとは限らない。また、一回の型付けが存在する場合でも唯一の主型が存在するとは限らない。`NativeSubjectReductionRegression.no_principal_cumulative_type` は `λ(x : U_1). U_0` の二つのΠ型に対する主型の非存在を証明する。Π内部の共変累積性はなく、これは型保存の反例でも決定不能性の証明でもない。
+
+一般型検査へ向けた次の基盤を証明済み:
+
+- `NativeRankSkeleton`: 序数 tier・有限 offset を消去した同じ骨格を持つ生整形式項では強正規化性が同じ。`typed_rank_skeleton_normalization` により型付きの一つのランク割当てから同じ骨格全体の正規化終了性を導ける。
+- `NativeSymbolicDifferenceLogic` / `NativeSymbolicStageDecision`: 記号的ランク・offset を残して評価変数を消去し、具体化と量化消去の一致、および `StageLe` / `StageLt` のパラメータのみの制約への変換を検証。
+- `NativeLinearFeasibility`: 二進桁を読み取る残差遷移と線形不等式の同値性、残差の一様有界性、および有限状態グラフ上の到達可能性判定。
+
+残る課題は、有限個のステージ基底候補と記号的ランクからなる型スキームを完全に生成し、制約付き正規化・型検査へ接続すること、および残る線形式・Boolean 制約全体の充足性判定を構成すること。これらの個別補題は任意の生構文の型検査が既に決定可能であることを意味しない。
+
+`DefEq` には型付きηと合同が含まれる。β・シールによる `Conv` の決定定理をそのまま適用できないため、一般の `DefEq` の決定可能性も未証明である。
+
+## 検証方法
+
+[_CoqProject](../_CoqProject) で列挙されたソースから Rocq のビルドを行う。主要定理の依存公理は `Print Assumptions`、カーネル検査は `rocq check` で確認する。例えば:
+
+```coq
+From VTape Require Import NativeSNFull NativeSubjectReduction NativeNormalValidityDecision.
+Print Assumptions native_strong_normalization.
+Print Assumptions native_subject_reduction.
+Print Assumptions native_raw_normal_both_dec.
+```
+
+[CI ワークフロー](../.github/workflows/rocq-proof-check.yml) が、固定した Rocq 環境でこの検証を実行する。

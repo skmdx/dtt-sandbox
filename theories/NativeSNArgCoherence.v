@@ -1,9 +1,9 @@
 (** Reduction of an open argument preserves the instantiated type. *)
 From Stdlib Require Import List Arith Lia.
 From VTape Require Import AlgebraicKernel NativeStrongNormalization NativeStrictReduction
-  NativeKernelEquivalence NativeOperationsEquivalence NativeCanonicityScope
-  Canonicity AlgebraicEncoding.
-From VTape Require Confluence AlgebraicBridge.
+  Internal.ReductionTransport Internal.OperationTransport NativeCanonicityScope
+  Canonicity Internal.TapeEncoding.
+From VTape Require Internal.TapeConfluence Internal.ReductionBridge.
 Import Algebraic Encoding.
 
 Lemma open_sub_arg_step a p q B U V :
@@ -18,11 +18,11 @@ Proof.
     pose proof (raw_wf_reflexive_native _ HB) as HBstep.
     apply native_step_equiv in HS,HBstep. apply native_step_equiv.
     rewrite sub_reference in HU,HV.
-    apply AlgebraicBridge.sub_erase in HU as [_ HU].
-    apply AlgebraicBridge.sub_erase in HV as [_ HV].
+    apply ReductionBridge.sub_erase in HU as [_ HU].
+    apply ReductionBridge.sub_erase in HV as [_ HV].
     rewrite HU,HV; cbn [axis_num].
-    apply AlgebraicBridge.raw_wf_equiv in Hp.
-    eapply Confluence.pstep_sub_4; eauto.
+    apply ReductionBridge.raw_wf_equiv in Hp.
+    eapply TapeConfluence.pstep_sub_4; eauto.
 Qed.
 Theorem open_sub_arg_conv a p q B U V :
   OpenArg a p -> Contract1 p q -> raw_wf B ->

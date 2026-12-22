@@ -1,4 +1,4 @@
-(** * ScopeSub.v: Scope Preservation and Lifting / Substitution Algebra
+(** * TapeScope.v: Scope Preservation and Lifting / Substitution Algebra
       Verifies Acceptance Criterion 3 (Part 1) of Issue #1 without axioms:
       - Exact classification of [H_coord = 0], [H_cell = 0], and [H_scoped = 0]
       - Scope monotonicity, [lift]/[unlift] algebra, cross-axis commutation
@@ -6,7 +6,7 @@
       - All 4 quadrants of [lift]-[sub] distribution and [sub]-[sub] commutation *)
 
 From Stdlib Require Import List Arith Lia ZArith Bool.
-From VTape Require Export CoreSpec.
+From VTape Require Export Internal.TapeModel.
 Import ListNotations.
 
 (** ** 1. Tape Induction and Arithmetic Helpers *)
@@ -214,7 +214,7 @@ Proof.
     rewrite T1, T2, T3, Hi, T5; reflexivity.
 Qed.
 
-Lemma H_cell_birkhoff {T} (c : Cell T) :
+Lemma cell_mask_constraints {T} (c : Cell T) :
   H_cell c = 0 ->
   (c_k1 c = 0 \/ c_k1 c = 1) /\
   (c_k2 c = 0 \/ c_k2 c = 1) /\
@@ -280,7 +280,7 @@ Lemma H_cell_seal_iff {T} (c : Cell T) :
   H_cell c = 0 ->
   (is_seal_b c = true <-> c_k4 c = 0).
 Proof.
-  intros Hc; destruct (H_cell_birkhoff c Hc) as [_ [_ [_ [Bk4 [_ [_ [_ [_ ES]]]]]]]].
+  intros Hc; destruct (cell_mask_constraints c Hc) as [_ [_ [_ [Bk4 [_ [_ [_ [_ ES]]]]]]]].
   unfold is_seal_b; split.
   - intros Hs; apply andb_true_iff in Hs as [Eds Edt].
     apply Z.eqb_eq in Eds; apply Z.eqb_eq in Edt; rewrite Eds, Edt in ES; lia.
@@ -311,7 +311,7 @@ Lemma H_cell_active_masks {T} (c : Cell T) :
   c_k1 c = 1 /\ c_k2 c = 1 /\ c_k3 c = 1 /\ c_k4 c = 1.
 Proof.
   intros Hc Hns.
-  destruct (H_cell_birkhoff c Hc) as [B1 [B2 [B3 [B4 [L21 [L31 [L42 [L43 _]]]]]]]].
+  destruct (cell_mask_constraints c Hc) as [B1 [B2 [B3 [B4 [L21 [L31 [L42 [L43 _]]]]]]]].
   destruct B4 as [Ek4 | Ek4].
   - apply (proj2 (H_cell_seal_iff c Hc)) in Ek4; congruence.
   - lia.
@@ -333,7 +333,7 @@ Proof.
     unfold is_seal_b in Es; apply andb_true_iff in Es as [E1 E2].
     apply Z.eqb_eq in E1; apply Z.eqb_eq in E2; lia. }
   pose proof (H_cell_active_masks c Hc Hns) as [K1 [K2 [K3 K4]]].
-  destruct (H_cell_birkhoff c Hc) as [_ [_ [_ [_ [_ [_ [_ [_ ES]]]]]]]].
+  destruct (cell_mask_constraints c Hc) as [_ [_ [_ [_ [_ [_ [_ [_ ES]]]]]]]].
   rewrite K4 in ES; simpl in ES.
   apply z_sq_sum_one in ES.
   assert (Hdisp : (c_ds c = (-1)%Z /\ c_dt c = 0%Z) \/ (c_ds c = 0%Z /\ c_dt c = (-1)%Z))
@@ -355,7 +355,7 @@ Lemma H_cell_pos_inv {T} (c : Cell T) :
 Proof.
   intros Hc Hns Hnn.
   pose proof (H_cell_active_masks c Hc Hns) as [K1 [K2 [K3 K4]]].
-  destruct (H_cell_birkhoff c Hc) as [_ [_ [_ [_ [_ [_ [_ [_ ES]]]]]]]].
+  destruct (cell_mask_constraints c Hc) as [_ [_ [_ [_ [_ [_ [_ [_ ES]]]]]]]].
   rewrite K4 in ES; simpl in ES; apply z_sq_sum_one in ES.
   unfold H_cell in Hc.
   assert (Hr0 : sqZ ((Z.of_nat (c_role c) - 1) * (Z.of_nat (c_role c) - 2)) = 0) by lia.
@@ -796,7 +796,7 @@ Proof.
       inversion Hl as [| ? ? Hu Hus]; subst.
       f_equal; [eapply IHu; eauto | exact (IHus Hus)]. }
     rewrite Hmap, with_args_same, cell_mask_2.
-    destruct (H_cell_birkhoff cell Hc) as [_ [Bk2 _]].
+    destruct (cell_mask_constraints cell Hc) as [_ [Bk2 _]].
     destruct Bk2 as [Ek2 | Ek2]; rewrite Ek2; simpl; [reflexivity |].
     f_equal; eapply IHe; [exact He | unfold cell_delta, cell_disp; simpl; lia].
 Qed.
@@ -830,7 +830,7 @@ Proof.
       inversion Hl as [| ? ? Hu Hus]; subst.
       f_equal; [eapply IHu; eauto | exact (IHus Hus)]. }
     rewrite Hmap, with_args_same, cell_mask_4.
-    destruct (H_cell_birkhoff cell Hc) as [_ [_ [_ [Bk4 _]]]].
+    destruct (cell_mask_constraints cell Hc) as [_ [_ [_ [Bk4 _]]]].
     destruct Bk4 as [Ek4 | Ek4]; rewrite Ek4; simpl; [reflexivity |].
     f_equal; eapply IHe; [exact He | unfold cell_delta, cell_disp; simpl; lia].
 Qed.
@@ -886,7 +886,7 @@ Proof.
       inversion Hl as [| ? ? Hu Hus]; subst.
       constructor; [apply IHu; exact Hu | exact (IHus Hus)]. }
     rewrite cell_mask_2.
-    destruct (H_cell_birkhoff cell Hc) as [_ [Bk2 _]].
+    destruct (cell_mask_constraints cell Hc) as [_ [Bk2 _]].
     destruct Bk2 as [Ek2 | Ek2]; rewrite Ek2 in He |- *; simpl in He |- *.
     + lia.
     + replace (m + k + 0 + Z.to_nat (c_ds cell)) with
@@ -941,7 +941,7 @@ Proof.
       inversion Hl as [| ? ? Hu Hus]; subst.
       constructor; [apply IHu; exact Hu | exact (IHus Hus)]. }
     rewrite cell_mask_4.
-    destruct (H_cell_birkhoff cell Hc) as [_ [_ [_ [Bk4 _]]]].
+    destruct (cell_mask_constraints cell Hc) as [_ [_ [_ [Bk4 _]]]].
     destruct Bk4 as [Ek4 | Ek4]; rewrite Ek4 in He |- *; simpl in He |- *.
     + lia.
     + replace (n + k + 0 + Z.to_nat (c_dt cell)) with
@@ -1028,7 +1028,7 @@ Proof.
     { induction IHargs as [|u us IHu Htail IHus]; simpl; [reflexivity |].
       inversion Hl as [| ? ? Hu Hus]; subst; f_equal; [eapply IHu; eauto | exact (IHus Hus)]. }
     rewrite Hmap, with_args_same, cell_mask_2.
-    destruct (H_cell_birkhoff cell Hc) as [_ [Bk2 _]].
+    destruct (cell_mask_constraints cell Hc) as [_ [Bk2 _]].
     destruct Bk2 as [Ek2 | Ek2]; rewrite Ek2; simpl; [reflexivity |].
     f_equal; eapply IHe; [exact He | lia].
 Qed.
@@ -1061,7 +1061,7 @@ Proof.
     { induction IHargs as [|u us IHu Htail IHus]; simpl; [reflexivity |].
       inversion Hl as [| ? ? Hu Hus]; subst; f_equal; [eapply IHu; eauto | exact (IHus Hus)]. }
     rewrite Hmap, with_args_same, cell_mask_4.
-    destruct (H_cell_birkhoff cell Hc) as [_ [_ [_ [Bk4 _]]]].
+    destruct (cell_mask_constraints cell Hc) as [_ [_ [_ [Bk4 _]]]].
     destruct Bk4 as [Ek4 | Ek4]; rewrite Ek4; simpl; [reflexivity |].
     f_equal; eapply IHe; [exact He | lia].
 Qed.
@@ -1179,7 +1179,7 @@ Proof.
       inversion Hl as [| ? ? Hu Hus]; subst.
       constructor; [apply IHu; exact Hu | exact (IHus Hus)]. }
     rewrite cell_mask_4.
-    destruct (H_cell_birkhoff cell Hc) as [Bk1 [Bk2 [Bk3 [Bk4 [L21 [L31 [L42 [L43 _]]]]]]]].
+    destruct (cell_mask_constraints cell Hc) as [Bk1 [Bk2 [Bk3 [Bk4 [L21 [L31 [L42 [L43 _]]]]]]]].
     destruct Bk4 as [Ek4 | Ek4].
     + rewrite Ek4 in He |- *; simpl in He |- *.
       assert (He' : H_scoped 0 (c_k1 cell * l1)
@@ -1272,7 +1272,7 @@ Proof.
       inversion Hl as [| ? ? Hu Hus]; subst.
       constructor; [apply IHu; exact Hu | exact (IHus Hus)]. }
     rewrite cell_mask_2.
-    destruct (H_cell_birkhoff cell Hc) as [Bk1 [Bk2 [_ [_ [L21 _]]]]].
+    destruct (cell_mask_constraints cell Hc) as [Bk1 [Bk2 [_ [_ [L21 _]]]]].
     destruct Bk2 as [Ek2 | Ek2].
     + rewrite Ek2 in He |- *; simpl in He |- *; lia.
     + assert (Ek1 : c_k1 cell = 1) by lia.
@@ -1359,7 +1359,7 @@ Proof.
     { induction IHargs as [|u us IHu Htail IHus]; simpl; [reflexivity |].
       inversion Hargs as [| ? ? Hu Hus]; subst; f_equal; [apply IHu; exact Hu | exact (IHus Hus)]. }
     rewrite Hmap, with_args_same.
-    destruct (H_cell_birkhoff cell Hc) as [_ [_ [_ [Bk4 _]]]].
+    destruct (cell_mask_constraints cell Hc) as [_ [_ [_ [Bk4 _]]]].
     destruct Bk4 as [Ek4 | Ek4]; rewrite Ek4; simpl; [reflexivity |].
     rewrite Nat.add_0_r; f_equal; exact (IHe He _ (d4 + Z.to_nat (c_dt cell))).
 Qed.
@@ -1388,7 +1388,7 @@ Proof.
     { induction IHargs as [|u us IHu Htail IHus]; simpl; [reflexivity |].
       inversion Hargs as [| ? ? Hu Hus]; subst; f_equal; [apply IHu; exact Hu | exact (IHus Hus)]. }
     rewrite Hmap, with_args_same.
-    destruct (H_cell_birkhoff cell Hc) as [_ [Bk2 _]].
+    destruct (cell_mask_constraints cell Hc) as [_ [Bk2 _]].
     destruct Bk2 as [Ek2 | Ek2]; rewrite Ek2; simpl; [reflexivity |].
     rewrite Nat.add_0_r; f_equal; exact (IHe He (d2 + Z.to_nat (c_ds cell)) _).
 Qed.
@@ -1436,7 +1436,7 @@ Proof.
       { induction IHargs as [|u us IHu Htail IHus]; simpl; [reflexivity |].
         inversion Hargs as [| ? ? Hu Hus]; subst; f_equal; [apply IHu; exact Hu | exact (IHus Hus)]. }
       rewrite Hmap, with_args_same.
-      destruct (H_cell_birkhoff cell Hc) as [_ [_ [_ [Bk4 _]]]].
+      destruct (cell_mask_constraints cell Hc) as [_ [_ [_ [Bk4 _]]]].
       destruct Bk4 as [Ek4 | Ek4]; rewrite Ek4; simpl; [reflexivity |].
       rewrite Nat.add_0_r; f_equal.
       replace (S d4 + cell_delta 4 cell) with (S (d4 + Z.to_nat (c_dt cell)))
@@ -1477,7 +1477,7 @@ Proof.
       { induction IHargs as [|u us IHu Htail IHus]; simpl; [reflexivity |].
         inversion Hargs as [| ? ? Hu Hus]; subst; f_equal; [apply IHu; exact Hu | exact (IHus Hus)]. }
       rewrite Hmap, with_args_same.
-      destruct (H_cell_birkhoff cell Hc) as [_ [Bk2 _]].
+      destruct (cell_mask_constraints cell Hc) as [_ [Bk2 _]].
       destruct Bk2 as [Ek2 | Ek2]; rewrite Ek2; simpl; [reflexivity |].
       rewrite Nat.add_0_r; f_equal.
       replace (S d2 + cell_delta 2 cell) with (S (d2 + Z.to_nat (c_ds cell)))
@@ -1545,7 +1545,7 @@ Proof.
     { induction IHargs as [|u us IHu Htail IHus]; simpl; [reflexivity |].
       inversion Hargs as [| ? ? Hu Hus]; subst; f_equal; [apply IHu; auto | exact (IHus Hus)]. }
     rewrite Hmap; f_equal.
-    destruct (H_cell_birkhoff cell Hc) as [_ [Bk2 [_ [Bk4 [L21 [_ [L42 _]]]]]]].
+    destruct (cell_mask_constraints cell Hc) as [_ [Bk2 [_ [Bk4 [L21 [_ [L42 _]]]]]]].
     destruct Bk4 as [Ek4 | Ek4]; rewrite Ek4; simpl; [reflexivity |].
     assert (Ek2 : c_k2 cell = 1) by lia.
     rewrite Ek2; simpl; rewrite !Nat.add_0_r.
@@ -1609,7 +1609,7 @@ Proof.
     { induction IHargs as [|u us IHu Htail IHus]; simpl; [reflexivity |].
       inversion Hargs as [| ? ? Hu Hus]; subst; f_equal; [apply IHu; auto | exact (IHus Hus)]. }
     rewrite Hmap; f_equal.
-    destruct (H_cell_birkhoff cell Hc) as [_ [Bk2 [_ [Bk4 [_ [_ [L42 _]]]]]]].
+    destruct (cell_mask_constraints cell Hc) as [_ [Bk2 [_ [Bk4 [_ [_ [L42 _]]]]]]].
     destruct Bk4 as [Ek4 | Ek4]; rewrite Ek4; simpl; [reflexivity |].
     assert (Ek2 : c_k2 cell = 1) by lia.
     rewrite Ek2; simpl; rewrite !Nat.add_0_r.
@@ -1650,7 +1650,7 @@ Proof.
     { induction IHargs as [|u us IHu Htail IHus]; simpl; [reflexivity |].
       inversion Hargs as [| ? ? Hu Hus]; subst; f_equal; [apply IHu; auto | exact (IHus Hus)]. }
     rewrite Hmap; f_equal.
-    destruct (H_cell_birkhoff cell Hc) as [_ [Bk2 [_ [Bk4 [_ [_ [L42 _]]]]]]].
+    destruct (cell_mask_constraints cell Hc) as [_ [Bk2 [_ [Bk4 [_ [_ [L42 _]]]]]]].
     destruct Bk4 as [Ek4 | Ek4]; rewrite Ek4; simpl.
     + destruct Bk2 as [Ek2 | Ek2]; rewrite Ek2; reflexivity.
     + assert (Ek2 : c_k2 cell = 1) by lia.
@@ -1693,7 +1693,7 @@ Proof.
     { induction IHargs as [|u us IHu Htail IHus]; simpl; [reflexivity |].
       inversion Hargs as [| ? ? Hu Hus]; subst; f_equal; [apply IHu; auto | exact (IHus Hus)]. }
     rewrite Hmap; f_equal.
-    destruct (H_cell_birkhoff cell Hc) as [_ [Bk2 [_ [Bk4 [_ [_ [L42 _]]]]]]].
+    destruct (cell_mask_constraints cell Hc) as [_ [Bk2 [_ [Bk4 [_ [_ [L42 _]]]]]]].
     destruct Bk4 as [Ek4 | Ek4]; rewrite Ek4; simpl.
     + destruct Bk2 as [Ek2 | Ek2]; rewrite Ek2; reflexivity.
     + assert (Ek2 : c_k2 cell = 1) by lia.
@@ -1757,7 +1757,7 @@ Proof.
     { induction IHargs as [|u us IHu Htail IHus]; simpl; [reflexivity |].
       inversion Hargs as [| ? ? Hu Hus]; subst; f_equal; [apply IHu; auto | exact (IHus Hus)]. }
     rewrite Hmap; f_equal.
-    destruct (H_cell_birkhoff cell Hc) as [_ [Bk2 _]].
+    destruct (cell_mask_constraints cell Hc) as [_ [Bk2 _]].
     destruct Bk2 as [Ek2 | Ek2]; rewrite Ek2; simpl; [reflexivity |].
     rewrite !Nat.add_0_r.
     replace (d2 + k + Z.to_nat (c_ds cell)) with (d2 + Z.to_nat (c_ds cell) + k) by lia.
@@ -1818,7 +1818,7 @@ Proof.
     { induction IHargs as [|u us IHu Htail IHus]; simpl; [reflexivity |].
       inversion Hargs as [| ? ? Hu Hus]; subst; f_equal; [apply IHu; auto | exact (IHus Hus)]. }
     rewrite Hmap; f_equal.
-    destruct (H_cell_birkhoff cell Hc) as [_ [Bk2 _]].
+    destruct (cell_mask_constraints cell Hc) as [_ [Bk2 _]].
     destruct Bk2 as [Ek2 | Ek2]; rewrite Ek2; simpl; [reflexivity |].
     rewrite !Nat.add_0_r.
     replace (S c + cell_delta 2 cell) with (S (c + cell_delta 2 cell)) by lia.
@@ -1858,7 +1858,7 @@ Proof.
     { induction IHargs as [|u us IHu Htail IHus]; simpl; [reflexivity |].
       inversion Hargs as [| ? ? Hu Hus]; subst; f_equal; [apply IHu; auto | exact (IHus Hus)]. }
     rewrite Hmap; f_equal.
-    destruct (H_cell_birkhoff cell Hc) as [_ [Bk2 [_ [Bk4 [_ [_ [L42 _]]]]]]].
+    destruct (cell_mask_constraints cell Hc) as [_ [Bk2 [_ [Bk4 [_ [_ [L42 _]]]]]]].
     destruct Bk2 as [Ek2 | Ek2]; rewrite Ek2; simpl.
     + assert (Ek4 : c_k4 cell = 0) by lia.
       rewrite Ek4; reflexivity.
@@ -1967,7 +1967,7 @@ Proof.
     { induction IHargs as [|u us IHu Htail IHus]; simpl; [reflexivity |].
       inversion Hargs as [| ? ? Hu Hus]; subst; f_equal; [apply IHu; auto | exact (IHus Hus)]. }
     rewrite Hmap; f_equal.
-    destruct (H_cell_birkhoff cell Hc) as [_ [Bk2 [_ [Bk4 [_ [_ [L42 _]]]]]]].
+    destruct (cell_mask_constraints cell Hc) as [_ [Bk2 [_ [Bk4 [_ [_ [L42 _]]]]]]].
     destruct Bk4 as [Ek4 | Ek4]; rewrite Ek4; simpl; [reflexivity |].
     assert (Ek2 : c_k2 cell = 1) by lia.
     rewrite Ek2; simpl; rewrite !Nat.add_0_r.
@@ -2046,7 +2046,7 @@ Proof.
     { induction IHargs as [|u us IHu Htail IHus]; simpl; [reflexivity |].
       inversion Hargs as [| ? ? Hu Hus]; subst; f_equal; [apply IHu; auto | exact (IHus Hus)]. }
     rewrite Hmap; f_equal.
-    destruct (H_cell_birkhoff cell Hc) as [_ [Bk2 _]].
+    destruct (cell_mask_constraints cell Hc) as [_ [Bk2 _]].
     destruct Bk2 as [Ek2 | Ek2]; rewrite Ek2; simpl; [reflexivity |].
     rewrite !Nat.add_0_r.
     replace (S d2 + Z.to_nat (c_ds cell)) with (S (d2 + Z.to_nat (c_ds cell))) by lia.
@@ -2099,7 +2099,7 @@ Proof.
     { induction IHargs as [|u us IHu Htail IHus]; simpl; [reflexivity |].
       inversion Hargs as [| ? ? Hu Hus]; subst; f_equal; [apply IHu; auto | exact (IHus Hus)]. }
     rewrite Hmap; f_equal.
-    destruct (H_cell_birkhoff cell Hc) as [_ [Bk2 [_ [Bk4 [_ [_ [L42 _]]]]]]].
+    destruct (cell_mask_constraints cell Hc) as [_ [Bk2 [_ [Bk4 [_ [_ [L42 _]]]]]]].
     destruct Bk4 as [Ek4 | Ek4]; rewrite Ek4; simpl.
     + destruct Bk2 as [Ek2 | Ek2]; rewrite Ek2; reflexivity.
     + assert (Ek2 : c_k2 cell = 1) by lia.
@@ -2153,7 +2153,7 @@ Proof.
     { induction IHargs as [|u us IHu Htail IHus]; simpl; [reflexivity |].
       inversion Hargs as [| ? ? Hu Hus]; subst; f_equal; [apply IHu; auto | exact (IHus Hus)]. }
     rewrite Hmap; f_equal.
-    destruct (H_cell_birkhoff cell Hc) as [_ [Bk2 [_ [Bk4 [_ [_ [L42 _]]]]]]].
+    destruct (cell_mask_constraints cell Hc) as [_ [Bk2 [_ [Bk4 [_ [_ [L42 _]]]]]]].
     destruct Bk2 as [Ek2 | Ek2]; rewrite Ek2; simpl.
     + assert (Ek4 : c_k4 cell = 0) by lia; rewrite Ek4; reflexivity.
     + destruct Bk4 as [Ek4 | Ek4]; rewrite Ek4; simpl; [reflexivity |].

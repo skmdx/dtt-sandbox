@@ -63,3 +63,28 @@ Proof.
 Qed.
 End LambdaInversion.
 
+(** Parsing a domain cell has its exact native representation. *)
+Lemma as_stage_sound t s : as_stage t = Some s -> t = stage s.
+Proof. destruct t as [[|c cs] [[] h|v]]; simpl; intros H; try discriminate; inversion H; reflexivity. Qed.
+Lemma stage_list_sound xs ss :
+  map_opt as_stage xs = Some ss -> map stage ss = xs.
+Proof.
+  revert ss; induction xs as [|x xs IH]; intros ss H; simpl in H.
+  - inversion H; reflexivity.
+  - destruct (as_stage x) as [s|] eqn:E; [|discriminate].
+    simpl in H; destruct (map_opt as_stage xs) as [ls|] eqn:El; [|discriminate].
+    inversion H; subst ss; simpl; rewrite (IH ls eq_refl), <- (as_stage_sound x s E); reflexivity.
+Qed.
+Lemma as_domain_sound c d : as_domain c = Some d ->
+  c = domain_cell (role (shape c)) d.
+Proof.
+  destruct c as [[m|b r|a] xs]; unfold as_domain; cbn [shape args]; try discriminate.
+  destruct b as [lim|].
+  - destruct xs as [|u ls]; [discriminate|].
+    cbn [bind_opt]; destruct (as_stage u) as [s|] eqn:E; [|discriminate].
+    cbn [bind_opt]; destruct (map_opt as_stage ls) as [ss|] eqn:El; [|discriminate].
+    intro H; inversion H; subst d; unfold domain_cell,cell_stage; simpl.
+    rewrite (stage_list_sound ls ss El), <- (as_stage_sound u s E); reflexivity.
+  - destruct xs as [|u [|v vs]]; try discriminate.
+    intro H; inversion H; reflexivity.
+Qed.

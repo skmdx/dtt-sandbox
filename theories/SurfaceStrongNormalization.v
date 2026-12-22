@@ -162,11 +162,11 @@ Proof.
 Qed.
 
 From VTape Require Import SurfaceInstantiation SurfaceCoherence SurfaceElaboration SurfaceReductionReflection
-  NativeKernelEquivalence NativeOperationsEquivalence AlgebraicEncoding.
-From VTape Require AlgebraicBridge Confluence ScopeSub.
+  Internal.ReductionTransport Internal.OperationTransport Internal.TapeEncoding.
+From VTape Require Internal.ReductionBridge Internal.TapeConfluence Internal.TapeScope.
 Module E := Encoding.
 Module K := AlgebraicKernel.
-Module Bridge := AlgebraicBridge.
+Module Bridge := ReductionBridge.
 
 Lemma every_source_scoped t : exists n, S.Scoped n t.
 Proof.
@@ -192,10 +192,10 @@ Lemma erase_elaborate_sub_cut p t k :
   E.erase (elaborate (S.sub p k t)) = E.O.sub_at 4 (E.erase (elaborate p)) 0 k (E.erase (elaborate t)).
 Proof.
   pose proof (elaborate_sub p t k) as H.
-  rewrite NativeOperationsEquivalence.sub_reference in H.
+  rewrite OperationTransport.sub_reference in H.
   apply Bridge.sub_erase in H as [_ H].
   change (E.erase (elaborate (S.sub p k t)) = E.O.sub 4 (E.erase (elaborate p)) k (E.erase (elaborate t))) in H.
-  now rewrite ScopeSub.sub_4_eq in H.
+  now rewrite TapeScope.sub_4_eq in H.
 Qed.
 Theorem parallel_sub_beta n m p q M N k :
   S.Parallel n p q -> S.Parallel m M N ->
@@ -204,10 +204,10 @@ Proof.
   intros HP HM.
   assert (Hw : E.O.wf_raw (E.erase (elaborate p))).
   { apply Bridge.raw_wf_equiv; apply (elab_raw_wf n); exact (S.parallel_source _ _ _ HP). }
-  pose proof (proj1 (NativeKernelEquivalence.native_step_equiv _ _) (elaborate_parallel _ _ _ HP)) as HP'.
-  pose proof (proj1 (NativeKernelEquivalence.native_step_equiv _ _) (elaborate_parallel _ _ _ HM)) as HM'.
-  pose proof (Confluence.pstep_sub_at_4 _ _ Hw HP' _ _ HM' 0 k) as H.
-  rewrite <- !erase_elaborate_sub_cut in H. apply NativeKernelEquivalence.native_step_equiv in H.
+  pose proof (proj1 (ReductionTransport.native_step_equiv _ _) (elaborate_parallel _ _ _ HP)) as HP'.
+  pose proof (proj1 (ReductionTransport.native_step_equiv _ _) (elaborate_parallel _ _ _ HM)) as HM'.
+  pose proof (TapeConfluence.pstep_sub_at_4 _ _ Hw HP' _ _ HM' 0 k) as H.
+  rewrite <- !erase_elaborate_sub_cut in H. apply ReductionTransport.native_step_equiv in H.
   destruct (every_source_scoped (S.sub p k M)) as [n' Hs].
   destruct (elaborate_step_reflect _ _ _ Hs H) as [U [HU E0]].
   apply elaborate_injective in E0; subst U; eauto using parallel_beta_steps.

@@ -86,12 +86,12 @@ Proof.
       eexists; split; [eapply S.pr_beta; eassumption|reflexivity].
 Qed.
 
-From VTape Require Import SurfaceReducibility SurfaceCoherence NativeKernelEquivalence NativeOperationsEquivalence AlgebraicEncoding.
-From VTape Require AlgebraicBridge Confluence ScopeSub.
+From VTape Require Import SurfaceReducibility SurfaceCoherence Internal.ReductionTransport Internal.OperationTransport Internal.TapeEncoding.
+From VTape Require Internal.ReductionBridge Internal.TapeConfluence Internal.TapeScope.
 Module E := Encoding.
-Module B := AlgebraicBridge.
-Module NK := NativeKernelEquivalence.
-Module NO := NativeOperationsEquivalence.
+Module B := ReductionBridge.
+Module NK := ReductionTransport.
+Module NO := OperationTransport.
 
 Theorem elaborate_steps_reflect n s t :
   S.Scoped n s -> K.Steps (elaborate s) t ->
@@ -122,7 +122,7 @@ Proof.
   pose proof (elaborate_sub p t 0) as H.
   rewrite NO.sub_reference in H; apply B.sub_erase in H as [_ H].
   change (E.erase (elaborate (S.sub p 0 t)) = E.O.sub 4 (E.erase (elaborate p)) 0 (E.erase (elaborate t))) in H.
-  rewrite ScopeSub.sub_4_eq in H; exact H.
+  rewrite TapeScope.sub_4_eq in H; exact H.
 Qed.
 Lemma source_parallel_sub_closed p B0 B1 :
   S.Scoped 0 p -> S.Parallel 1 B0 B1 -> S.Parallel 0 (S.sub p 0 B0) (S.sub p 0 B1).
@@ -132,7 +132,7 @@ Proof.
     (apply B.raw_wf_equiv; exact (elab_raw_wf 0 p Hp)).
   pose proof (proj1 (NK.native_step_equiv _ _) (elaborate_parallel 0 p p (S.parallel_refl _ _ Hp))) as Hpp.
   pose proof (proj1 (NK.native_step_equiv _ _) (elaborate_parallel _ _ _ HB)) as HBB.
-  pose proof (Confluence.pstep_sub_at_4 _ _ Hwp Hpp _ _ HBB 0 0) as H.
+  pose proof (TapeConfluence.pstep_sub_at_4 _ _ Hwp Hpp _ _ HBB 0 0) as H.
   rewrite <- !erase_elaborate_sub in H.
   apply NK.native_step_equiv in H.
   assert (Hs : S.Scoped 0 (S.sub p 0 B0)) by

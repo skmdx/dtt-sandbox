@@ -2,8 +2,8 @@
 From Stdlib Require Import List Arith Bool Lia ZArith.
 From VTape Require Import AlgebraicKernel NativeLocalInstantiation NativeOrdinalTower
   NativeReducibility NativeCanonicityScope NativeCanonicityProgress NativeCanonicityShapes
-  NativeOperationsEquivalence NativeKernelEquivalence AlgebraicEncoding AlgebraicEquivalence.
-From VTape Require ScopeSub AlgebraicBridge.
+  Internal.OperationTransport Internal.ReductionTransport Internal.TapeEncoding Internal.EncodingEquivalence.
+From VTape Require Internal.TapeScope Internal.ReductionBridge.
 Import ListNotations Algebraic Encoding.
 Local Infix "|>>" := Algebraic.prepend (at level 60, right associativity).
 
@@ -12,15 +12,15 @@ Lemma ref_sub_term_other_depth p t :
   forall x y k, O.sub_at 4 p x k t = O.sub_at 4 p y k t.
 Proof.
   intro Hp.
-  induction t as [hd|c M IHargs IHM] using ScopeSub.tm_tape_ind; intros x y k.
+  induction t as [hd|c M IHargs IHM] using TapeScope.tm_tape_ind; intros x y k.
   - cbn [O.sub_at Nat.eqb]. destruct (Nat.eqb (O.co_axis hd) 4); [|reflexivity].
     destruct (Z.ltb (O.co_index hd) (Z.of_nat k)); [reflexivity|].
     destruct (Z.eqb (O.co_index hd) (Z.of_nat k)); [|reflexivity].
     assert (HL : O.H_scoped 0 0 0 0 k (O.lift 4 k 0 p) = 0).
-    { apply (ScopeSub.H_scoped_lift_4 p 0 0 0 0 0 k 0 Hp). }
-    rewrite (ScopeSub.lift_2_scoped_id _ 0 0 0 0 k x 0 HL (Nat.le_refl 0)).
-    rewrite (ScopeSub.lift_2_scoped_id _ 0 0 0 0 k y 0 HL (Nat.le_refl 0)). reflexivity.
-  - rewrite !ScopeSub.sub_at_prepend.
+    { apply (TapeScope.H_scoped_lift_4 p 0 0 0 0 0 k 0 Hp). }
+    rewrite (TapeScope.lift_2_scoped_id _ 0 0 0 0 k x 0 HL (Nat.le_refl 0)).
+    rewrite (TapeScope.lift_2_scoped_id _ 0 0 0 0 k y 0 HL (Nat.le_refl 0)). reflexivity.
+  - rewrite !TapeScope.sub_at_prepend.
     assert (E : map (O.sub_at 4 p x k) (O.c_args c) =
       map (O.sub_at 4 p y k) (O.c_args c)).
     { induction IHargs as [|u us Hu Hus IH]; simpl; [reflexivity|f_equal; auto]. }
@@ -34,10 +34,10 @@ Lemma native_sub_at_other_depth a p d2 d4 :
     sub a p (match a with Stage => d2 | Term => d4 end) t.
 Proof.
   intros Hp t. unfold sub. rewrite !sub_at_reference.
-  unfold AlgebraicBridge.sub_at.
+  unfold ReductionBridge.sub_at.
   destruct a.
-  - cbn [axis_eqb axis_num AlgebraicBridge.axis_num]. rewrite (ScopeSub.sub_at_2_d4_irrel _ _ d2 d4 0). reflexivity.
-  - cbn [axis_eqb axis_num AlgebraicBridge.axis_num].
+  - cbn [axis_eqb axis_num ReductionBridge.axis_num]. rewrite (TapeScope.sub_at_2_d4_irrel _ _ d2 d4 0). reflexivity.
+  - cbn [axis_eqb axis_num ReductionBridge.axis_num].
     assert (H : O.H_scoped 0 0 0 0 0 (erase p) = 0)
       by exact (proj1 (native_scoped_equiv p Term (depth4 0 0 0 0)) Hp).
     rewrite (ref_sub_term_other_depth (erase p) (erase t) H d2 0 d4). reflexivity.

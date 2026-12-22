@@ -575,9 +575,9 @@ Qed.
 
 (** Open semantic substitutions preserve the same raw conversion and scope
     laws as the closed semantics, allowing inert term neutrals. *)
-From VTape Require Import NativeCanonicityProgress NativeTypingScopeTransfer NativeKernelEquivalence NativeOperationsEquivalence
-  AlgebraicEncoding AlgebraicEquivalence NativeLocalInstantiation NativeReducibility.
-From VTape Require ScopeSub Confluence AlgebraicBridge.
+From VTape Require Import NativeCanonicityProgress NativeTypingScopeTransfer Internal.ReductionTransport Internal.OperationTransport
+  Internal.TapeEncoding Internal.EncodingEquivalence NativeLocalInstantiation NativeReducibility.
+From VTape Require Internal.TapeScope Internal.TapeConfluence Internal.ReductionBridge.
 Import Encoding.
 
 Lemma open_stage_literal p : OpenArg Stage p -> exists i, p=stage (literal_stage i).
@@ -608,19 +608,13 @@ Proof.
     intros [[]|[]]; vm_compute; lia.
 Qed.
 
+From VTape Require Import NativeScopeOperations.
 Lemma open_sub_preserves_raw a p M N :
   OpenArg a p -> raw_wf M -> sub a p 0 M = Some N -> raw_wf N.
 Proof.
-  intros HP HM E.
-  apply AlgebraicBridge.raw_wf_equiv in HM.
-  apply (proj2 (AlgebraicBridge.raw_wf_equiv N)).
-  rewrite sub_reference in E; apply AlgebraicBridge.sub_erase in E as [_ E].
-  rewrite E. destruct a; cbn [axis_num].
-  - pose proof (open_stage_legacy p HP) as Hp.
-    rewrite ScopeSub.sub_2_eq. eapply ScopeSub.wf_raw_sub_at_2; [exact Hp|exact HM].
-  - pose proof (open_term_raw p HP) as Hr.
-    apply AlgebraicBridge.raw_wf_equiv in Hr. rewrite ScopeSub.sub_4_eq.
-    now apply ScopeSub.wf_raw_sub_at_4.
+ intros HP HM E. eapply native_raw_sub_direct; [|exact HM|exact E].
+ exists 0,0. eapply scoped_mono_native; [|exact HP].
+ intros [[]|[]]; cbn [open_depth depth4]; lia.
 Qed.
 
 Lemma open_sub_step a p M N U V :
@@ -631,12 +625,12 @@ Proof.
   assert (Hpp : Step p p) by (apply (scoped_reflexive_native p a open_depth); [intros []; simpl; lia|exact HP]).
   apply native_step_equiv in HS,Hpp. apply native_step_equiv.
   rewrite sub_reference in HU,HV.
-  apply AlgebraicBridge.sub_erase in HU as [_ HU].
-  apply AlgebraicBridge.sub_erase in HV as [_ HV].
+  apply ReductionBridge.sub_erase in HU as [_ HU].
+  apply ReductionBridge.sub_erase in HV as [_ HV].
   rewrite HU,HV. destruct a; cbn [axis_num].
-  - eapply Confluence.pstep_sub_2; [exact (open_stage_legacy p HP)|exact Hpp|exact HS].
+  - eapply TapeConfluence.pstep_sub_2; [exact (open_stage_legacy p HP)|exact Hpp|exact HS].
   - pose proof (open_term_raw p HP) as Hr.
-    apply AlgebraicBridge.raw_wf_equiv in Hr. eapply Confluence.pstep_sub_4; eauto.
+    apply ReductionBridge.raw_wf_equiv in Hr. eapply TapeConfluence.pstep_sub_4; eauto.
 Qed.
 
 Lemma open_sub_steps a p M N :
