@@ -178,8 +178,7 @@ Lemma splice_coord_assoc hd hd_p hd_q :
 Proof.
   intros H; unfold splice_coord; simpl.
   f_equal; [| lia].
-  destruct (co_sort hd) as [|[|s1]]; destruct (co_sort hd_p) as [|s2]; simpl; try lia.
-  destruct H as [H | H]; [contradiction | discriminate].
+  destruct (co_sort hd) as [|[|s1]]; destruct (co_sort hd_p) as [|s2]; simpl in *; repeat rewrite Nat.add_0_r; lia.
 Qed.
 
 Lemma H_coord_splice hd hd_p :
@@ -207,7 +206,12 @@ Proof.
     assert (T5 : sqZ (Z.of_nat s' * (Z.of_nat s' - 1) *
                       Z.of_nat (co_offset hd_p + co_offset hd)) = 0)
       by (apply sqZ_eq_0; destruct Hs' as [-> | ->]; reflexivity).
-    lia.
+    change (sqZ (Z.of_nat s' * (Z.of_nat s' - 1) * (Z.of_nat s' - 2)) +
+            sqZ (Z.of_nat s' * (Z.of_nat s' - 1) * (Z.of_nat (co_axis hd_p) - 3) * (Z.of_nat (co_axis hd_p) - 4)) +
+            sqZ ((Z.of_nat s' - 2) * Z.of_nat (co_axis hd_p) * (Z.of_nat (co_axis hd_p) - 1) * (Z.of_nat (co_axis hd_p) - 2)) +
+            sqZ ((Z.of_nat (co_axis hd_p) - 1) * (Z.of_nat (co_axis hd_p) - 3) * Z.of_nat (Z.to_nat (- co_index hd_p))) +
+            sqZ (Z.of_nat s' * (Z.of_nat s' - 1) * Z.of_nat (co_offset hd_p + co_offset hd)) = 0).
+    rewrite T1, T2, T3, Hi, T5; reflexivity.
 Qed.
 
 Lemma H_cell_birkhoff {T} (c : Cell T) :
@@ -242,7 +246,7 @@ Proof.
   assert (L43 : c_k4 c <= c_k3 c) by lia.
   assert (EK : (Z.of_nat (c_k1 c) * Z.of_nat (c_k2 c) *
                 Z.of_nat (c_k3 c) * Z.of_nat (c_k4 c) = Z.of_nat (c_k4 c))%Z).
-  { destruct Bk4 as [-> | ->]; [lia |].
+  { destruct Bk4 as [E4 | E4]; rewrite E4; [lia |].
     assert (c_k2 c = 1 /\ c_k3 c = 1 /\ c_k1 c = 1) as [-> [-> ->]] by lia; reflexivity. }
   repeat split; try assumption; lia.
 Qed.
@@ -262,17 +266,14 @@ Lemma z_sq_sum_one a b :
   (a = 1%Z /\ b = 0%Z) \/ (a = (-1)%Z /\ b = 0%Z) \/
   (a = 0%Z /\ b = 1%Z) \/ (a = 0%Z /\ b = (-1)%Z).
 Proof.
-  assert (Hb_nn : (0 <= b * b)%Z) by apply Z.square_nonneg.
-  destruct a as [|pa|pa].
-  - simpl; destruct b as [|pb|pb]; [lia | |];
-      destruct pb as [q|q|]; simpl; intros H;
-      try (pose proof (Pos2Z.is_pos (q * q)); lia); auto.
-  - destruct pa as [q|q|]; simpl; intros H;
-      try (pose proof (Pos2Z.is_pos (q * q)); lia).
-    assert (Zb : (b * b = 0)%Z) by lia; apply Z.mul_eq_0 in Zb; lia.
-  - destruct pa as [q|q|]; simpl; intros H;
-      try (pose proof (Pos2Z.is_pos (q * q)); lia).
-    assert (Zb : (b * b = 0)%Z) by lia; apply Z.mul_eq_0 in Zb; lia.
+  intros H.
+  assert (Ha : (0 <= a * a)%Z) by apply Z.square_nonneg.
+  assert (Hb : (0 <= b * b)%Z) by apply Z.square_nonneg.
+  assert (Ba : (-1 <= a <= 1)%Z) by nia.
+  assert (Bb : (-1 <= b <= 1)%Z) by nia.
+  assert (a = (-1)%Z \/ a = 0%Z \/ a = 1%Z) as [-> | [-> | ->]] by lia;
+    assert (b = (-1)%Z \/ b = 0%Z \/ b = 1%Z) as [-> | [-> | ->]] by lia;
+    simpl in H; try discriminate; tauto.
 Qed.
 
 Lemma H_cell_seal_iff {T} (c : Cell T) :
@@ -295,10 +296,10 @@ Proof.
   pose proof (proj1 (H_cell_seal_iff c Hc) Hs) as Ek4.
   unfold is_seal_b in Hs; apply andb_true_iff in Hs as [Eds Edt].
   apply Z.eqb_eq in Eds; apply Z.eqb_eq in Edt.
-  unfold H_cell in Hc; rewrite Eds, Edt, Ek4 in Hc; simpl in Hc.
-  assert (Hr : sqZ ((1 - 0) * (Z.of_nat (c_role c) - 1)) = 0) by lia.
+  unfold H_cell in Hc; rewrite Eds, Edt, Ek4 in Hc.
+  assert (Hr : sqZ ((1 - (0 + 0)) * (Z.of_nat (c_role c) - 1)) = 0) by lia.
   assert (Hl : sqZ (Z.of_nat (c_lim c) * (0 - 1)) = 0) by lia.
-  assert (Ha : sqZ ((1 - 0) * Z.of_nat (length (c_args c))) = 0) by lia.
+  assert (Ha : sqZ ((1 - (0 * 0 + 0 * 0)) * Z.of_nat (length (c_args c))) = 0) by lia.
   apply sqZ_eq_0 in Hr; apply sqZ_eq_0 in Hl; apply sqZ_eq_0 in Ha.
   assert (c_role c = 1 /\ c_lim c = 0 /\ length (c_args c) = 0) as [Er [El Ea]] by lia.
   destruct (c_args c) as [|? ?]; [| simpl in Ea; discriminate].
@@ -414,7 +415,7 @@ Lemma H_scoped_prepend l1 m l3 n c e :
   H_scoped 0 (c_k1 c * l1) (c_k2 c * m + Z.to_nat (c_ds c))
              (c_k3 c * l3) (c_k4 c * n + Z.to_nat (c_dt c)) e.
 Proof.
-  destruct e as [cs hd]; cbn [prepend_cell H_scoped length].
+  destruct e as [cs hd]; cbn [prepend_cell H_scoped length Nat.sub Nat.mul Nat.add].
   match goal with
   | |- H_cell c + ?gl + ?gc = _ =>
       assert (E : gl = H_scoped_list (Z.to_nat (c_ds c * c_ds c)) l1 m l3 n (c_args c))
@@ -463,7 +464,9 @@ Lemma H_scoped_mono t :
 Proof.
   induction t as [hd | c e IHargs IHe] using tm_tape_ind;
     intros sigma l1 m l3 n l1' m' l3' n' Hl1 Hm Hl3 Hn H.
-  - cbn [H_scoped length] in H |- *; unfold H_bound in H |- *; lia.
+  - assert (HB : H_bound l1' m' l3' n' hd <= H_bound l1 m l3 n hd).
+    { unfold H_bound; repeat apply Nat.add_le_mono; apply Nat.mul_le_mono_l; lia. }
+    cbn [H_scoped length] in H |- *; lia.
   - destruct sigma as [|sig].
     + rewrite H_scoped_prepend in H |- *.
       assert (Hc : H_cell c = 0) by lia.
@@ -471,8 +474,8 @@ Proof.
       assert (He : H_scoped 0 (c_k1 c * l1) (c_k2 c * m + Z.to_nat (c_ds c))
                               (c_k3 c * l3) (c_k4 c * n + Z.to_nat (c_dt c)) e = 0) by lia.
       assert (Hlist' : H_scoped_list (Z.to_nat (c_ds c * c_ds c)) l1' m' l3' n' (c_args c) = 0).
-      { apply H_scoped_list_iff; apply H_scoped_list_iff in Hlist.
-        induction IHargs as [|u us IHu IHus]; [constructor |].
+      { apply H_scoped_list_iff; apply H_scoped_list_iff in Hlist; clear H.
+        induction IHargs as [|u us IHu Htail IHus]; [constructor |].
         inversion Hlist as [| ? ? Hu Hus]; subst.
         constructor; [eapply IHu; eauto | exact (IHus Hus)]. }
       assert (He' : H_scoped 0 (c_k1 c * l1') (c_k2 c * m' + Z.to_nat (c_ds c))
@@ -527,9 +530,9 @@ Proof.
       assert (Hl : H_scoped_list (Z.to_nat (c_ds c * c_ds c)) l1 m l3 n (c_args c) = 0) by lia.
       assert (He : H_scoped 0 (c_k1 c * l1) (c_k2 c * m + Z.to_nat (c_ds c))
                               (c_k3 c * l3) (c_k4 c * n + Z.to_nat (c_dt c)) e = 0) by lia.
-      apply H_scoped_list_iff in Hl.
+      apply H_scoped_list_iff in Hl; clear H.
       split; [exact Hc | split; [| eapply IHe; exact He]].
-      induction IHargs as [|u us IHu IHus]; [constructor |].
+      induction IHargs as [|u us IHu Htail IHus]; [constructor |].
       inversion Hl as [| ? ? Hu Hus]; subst.
       constructor; [eapply IHu; exact Hu | exact (IHus Hus)].
     + destruct e as [cs hd]; cbn [prepend_cell H_scoped length] in H; lia.
@@ -610,10 +613,10 @@ Proof.
       * apply Z.leb_le in Ele.
         assert (Hlt : Z.ltb (co_index hd + 1) (Z.of_nat c) = false) by (apply Z.ltb_ge; lia).
         assert (Heq : Z.eqb (co_index hd + 1) (Z.of_nat c) = false) by (apply Z.eqb_neq; lia).
-        rewrite Hlt, Heq; destruct hd; simpl in *; repeat f_equal; lia.
+        cbn [co_index co_sort co_axis co_offset]; rewrite Hlt, Heq; destruct hd; simpl in *; repeat f_equal; lia.
       * apply Z.leb_gt in Ele.
         assert (Hlt : Z.ltb (co_index hd) (Z.of_nat c) = true) by (apply Z.ltb_lt; lia).
-        rewrite Hlt; reflexivity.
+        cbn [Nat.eqb]; rewrite Hlt; reflexivity.
     + cbn [unlift]; rewrite Eax; reflexivity.
   - rewrite lift_prepend, unlift_prepend; simpl.
     assert (Hlist :
@@ -626,7 +629,7 @@ Proof.
              | _, _ => None
              end
          end) (map (lift ax 1 c) (c_args cell)) = Some (c_args cell)).
-    { induction IHargs as [|u us IHu IHus]; simpl; [reflexivity |].
+    { induction IHargs as [|u us IHu Htail IHus]; simpl; [reflexivity |].
       rewrite (IHu ax c), IHus; reflexivity. }
     rewrite Hlist, with_args_with_args, with_args_same, cell_mask_with_args, cell_delta_with_args.
     destruct (Nat.eqb (cell_mask ax cell) 0); [reflexivity |].
@@ -641,21 +644,21 @@ Proof.
   induction t as [hd | cell e IHargs IHe] using tm_tape_ind;
     intros ax k1 k2 c1 c2 Hle1 Hle2.
   - cbn [lift]; destruct (Nat.eqb (co_axis hd) ax) eqn:Eax; simpl.
-    + destruct (Z.leb (Z.of_nat c1) (co_index hd)) eqn:Ele1; cbn [lift]; rewrite Eax; simpl.
+    + destruct (Z.leb (Z.of_nat c1) (co_index hd)) eqn:Ele1; cbn [lift co_axis co_sort co_index co_offset]; try rewrite Eax; simpl.
       * apply Z.leb_le in Ele1.
         assert (Ele2 : Z.leb (Z.of_nat c2) (co_index hd + Z.of_nat k1) = true)
           by (apply Z.leb_le; lia).
-        rewrite Ele2; repeat f_equal; lia.
+        rewrite Ele2; f_equal; f_equal; lia.
       * apply Z.leb_gt in Ele1.
         assert (Ele2 : Z.leb (Z.of_nat c2) (co_index hd) = false)
           by (apply Z.leb_gt; lia).
         rewrite Ele2; reflexivity.
-    + cbn [lift]; rewrite Eax; reflexivity.
+    + cbn [lift co_axis co_sort co_index co_offset]; try rewrite Eax; reflexivity.
   - rewrite !lift_prepend; simpl.
     rewrite with_args_with_args, cell_mask_with_args, cell_delta_with_args, map_map.
     assert (Hargs : map (fun x => lift ax k2 c2 (lift ax k1 c1 x)) (c_args cell) =
                     map (lift ax (k1 + k2) c1) (c_args cell)).
-    { induction IHargs as [|u us IHu IHus]; simpl; [reflexivity |].
+    { induction IHargs as [|u us IHu Htail IHus]; simpl; [reflexivity |].
       f_equal; [apply IHu; lia | exact IHus]. }
     rewrite Hargs; f_equal.
     destruct (Nat.eqb (cell_mask ax cell) 0); [reflexivity | apply IHe; lia].
@@ -672,11 +675,11 @@ Proof.
   - cbn [lift]; destruct (Nat.eqb (co_axis hd) ax) eqn:Eax; simpl.
     + destruct (Z.leb (Z.of_nat c1) (co_index hd)) eqn:E1;
         destruct (Z.leb (Z.of_nat c2) (co_index hd)) eqn:E2;
-        cbn [lift]; rewrite Eax; simpl.
+        cbn [lift co_axis co_sort co_index co_offset]; try rewrite Eax; simpl.
       * apply Z.leb_le in E1; apply Z.leb_le in E2.
         assert (E3 : Z.leb (Z.of_nat c2) (co_index hd + Z.of_nat k1) = true) by (apply Z.leb_le; lia).
         assert (E4 : Z.leb (Z.of_nat (c1 + k2)) (co_index hd + Z.of_nat k2) = true) by (apply Z.leb_le; lia).
-        rewrite E3, E4; repeat f_equal; lia.
+        rewrite E3, E4; f_equal; f_equal; lia.
       * apply Z.leb_le in E1; apply Z.leb_gt in E2; lia.
       * apply Z.leb_gt in E1; apply Z.leb_le in E2.
         assert (E3 : Z.leb (Z.of_nat c2) (co_index hd) = true) by (apply Z.leb_le; lia).
@@ -686,12 +689,12 @@ Proof.
         assert (E3 : Z.leb (Z.of_nat c2) (co_index hd) = false) by (apply Z.leb_gt; lia).
         assert (E4 : Z.leb (Z.of_nat (c1 + k2)) (co_index hd) = false) by (apply Z.leb_gt; lia).
         rewrite E3, E4; reflexivity.
-    + cbn [lift]; rewrite Eax; reflexivity.
+    + cbn [lift co_axis co_sort co_index co_offset]; try rewrite Eax; reflexivity.
   - rewrite !lift_prepend; simpl.
     rewrite !with_args_with_args, !cell_mask_with_args, !cell_delta_with_args, !map_map.
     assert (Hargs : map (fun x => lift ax k2 c2 (lift ax k1 c1 x)) (c_args cell) =
                     map (fun x => lift ax k1 (c1 + k2) (lift ax k2 c2 x)) (c_args cell)).
-    { induction IHargs as [|u us IHu IHus]; simpl; [reflexivity |].
+    { induction IHargs as [|u us IHu Htail IHus]; simpl; [reflexivity |].
       f_equal; [apply IHu; lia | exact IHus]. }
     rewrite Hargs; f_equal.
     destruct (Nat.eqb (cell_mask ax cell) 0); [reflexivity |].
@@ -712,16 +715,16 @@ Proof.
     destruct (Nat.eqb (co_axis hd) ax2) eqn:E2;
       destruct (Nat.eqb (co_axis hd) ax1) eqn:E1; simpl.
     + apply Nat.eqb_eq in E1; apply Nat.eqb_eq in E2; congruence.
-    + destruct (Z.leb (Z.of_nat c2) (co_index hd)); cbn [lift];
-        rewrite E1, E2; reflexivity.
-    + destruct (Z.leb (Z.of_nat c1) (co_index hd)); cbn [lift];
-        rewrite E1, E2; reflexivity.
-    + cbn [lift]; rewrite E1, E2; reflexivity.
+    + destruct (Z.leb (Z.of_nat c2) (co_index hd)); cbn [lift co_axis co_sort co_index co_offset];
+        try rewrite E1; try rewrite E2; reflexivity.
+    + destruct (Z.leb (Z.of_nat c1) (co_index hd)); cbn [lift co_axis co_sort co_index co_offset];
+        try rewrite E1; try rewrite E2; reflexivity.
+    + cbn [lift co_axis co_sort co_index co_offset]; try rewrite E1; try rewrite E2; reflexivity.
   - rewrite !lift_prepend; simpl.
     rewrite !with_args_with_args, !cell_mask_with_args, !cell_delta_with_args, !map_map.
     assert (Hargs : map (fun x => lift ax1 k1 c1 (lift ax2 k2 c2 x)) (c_args cell) =
                     map (fun x => lift ax2 k2 c2 (lift ax1 k1 c1 x)) (c_args cell)).
-    { induction IHargs as [|u us IHu IHus]; simpl; [reflexivity | f_equal; auto]. }
+    { induction IHargs as [|u us IHu Htail IHus]; simpl; [reflexivity | f_equal; auto]. }
     rewrite Hargs; f_equal.
     destruct (Nat.eqb (cell_mask ax2 cell) 0);
       destruct (Nat.eqb (cell_mask ax1 cell) 0); auto.
@@ -731,7 +734,7 @@ Lemma lift_splice ax k c hd p :
   lift ax k c (splice_tm hd p) = splice_tm hd (lift ax k c p).
 Proof.
   revert c; destruct p as [cs hd_p]; induction cs as [|cell rest IH]; intros c.
-  - cbn [splice_tm lift splice_coord].
+  - cbn [splice_tm lift splice_coord co_axis co_index co_sort co_offset].
     destruct (andb (Nat.eqb (co_axis hd_p) ax) (Z.leb (Z.of_nat c) (co_index hd_p)));
       reflexivity.
   - change (Node (cell :: rest) hd_p) with (cell |> Node rest hd_p).
@@ -758,7 +761,7 @@ Proof.
     rewrite lift_prepend; apply wf_struct_prepend.
     split; [rewrite H_cell_with_args by apply length_map; exact Hc |].
     split.
-    + simpl; induction IHargs as [|u us IHu IHus]; [constructor |].
+    + simpl; induction IHargs as [|u us IHu Htail IHus]; [constructor |].
       inversion Hargs as [| ? ? Hu Hus]; subst; simpl.
       constructor; [apply IHu; assumption | exact (IHus Hus)].
     + destruct (Nat.eqb (cell_mask ax cell) 0); [exact He | apply IHe; assumption].
@@ -787,9 +790,9 @@ Proof.
     assert (Hl : H_scoped_list (Z.to_nat (c_ds cell * c_ds cell)) l1 m l3 n (c_args cell) = 0) by lia.
     assert (He : H_scoped 0 (c_k1 cell * l1) (c_k2 cell * m + Z.to_nat (c_ds cell))
                             (c_k3 cell * l3) (c_k4 cell * n + Z.to_nat (c_dt cell)) e = 0) by lia.
-    apply H_scoped_list_iff in Hl.
+    apply H_scoped_list_iff in Hl; try clear H; try clear Ht.
     assert (Hmap : map (lift 2 k c) (c_args cell) = c_args cell).
-    { induction IHargs as [|u us IHu IHus]; simpl; [reflexivity |].
+    { induction IHargs as [|u us IHu Htail IHus]; simpl; [reflexivity |].
       inversion Hl as [| ? ? Hu Hus]; subst.
       f_equal; [eapply IHu; eauto | exact (IHus Hus)]. }
     rewrite Hmap, with_args_same, cell_mask_2.
@@ -821,9 +824,9 @@ Proof.
     assert (Hl : H_scoped_list (Z.to_nat (c_ds cell * c_ds cell)) l1 m l3 n (c_args cell) = 0) by lia.
     assert (He : H_scoped 0 (c_k1 cell * l1) (c_k2 cell * m + Z.to_nat (c_ds cell))
                             (c_k3 cell * l3) (c_k4 cell * n + Z.to_nat (c_dt cell)) e = 0) by lia.
-    apply H_scoped_list_iff in Hl.
+    apply H_scoped_list_iff in Hl; try clear H; try clear Ht.
     assert (Hmap : map (lift 4 k c) (c_args cell) = c_args cell).
-    { induction IHargs as [|u us IHu IHus]; simpl; [reflexivity |].
+    { induction IHargs as [|u us IHu Htail IHus]; simpl; [reflexivity |].
       inversion Hl as [| ? ? Hu Hus]; subst.
       f_equal; [eapply IHu; eauto | exact (IHus Hus)]. }
     rewrite Hmap, with_args_same, cell_mask_4.
@@ -846,21 +849,29 @@ Theorem H_scoped_lift_2 t :
 Proof.
   induction t as [hd | cell e IHargs IHe] using tm_tape_ind;
     intros sigma l1 m l3 n k c H.
-  - cbn [H_scoped length] in H |- *; cbn [lift].
-    destruct (Nat.eqb (co_axis hd) 2) eqn:Eax; simpl.
+  - cbn [lift].
+    destruct (Nat.eqb (co_axis hd) 2) eqn:Eax; cbn [andb].
     + apply Nat.eqb_eq in Eax.
       destruct (Z.leb (Z.of_nat c) (co_index hd)) eqn:Ele.
       * apply Z.leb_le in Ele.
+        cbn [H_scoped length] in H.
         assert (Hc : H_coord hd = 0) by lia.
         assert (Hb : H_bound l1 m l3 n hd = 0) by lia.
-        assert (Hc' : H_coord (mkCoord (co_sort hd) (co_axis hd)
-                                       (co_index hd + Z.of_nat k) (co_offset hd)) = 0)
-          by (apply H_coord_set_index; [exact Hc | auto | lia]).
-        unfold H_bound in Hb |- *; simpl; rewrite Eax in Hb |- *; simpl in Hb |- *.
-        assert (Hnn : (0 <= co_index hd)%Z) by (apply H_coord_even_nonneg; auto).
-        lia.
-      * unfold H_bound in H |- *; lia.
-    + unfold H_bound in H |- *; lia.
+        set (hd' := mkCoord (co_sort hd) (co_axis hd)
+                            (co_index hd + Z.of_nat k) (co_offset hd)).
+        assert (Hc' : H_coord hd' = 0)
+          by (unfold hd'; apply H_coord_set_index; [exact Hc | auto | lia]).
+        assert (Hnn : (0 <= co_index hd)%Z) by lia.
+        assert (Hb' : H_bound l1 (m + k) l3 n hd' = 0).
+        { unfold H_bound in Hb |- *; unfold hd'; cbn [co_axis co_index].
+          rewrite Eax in Hb |- *; simpl in Hb |- *.
+          rewrite Z2Nat.inj_add by lia; rewrite Nat2Z.id; lia. }
+        change (sigma - 1 + sigma * 0 +
+                  (H_coord hd' + H_bound l1 (m + k) l3 n hd' +
+                  (1 - sigma) * (1 - co_sort hd) + sigma * co_sort hd) = 0).
+        assert (Hc'' : H_coord hd' = 0) by exact Hc'; rewrite Hc'', Hb'; lia.
+      * eapply (H_scoped_mono (Node [] hd) sigma l1 m l3 n); try lia; exact H.
+    + eapply (H_scoped_mono (Node [] hd) sigma l1 m l3 n); try lia; exact H.
   - destruct sigma as [|sig]; [| destruct e; cbn [prepend_cell H_scoped length] in H; lia].
     rewrite H_scoped_prepend in H; rewrite lift_prepend, H_scoped_prepend; simpl.
     assert (Hc : H_cell cell = 0) by lia.
@@ -870,8 +881,8 @@ Proof.
     rewrite H_cell_with_args by apply length_map.
     assert (Hl' : H_scoped_list (Z.to_nat (c_ds cell * c_ds cell)) l1 (m + k) l3 n
                                 (map (lift 2 k c) (c_args cell)) = 0).
-    { apply H_scoped_list_iff; apply H_scoped_list_iff in Hl.
-      induction IHargs as [|u us IHu IHus]; simpl; [constructor |].
+    { apply H_scoped_list_iff; apply H_scoped_list_iff in Hl; try clear H; try clear Ht.
+      induction IHargs as [|u us IHu Htail IHus]; simpl; [constructor |].
       inversion Hl as [| ? ? Hu Hus]; subst.
       constructor; [apply IHu; exact Hu | exact (IHus Hus)]. }
     rewrite cell_mask_2.
@@ -893,21 +904,29 @@ Theorem H_scoped_lift_4 t :
 Proof.
   induction t as [hd | cell e IHargs IHe] using tm_tape_ind;
     intros sigma l1 m l3 n k c H.
-  - cbn [H_scoped length] in H |- *; cbn [lift].
-    destruct (Nat.eqb (co_axis hd) 4) eqn:Eax; simpl.
+  - cbn [lift].
+    destruct (Nat.eqb (co_axis hd) 4) eqn:Eax; cbn [andb].
     + apply Nat.eqb_eq in Eax.
       destruct (Z.leb (Z.of_nat c) (co_index hd)) eqn:Ele.
       * apply Z.leb_le in Ele.
+        cbn [H_scoped length] in H.
         assert (Hc : H_coord hd = 0) by lia.
         assert (Hb : H_bound l1 m l3 n hd = 0) by lia.
-        assert (Hc' : H_coord (mkCoord (co_sort hd) (co_axis hd)
-                                       (co_index hd + Z.of_nat k) (co_offset hd)) = 0)
-          by (apply H_coord_set_index; [exact Hc | auto | lia]).
-        unfold H_bound in Hb |- *; simpl; rewrite Eax in Hb |- *; simpl in Hb |- *.
-        assert (Hnn : (0 <= co_index hd)%Z) by (apply H_coord_even_nonneg; auto).
-        lia.
-      * unfold H_bound in H |- *; lia.
-    + unfold H_bound in H |- *; lia.
+        set (hd' := mkCoord (co_sort hd) (co_axis hd)
+                            (co_index hd + Z.of_nat k) (co_offset hd)).
+        assert (Hc' : H_coord hd' = 0)
+          by (unfold hd'; apply H_coord_set_index; [exact Hc | auto | lia]).
+        assert (Hnn : (0 <= co_index hd)%Z) by lia.
+        assert (Hb' : H_bound l1 m l3 (n + k) hd' = 0).
+        { unfold H_bound in Hb |- *; unfold hd'; cbn [co_axis co_index].
+          rewrite Eax in Hb |- *; simpl in Hb |- *.
+          rewrite Z2Nat.inj_add by lia; rewrite Nat2Z.id; lia. }
+        change (sigma - 1 + sigma * 0 +
+                  (H_coord hd' + H_bound l1 m l3 (n + k) hd' +
+                  (1 - sigma) * (1 - co_sort hd) + sigma * co_sort hd) = 0).
+        assert (Hc'' : H_coord hd' = 0) by exact Hc'; rewrite Hc'', Hb'; lia.
+      * eapply (H_scoped_mono (Node [] hd) sigma l1 m l3 n); try lia; exact H.
+    + eapply (H_scoped_mono (Node [] hd) sigma l1 m l3 n); try lia; exact H.
   - destruct sigma as [|sig]; [| destruct e; cbn [prepend_cell H_scoped length] in H; lia].
     rewrite H_scoped_prepend in H; rewrite lift_prepend, H_scoped_prepend; simpl.
     assert (Hc : H_cell cell = 0) by lia.
@@ -917,8 +936,8 @@ Proof.
     rewrite H_cell_with_args by apply length_map.
     assert (Hl' : H_scoped_list (Z.to_nat (c_ds cell * c_ds cell)) l1 m l3 (n + k)
                                 (map (lift 4 k c) (c_args cell)) = 0).
-    { apply H_scoped_list_iff; apply H_scoped_list_iff in Hl.
-      induction IHargs as [|u us IHu IHus]; simpl; [constructor |].
+    { apply H_scoped_list_iff; apply H_scoped_list_iff in Hl; try clear H; try clear Ht.
+      induction IHargs as [|u us IHu Htail IHus]; simpl; [constructor |].
       inversion Hl as [| ? ? Hu Hus]; subst.
       constructor; [apply IHu; exact Hu | exact (IHus Hus)]. }
     rewrite cell_mask_4.
@@ -964,10 +983,10 @@ Proof.
 Qed.
 
 Lemma sub_2_eq p c t : sub 2 p c t = sub_at 2 p c 0 t.
-Proof. unfold sub, eq_nat_ind; simpl; rewrite Nat.sub_0_r, Nat.mul_1_l; reflexivity. Qed.
+Proof. unfold sub, eq_nat_ind; simpl; rewrite Nat.add_0_r; reflexivity. Qed.
 
 Lemma sub_4_eq p c t : sub 4 p c t = sub_at 4 p 0 c t.
-Proof. unfold sub, eq_nat_ind; simpl; rewrite Nat.sub_0_r, Nat.mul_1_l; reflexivity. Qed.
+Proof. unfold sub, eq_nat_ind; simpl; rewrite Nat.add_0_r; reflexivity. Qed.
 
 Lemma sub_at_2_d4_irrel p t :
   forall d2 d4 d4', sub_at 2 p d2 d4 t = sub_at 2 p d2 d4' t.
@@ -977,7 +996,7 @@ Proof.
   - rewrite !sub_at_prepend.
     assert (Hmap : map (sub_at 2 p d2 d4) (c_args cell) =
                    map (sub_at 2 p d2 d4') (c_args cell)).
-    { induction IHargs as [|u us IHu IHus]; simpl; [reflexivity | f_equal; auto]. }
+    { induction IHargs as [|u us IHu Htail IHus]; simpl; [reflexivity | f_equal; auto]. }
     rewrite Hmap; f_equal; destruct (Nat.eqb (cell_mask 2 cell) 0); [reflexivity | apply IHe].
 Qed.
 
@@ -997,16 +1016,16 @@ Proof.
     assert (Hnn : (0 <= co_index hd)%Z) by (apply H_coord_even_nonneg; auto).
     unfold H_bound in Hb; rewrite Eax in Hb; simpl in Hb.
     assert (Hlt : Z.ltb (co_index hd) (Z.of_nat d2) = true) by (apply Z.ltb_lt; lia).
-    rewrite Hlt; reflexivity.
+    cbn [Nat.eqb]; rewrite Hlt; reflexivity.
   - destruct sigma as [|sig]; [| destruct e; cbn [prepend_cell H_scoped length] in H; lia].
     rewrite H_scoped_prepend in H; rewrite sub_at_prepend.
     assert (Hc : H_cell cell = 0) by lia.
     assert (Hl : H_scoped_list (Z.to_nat (c_ds cell * c_ds cell)) l1 m l3 n (c_args cell) = 0) by lia.
     assert (He : H_scoped 0 (c_k1 cell * l1) (c_k2 cell * m + Z.to_nat (c_ds cell))
                             (c_k3 cell * l3) (c_k4 cell * n + Z.to_nat (c_dt cell)) e = 0) by lia.
-    apply H_scoped_list_iff in Hl.
+    apply H_scoped_list_iff in Hl; try clear H; try clear Ht.
     assert (Hmap : map (sub_at 2 p d2 d4) (c_args cell) = c_args cell).
-    { induction IHargs as [|u us IHu IHus]; simpl; [reflexivity |].
+    { induction IHargs as [|u us IHu Htail IHus]; simpl; [reflexivity |].
       inversion Hl as [| ? ? Hu Hus]; subst; f_equal; [eapply IHu; eauto | exact (IHus Hus)]. }
     rewrite Hmap, with_args_same, cell_mask_2.
     destruct (H_cell_birkhoff cell Hc) as [_ [Bk2 _]].
@@ -1030,16 +1049,16 @@ Proof.
     assert (Hnn : (0 <= co_index hd)%Z) by (apply H_coord_even_nonneg; auto).
     unfold H_bound in Hb; rewrite Eax in Hb; simpl in Hb.
     assert (Hlt : Z.ltb (co_index hd) (Z.of_nat d4) = true) by (apply Z.ltb_lt; lia).
-    rewrite Hlt; reflexivity.
+    cbn [Nat.eqb]; rewrite Hlt; reflexivity.
   - destruct sigma as [|sig]; [| destruct e; cbn [prepend_cell H_scoped length] in H; lia].
     rewrite H_scoped_prepend in H; rewrite sub_at_prepend.
     assert (Hc : H_cell cell = 0) by lia.
     assert (Hl : H_scoped_list (Z.to_nat (c_ds cell * c_ds cell)) l1 m l3 n (c_args cell) = 0) by lia.
     assert (He : H_scoped 0 (c_k1 cell * l1) (c_k2 cell * m + Z.to_nat (c_ds cell))
                             (c_k3 cell * l3) (c_k4 cell * n + Z.to_nat (c_dt cell)) e = 0) by lia.
-    apply H_scoped_list_iff in Hl.
+    apply H_scoped_list_iff in Hl; try clear H; try clear Ht.
     assert (Hmap : map (sub_at 4 p d2 d4) (c_args cell) = c_args cell).
-    { induction IHargs as [|u us IHu IHus]; simpl; [reflexivity |].
+    { induction IHargs as [|u us IHu Htail IHus]; simpl; [reflexivity |].
       inversion Hl as [| ? ? Hu Hus]; subst; f_equal; [eapply IHu; eauto | exact (IHus Hus)]. }
     rewrite Hmap, with_args_same, cell_mask_4.
     destruct (H_cell_birkhoff cell Hc) as [_ [_ [_ [Bk4 _]]]].
@@ -1062,7 +1081,7 @@ Proof.
     intros d2 d4.
   - cbn [wf_struct sub_at] in Hwt |- *.
     destruct (Nat.eqb (co_axis hd) 4) eqn:Eax; [| exact Hwt].
-    apply Nat.eqb_eq in Eax.
+    apply Nat.eqb_eq in Eax; cbn [Nat.eqb].
     destruct (Z.ltb (co_index hd) (Z.of_nat d4)) eqn:Elt; [exact Hwt |].
     destruct (Z.eqb (co_index hd) (Z.of_nat d4)) eqn:Eeq.
     + rewrite splice_tm_axis4_id by assumption.
@@ -1073,7 +1092,7 @@ Proof.
     rewrite sub_at_prepend; apply wf_struct_prepend.
     split; [rewrite H_cell_with_args by apply length_map; exact Hc |].
     split.
-    + simpl; induction IHargs as [|u us IHu IHus]; [constructor |].
+    + simpl; induction IHargs as [|u us IHu Htail IHus]; [constructor |].
       inversion Hargs as [| ? ? Hu Hus]; subst; simpl.
       constructor; [apply IHu; exact Hu | exact (IHus Hus)].
     + destruct (Nat.eqb (cell_mask 4 cell) 0); [exact He | apply IHe; exact He].
@@ -1087,7 +1106,7 @@ Proof.
     intros d2 d4.
   - cbn [wf_struct sub_at] in Hwt |- *.
     destruct (Nat.eqb (co_axis hd) 2) eqn:Eax; [| exact Hwt].
-    apply Nat.eqb_eq in Eax.
+    apply Nat.eqb_eq in Eax; cbn [Nat.eqb].
     destruct (Z.ltb (co_index hd) (Z.of_nat d2)) eqn:Elt; [exact Hwt |].
     destruct (Z.eqb (co_index hd) (Z.of_nat d2)) eqn:Eeq.
     + pose proof (H_scoped_lift_2 _ _ _ _ _ _ d2 0 Hp) as Hp'.
@@ -1100,7 +1119,7 @@ Proof.
     rewrite sub_at_prepend; apply wf_struct_prepend.
     split; [rewrite H_cell_with_args by apply length_map; exact Hc |].
     split.
-    + simpl; induction IHargs as [|u us IHu IHus]; [constructor |].
+    + simpl; induction IHargs as [|u us IHu Htail IHus]; [constructor |].
       inversion Hargs as [| ? ? Hu Hus]; subst; simpl.
       constructor; [apply IHu; exact Hu | exact (IHus Hus)].
     + destruct (Nat.eqb (cell_mask 2 cell) 0); [exact He | apply IHe; exact He].
@@ -1119,14 +1138,14 @@ Proof.
     assert (Hc : H_coord hd = 0) by lia.
     assert (Hb : H_bound l1 mt l3 nt hd = 0) by lia.
     destruct (Nat.eqb (co_axis hd) 4) eqn:Eax.
-    + apply Nat.eqb_eq in Eax.
+    + apply Nat.eqb_eq in Eax; cbn [Nat.eqb].
       assert (Hnn : (0 <= co_index hd)%Z) by (apply H_coord_even_nonneg; auto).
       destruct (H_coord_axis4_inv hd Hc Eax) as [Es Eo].
       assert (Esig : sigma = 0) by (rewrite Es in Ht; lia).
       subst sigma.
       destruct (Z.ltb (co_index hd) (Z.of_nat d4)) eqn:Elt.
       * apply Z.ltb_lt in Elt; cbn [H_scoped length]; unfold H_bound in Hb |- *;
-          rewrite Eax in Hb |- *; simpl in Hb |- *; lia.
+          rewrite Eax in Hb |- *; simpl in Hb |- *; rewrite Es, Hc; cbn; lia.
       * destruct (Z.eqb (co_index hd) (Z.of_nat d4)) eqn:Eeq.
         -- rewrite splice_tm_axis4_id by assumption.
            pose proof (H_scoped_lift_2 _ _ _ _ _ _ d2 0
@@ -1137,8 +1156,14 @@ Proof.
            assert (Hc' : H_coord (mkCoord (co_sort hd) (co_axis hd)
                                           (co_index hd - 1) (co_offset hd)) = 0)
              by (apply H_coord_set_index; [exact Hc | auto | lia]).
-           unfold H_bound in Hb |- *; simpl; rewrite Eax in Hb |- *; simpl in Hb |- *; lia.
-    + cbn [H_scoped length]; unfold H_bound in Hb |- *; lia.
+           unfold H_bound in Hb |- *; simpl; rewrite Eax in Hb |- *; simpl in Hb |- *.
+           rewrite Eax in Hc'; rewrite Hc', Es; cbn; rewrite Z2Nat.inj_sub by lia; lia.
+    + assert (E4 : eq_nat_ind 4 (co_axis hd) = 0)
+        by (apply eq_nat_ind_neq; apply Nat.eqb_neq in Eax; congruence).
+      assert (HB : H_bound l1 (Nat.max mt (mp+d2)) l3 (Nat.max (nt-1) (np+d4)) hd <=
+                   H_bound l1 mt l3 nt hd).
+      { unfold H_bound; rewrite E4; cbn [Nat.mul]; repeat apply Nat.add_le_mono; try apply Nat.mul_le_mono_l; lia. }
+      cbn [H_scoped length]; lia.
   - destruct sigma as [|sig]; [| destruct e; cbn [prepend_cell H_scoped length] in Ht; lia].
     rewrite H_scoped_prepend in Ht; rewrite sub_at_prepend, H_scoped_prepend; simpl.
     assert (Hc : H_cell cell = 0) by lia.
@@ -1149,8 +1174,8 @@ Proof.
     assert (Hl' : H_scoped_list (Z.to_nat (c_ds cell * c_ds cell))
                                 l1 (Nat.max mt (mp + d2)) l3 (Nat.max (nt - 1) (np + d4))
                                 (map (sub_at 4 p d2 d4) (c_args cell)) = 0).
-    { apply H_scoped_list_iff; apply H_scoped_list_iff in Hl.
-      induction IHargs as [|u us IHu IHus]; simpl; [constructor |].
+    { apply H_scoped_list_iff; apply H_scoped_list_iff in Hl; try clear H; try clear Ht.
+      induction IHargs as [|u us IHu Htail IHus]; simpl; [constructor |].
       inversion Hl as [| ? ? Hu Hus]; subst.
       constructor; [apply IHu; exact Hu | exact (IHus Hus)]. }
     rewrite cell_mask_4.
@@ -1160,8 +1185,7 @@ Proof.
       assert (He' : H_scoped 0 (c_k1 cell * l1)
                                (c_k2 cell * Nat.max mt (mp + d2) + Z.to_nat (c_ds cell))
                                (c_k3 cell * l3) (Z.to_nat (c_dt cell)) e = 0).
-      { eapply H_scoped_mono; [| | | | exact He]; try lia.
-        apply Nat.add_le_mono_r, Nat.mul_le_mono_l; lia. }
+      { eapply H_scoped_mono; [| | | | exact He]; lia. }
       lia.
     + assert (c_k1 cell = 1 /\ c_k2 cell = 1 /\ c_k3 cell = 1) as [Ek1 [Ek2 Ek3]] by lia.
       rewrite Ek1, Ek2, Ek3, Ek4 in He |- *; simpl in He |- *.
@@ -1173,7 +1197,7 @@ Proof.
                                (sub_at 4 p (d2 + Z.to_nat (c_ds cell))
                                            (d4 + Z.to_nat (c_dt cell)) e) = 0).
       { eapply H_scoped_mono; [| | | | exact He_sub]; lia. }
-      lia.
+      repeat rewrite Nat.add_0_r; rewrite Hc, Hl', He'; reflexivity.
 Qed.
 
 Theorem H_scoped_sub_at_2 p l1 mp :
@@ -1189,11 +1213,13 @@ Proof.
     assert (Hc : H_coord hd = 0) by lia.
     assert (Hb : H_bound l1 mt l3 nt hd = 0) by lia.
     destruct (Nat.eqb (co_axis hd) 2) eqn:Eax.
-    + apply Nat.eqb_eq in Eax.
+    + apply Nat.eqb_eq in Eax; cbn [Nat.eqb].
       assert (Hnn : (0 <= co_index hd)%Z) by (apply H_coord_even_nonneg; auto).
       destruct (Z.ltb (co_index hd) (Z.of_nat d2)) eqn:Elt.
-      * apply Z.ltb_lt in Elt; cbn [H_scoped length]; unfold H_bound in Hb |- *;
-          rewrite Eax in Hb |- *; simpl in Hb |- *; lia.
+      * apply Z.ltb_lt in Elt.
+        assert (Hb' : H_bound l1 (Nat.max (mt-1) (mp+d2)) l3 nt hd = 0)
+          by (unfold H_bound in Hb |- *; rewrite Eax in Hb |- *; simpl in Hb |- *; lia).
+        cbn [H_scoped length]; rewrite Hb'; lia.
       * destruct (Z.eqb (co_index hd) (Z.of_nat d2)) eqn:Eeq.
         -- pose proof (H_scoped_lift_2 _ _ _ _ _ _ d2 0 Hp) as Hp'.
            destruct (H_scoped_stage_inv 1 l1 (mp + d2) 0 0 _ eq_refl Hp')
@@ -1205,18 +1231,32 @@ Proof.
            assert (Hc_sp : H_coord (splice_coord hd hd_p) = 0)
              by (apply H_coord_splice; auto).
            assert (Hb_sp : H_bound l1 (Nat.max (mt - 1) (mp + d2)) l3 nt (splice_coord hd hd_p) = 0).
-           { unfold H_bound, splice_coord in Hbp |- *; simpl in Hbp |- *.
-             assert (E3 : eq_nat_ind 3 (co_axis hd_p) = 0) by (apply eq_nat_ind_neq; lia).
+           { assert (E3 : eq_nat_ind 3 (co_axis hd_p) = 0) by (apply eq_nat_ind_neq; lia).
              assert (E4 : eq_nat_ind 4 (co_axis hd_p) = 0) by (apply eq_nat_ind_neq; lia).
-             rewrite E3, E4 in *; lia. }
+             assert (Hle : H_bound l1 (Nat.max (mt - 1) (mp+d2)) l3 nt (splice_coord hd hd_p) <=
+                           H_bound l1 (mp+d2) 0 0 hd_p).
+             { unfold H_bound, splice_coord; cbn [co_axis co_index]; rewrite E3, E4.
+               cbn [Nat.mul]; repeat apply Nat.add_le_mono; try apply Nat.mul_le_mono_l; lia. }
+             lia. }
            rewrite Es_sp; lia.
         -- apply Z.ltb_ge in Elt; apply Z.eqb_neq in Eeq.
            cbn [H_scoped length].
            assert (Hc' : H_coord (mkCoord (co_sort hd) (co_axis hd)
                                           (co_index hd - 1) (co_offset hd)) = 0)
              by (apply H_coord_set_index; [exact Hc | auto | lia]).
-           unfold H_bound in Hb |- *; simpl; rewrite Eax in Hb |- *; simpl in Hb |- *; lia.
-    + cbn [H_scoped length]; unfold H_bound in Hb |- *; lia.
+           set (hd' := mkCoord (co_sort hd) (co_axis hd) (co_index hd - 1) (co_offset hd)).
+           assert (Hb' : H_bound l1 (Nat.max (mt-1) (mp+d2)) l3 nt hd' = 0).
+           { unfold H_bound in Hb |- *; unfold hd'; cbn [co_axis co_index].
+             rewrite Eax in Hb |- *; simpl in Hb |- *; rewrite Z2Nat.inj_sub by lia; lia. }
+           change (sigma - 1 + sigma * 0 +
+                    (H_coord hd' + H_bound l1 (Nat.max (mt-1) (mp+d2)) l3 nt hd' +
+                     (1 - sigma) * (1 - co_sort hd) + sigma * co_sort hd) = 0).
+           assert (Hc'' : H_coord hd' = 0) by exact Hc'; rewrite Hc'', Hb'; lia.
+    + assert (E2 : eq_nat_ind 2 (co_axis hd) = 0)
+        by (apply eq_nat_ind_neq; apply Nat.eqb_neq in Eax; congruence).
+      assert (HB : H_bound l1 (Nat.max (mt-1) (mp+d2)) l3 nt hd <= H_bound l1 mt l3 nt hd).
+      { unfold H_bound; rewrite E2; cbn [Nat.mul]; repeat apply Nat.add_le_mono; try apply Nat.mul_le_mono_l; lia. }
+      cbn [H_scoped length]; lia.
   - destruct sigma as [|sig]; [| destruct e; cbn [prepend_cell H_scoped length] in Ht; lia].
     rewrite H_scoped_prepend in Ht; rewrite sub_at_prepend, H_scoped_prepend; simpl.
     assert (Hc : H_cell cell = 0) by lia.
@@ -1227,8 +1267,8 @@ Proof.
     assert (Hl' : H_scoped_list (Z.to_nat (c_ds cell * c_ds cell))
                                 l1 (Nat.max (mt - 1) (mp + d2)) l3 nt
                                 (map (sub_at 2 p d2 d4) (c_args cell)) = 0).
-    { apply H_scoped_list_iff; apply H_scoped_list_iff in Hl.
-      induction IHargs as [|u us IHu IHus]; simpl; [constructor |].
+    { apply H_scoped_list_iff; apply H_scoped_list_iff in Hl; try clear H; try clear Ht.
+      induction IHargs as [|u us IHu Htail IHus]; simpl; [constructor |].
       inversion Hl as [| ? ? Hu Hus]; subst.
       constructor; [apply IHu; exact Hu | exact (IHus Hus)]. }
     rewrite cell_mask_2.
@@ -1245,7 +1285,7 @@ Proof.
                                (sub_at 2 p (d2 + Z.to_nat (c_ds cell))
                                            (c_k4 cell * d4 + Z.to_nat (c_dt cell)) e) = 0).
       { eapply H_scoped_mono; [| | | | exact He_sub]; lia. }
-      lia.
+      repeat rewrite Nat.add_0_r; rewrite Hc, Hl', He'; reflexivity.
 Qed.
 
 Corollary H_scoped_sub_4 l1 m l3 n p t sigma :
@@ -1283,7 +1323,13 @@ Lemma wf_raw_sub_at_2 p l1 mp d2 d4 t :
   H_scoped 1 l1 mp 0 0 p = 0 -> wf_raw t -> wf_raw (sub_at 2 p d2 d4 t).
 Proof.
   intros Hp [mt [nt Ht]].
-  assert (Hp1 : H_scoped 1 1 mp 0 0 p = 0) by (eapply H_scoped_mono; [| | | | exact Hp]; lia).
+  assert (Hp1 : H_scoped 1 1 mp 0 0 p = 0).
+  { destruct (H_scoped_stage_inv 1 l1 mp 0 0 p eq_refl Hp)
+      as [hd [-> [Es [Hc [Hb Ha]]]]].
+    cbn [H_scoped length]; rewrite Es, Hc.
+    assert (Hle : H_bound 1 mp 0 0 hd <= H_bound l1 mp 0 0 hd).
+    { unfold H_bound; repeat apply Nat.add_le_mono; apply Nat.mul_le_mono_l; lia. }
+    lia. }
   eexists; eexists; exact (H_scoped_sub_at_2 p 1 mp Hp1 t 0 d2 d4 mt 1 nt Ht).
 Qed.
 
@@ -1295,22 +1341,22 @@ Theorem sub_at_lift_cancel_4 p t :
 Proof.
   intros Hw; induction t as [hd | cell e IHargs IHe] using tm_tape_ind; intros d2 d4.
   - cbn [lift]; destruct (Nat.eqb (co_axis hd) 4) eqn:Eax; simpl.
-    + apply Nat.eqb_eq in Eax.
+    + apply Nat.eqb_eq in Eax; cbn [Nat.eqb].
       destruct (Z.leb (Z.of_nat d4) (co_index hd)) eqn:Ele; cbn [sub_at];
         rewrite Eax, Nat.eqb_refl.
       * apply Z.leb_le in Ele.
         assert (Elt : Z.ltb (co_index hd + 1) (Z.of_nat d4) = false) by (apply Z.ltb_ge; lia).
         assert (Eeq : Z.eqb (co_index hd + 1) (Z.of_nat d4) = false) by (apply Z.eqb_neq; lia).
-        rewrite Elt, Eeq; destruct hd; simpl in *; repeat f_equal; lia.
+        cbn [Nat.eqb co_axis co_index co_sort co_offset]; change (Z.of_nat 1) with 1%Z; rewrite Elt, Eeq; destruct hd; simpl in *; repeat f_equal; lia.
       * apply Z.leb_gt in Ele.
         assert (Elt : Z.ltb (co_index hd) (Z.of_nat d4) = true) by (apply Z.ltb_lt; lia).
-        rewrite Elt; reflexivity.
+        cbn [Nat.eqb co_axis co_index co_sort co_offset]; rewrite Elt; reflexivity.
     + cbn [sub_at]; rewrite Eax; reflexivity.
   - apply wf_struct_prepend in Hw as [Hc [Hargs He]].
     rewrite lift_prepend, sub_at_prepend; simpl.
     rewrite with_args_with_args, !cell_mask_with_args, !cell_mask_4, map_map.
     assert (Hmap : map (fun x => sub_at 4 p d2 d4 (lift 4 1 d4 x)) (c_args cell) = c_args cell).
-    { induction IHargs as [|u us IHu IHus]; simpl; [reflexivity |].
+    { induction IHargs as [|u us IHu Htail IHus]; simpl; [reflexivity |].
       inversion Hargs as [| ? ? Hu Hus]; subst; f_equal; [apply IHu; exact Hu | exact (IHus Hus)]. }
     rewrite Hmap, with_args_same.
     destruct (H_cell_birkhoff cell Hc) as [_ [_ [_ [Bk4 _]]]].
@@ -1324,22 +1370,22 @@ Theorem sub_at_lift_cancel_2 p t :
 Proof.
   intros Hw; induction t as [hd | cell e IHargs IHe] using tm_tape_ind; intros d2 d4.
   - cbn [lift]; destruct (Nat.eqb (co_axis hd) 2) eqn:Eax; simpl.
-    + apply Nat.eqb_eq in Eax.
+    + apply Nat.eqb_eq in Eax; cbn [Nat.eqb].
       destruct (Z.leb (Z.of_nat d2) (co_index hd)) eqn:Ele; cbn [sub_at];
         rewrite Eax, Nat.eqb_refl.
       * apply Z.leb_le in Ele.
         assert (Elt : Z.ltb (co_index hd + 1) (Z.of_nat d2) = false) by (apply Z.ltb_ge; lia).
         assert (Eeq : Z.eqb (co_index hd + 1) (Z.of_nat d2) = false) by (apply Z.eqb_neq; lia).
-        rewrite Elt, Eeq; destruct hd; simpl in *; repeat f_equal; lia.
+        cbn [Nat.eqb co_axis co_index co_sort co_offset]; change (Z.of_nat 1) with 1%Z; rewrite Elt, Eeq; destruct hd; simpl in *; repeat f_equal; lia.
       * apply Z.leb_gt in Ele.
         assert (Elt : Z.ltb (co_index hd) (Z.of_nat d2) = true) by (apply Z.ltb_lt; lia).
-        rewrite Elt; reflexivity.
+        cbn [Nat.eqb co_axis co_index co_sort co_offset]; rewrite Elt; reflexivity.
     + cbn [sub_at]; rewrite Eax; reflexivity.
   - apply wf_struct_prepend in Hw as [Hc [Hargs He]].
     rewrite lift_prepend, sub_at_prepend; simpl.
     rewrite with_args_with_args, !cell_mask_with_args, !cell_mask_2, map_map.
     assert (Hmap : map (fun x => sub_at 2 p d2 d4 (lift 2 1 d2 x)) (c_args cell) = c_args cell).
-    { induction IHargs as [|u us IHu IHus]; simpl; [reflexivity |].
+    { induction IHargs as [|u us IHu Htail IHus]; simpl; [reflexivity |].
       inversion Hargs as [| ? ? Hu Hus]; subst; f_equal; [apply IHu; exact Hu | exact (IHus Hus)]. }
     rewrite Hmap, with_args_same.
     destruct (H_cell_birkhoff cell Hc) as [_ [Bk2 _]].
@@ -1364,14 +1410,14 @@ Proof.
                    sub_at 4 (tm_btm 0) d2 d4 (lift 4 1 (S d4) t) = t).
   { intros t Hwt; induction t as [hd | cell e IHargs IHe] using tm_tape_ind; intros d2 d4.
     - cbn [wf_struct] in Hwt; cbn [lift].
-      destruct (Nat.eqb (co_axis hd) 4) eqn:Eax; simpl.
+      destruct (Nat.eqb (co_axis hd) 4) eqn:Eax; cbn [andb].
       + apply Nat.eqb_eq in Eax.
         destruct (Z.leb (Z.of_nat (S d4)) (co_index hd)) eqn:Ele;
-          cbn [sub_at]; rewrite Eax, Nat.eqb_refl.
+          cbn [sub_at]; rewrite Eax; try rewrite Nat.eqb_refl; cbn [Nat.eqb co_axis co_index co_sort co_offset].
         * apply Z.leb_le in Ele.
           assert (Elt : Z.ltb (co_index hd + 1) (Z.of_nat d4) = false) by (apply Z.ltb_ge; lia).
           assert (Eeq : Z.eqb (co_index hd + 1) (Z.of_nat d4) = false) by (apply Z.eqb_neq; lia).
-          rewrite Elt, Eeq; destruct hd; simpl in *; repeat f_equal; lia.
+          cbn [Nat.eqb co_axis co_index co_sort co_offset]; change (Z.of_nat 1) with 1%Z; rewrite Elt, Eeq; destruct hd; simpl in *; repeat f_equal; lia.
         * apply Z.leb_gt in Ele.
           destruct (Z.ltb (co_index hd) (Z.of_nat d4)) eqn:Elt; [reflexivity |].
           apply Z.ltb_ge in Elt.
@@ -1387,7 +1433,7 @@ Proof.
       rewrite with_args_with_args, !cell_mask_with_args, !cell_mask_4, map_map.
       assert (Hmap : map (fun x => sub_at 4 (tm_btm 0) d2 d4 (lift 4 1 (S d4) x)) (c_args cell) =
                      c_args cell).
-      { induction IHargs as [|u us IHu IHus]; simpl; [reflexivity |].
+      { induction IHargs as [|u us IHu Htail IHus]; simpl; [reflexivity |].
         inversion Hargs as [| ? ? Hu Hus]; subst; f_equal; [apply IHu; exact Hu | exact (IHus Hus)]. }
       rewrite Hmap, with_args_same.
       destruct (H_cell_birkhoff cell Hc) as [_ [_ [_ [Bk4 _]]]].
@@ -1407,28 +1453,28 @@ Proof.
                    sub_at 2 (tm_stage (c_bstg 0 0)) d2 d4 (lift 2 1 (S d2) t) = t).
   { intros t Hwt; induction t as [hd | cell e IHargs IHe] using tm_tape_ind; intros d2 d4.
     - cbn [wf_struct] in Hwt; cbn [lift].
-      destruct (Nat.eqb (co_axis hd) 2) eqn:Eax; simpl.
+      destruct (Nat.eqb (co_axis hd) 2) eqn:Eax; cbn [andb].
       + apply Nat.eqb_eq in Eax.
         destruct (Z.leb (Z.of_nat (S d2)) (co_index hd)) eqn:Ele;
-          cbn [sub_at]; rewrite Eax, Nat.eqb_refl.
+          cbn [sub_at]; rewrite Eax; try rewrite Nat.eqb_refl; cbn [Nat.eqb co_axis co_index co_sort co_offset].
         * apply Z.leb_le in Ele.
           assert (Elt : Z.ltb (co_index hd + 1) (Z.of_nat d2) = false) by (apply Z.ltb_ge; lia).
           assert (Eeq : Z.eqb (co_index hd + 1) (Z.of_nat d2) = false) by (apply Z.eqb_neq; lia).
-          rewrite Elt, Eeq; destruct hd; simpl in *; repeat f_equal; lia.
+          cbn [Nat.eqb co_axis co_index co_sort co_offset]; change (Z.of_nat 1) with 1%Z; rewrite Elt, Eeq; destruct hd; simpl in *; repeat f_equal; lia.
         * apply Z.leb_gt in Ele.
           destruct (Z.ltb (co_index hd) (Z.of_nat d2)) eqn:Elt; [reflexivity |].
           apply Z.ltb_ge in Elt.
           assert (Eeq : co_index hd = Z.of_nat d2) by lia.
           rewrite Eeq, Z.eqb_refl; cbn [tm_stage c_to_stage c_bstg lift splice_tm splice_coord]; simpl.
           pose proof (H_coord_axis2_sort hd Hwt Eax) as Hs.
-          destruct hd; simpl in *; destruct Hs as [-> | ->]; simpl; reflexivity.
+          destruct hd; simpl in *; subst co_axis co_index; destruct Hs as [-> | ->]; unfold splice_coord; simpl; reflexivity.
       + cbn [sub_at]; rewrite Eax; reflexivity.
     - apply wf_struct_prepend in Hwt as [Hc [Hargs He]].
       rewrite lift_prepend, sub_at_prepend; simpl.
       rewrite with_args_with_args, !cell_mask_with_args, !cell_mask_2, map_map.
       assert (Hmap : map (fun x => sub_at 2 (tm_stage (c_bstg 0 0)) d2 d4 (lift 2 1 (S d2) x))
                          (c_args cell) = c_args cell).
-      { induction IHargs as [|u us IHu IHus]; simpl; [reflexivity |].
+      { induction IHargs as [|u us IHu Htail IHus]; simpl; [reflexivity |].
         inversion Hargs as [| ? ? Hu Hus]; subst; f_equal; [apply IHu; exact Hu | exact (IHus Hus)]. }
       rewrite Hmap, with_args_same.
       destruct (H_cell_birkhoff cell Hc) as [_ [Bk2 _]].
@@ -1453,47 +1499,53 @@ Proof.
     intros k c d2 d4 Hle.
   - cbn [wf_struct] in Hw; cbn [sub_at lift].
     destruct (Nat.eqb (co_axis hd) 4) eqn:Eax; simpl.
-    + apply Nat.eqb_eq in Eax.
+    + apply Nat.eqb_eq in Eax; cbn [Nat.eqb].
       destruct (Z.ltb (co_index hd) (Z.of_nat d4)) eqn:Elt.
-      * apply Z.ltb_lt in Elt; cbn [lift]; rewrite Eax; simpl.
-        destruct (Z.leb (Z.of_nat c) (co_index hd)) eqn:Ele; cbn [sub_at]; rewrite Eax.
+      * apply Z.ltb_lt in Elt; cbn [lift co_axis co_sort co_index co_offset]; try rewrite Eax; simpl.
+        destruct (Z.leb (Z.of_nat c) (co_index hd)) eqn:Ele; cbn [sub_at co_axis co_index co_sort co_offset]; try rewrite Eax; cbn [Nat.eqb].
         -- apply Z.leb_le in Ele.
            assert (Elt' : Z.ltb (co_index hd + Z.of_nat k) (Z.of_nat (d4 + k)) = true)
              by (apply Z.ltb_lt; lia).
+           cbn [co_axis co_index co_sort co_offset Nat.eqb]; rewrite Elt'; reflexivity.
+        -- assert (Elt' : Z.ltb (co_index hd) (Z.of_nat (d4 + k)) = true)
+             by (apply Z.ltb_lt; lia).
            rewrite Elt'; reflexivity.
-        -- rewrite Elt; reflexivity.
       * apply Z.ltb_ge in Elt.
         destruct (Z.eqb (co_index hd) (Z.of_nat d4)) eqn:Eeq.
         -- apply Z.eqb_eq in Eeq.
            assert (Ele : Z.leb (Z.of_nat c) (co_index hd) = true) by (apply Z.leb_le; lia).
-           rewrite Ele; cbn [sub_at]; rewrite Eax.
+           rewrite Ele; cbn [sub_at co_axis co_index co_sort co_offset]; try rewrite Eax; cbn [Nat.eqb].
            assert (Elt' : Z.ltb (co_index hd + Z.of_nat k) (Z.of_nat (d4 + k)) = false)
              by (apply Z.ltb_ge; lia).
            assert (Eeq' : Z.eqb (co_index hd + Z.of_nat k) (Z.of_nat (d4 + k)) = true)
              by (apply Z.eqb_eq; lia).
            rewrite Elt', Eeq', lift_splice.
-           f_equal; rewrite lift_comm_axes by lia.
+           rewrite (splice_tm_axis4_id hd _ Hw Eax).
+           assert (Hc' : H_coord (mkCoord (co_sort hd) 4 (co_index hd + Z.of_nat k) (co_offset hd)) = 0).
+           { rewrite <- Eax. apply H_coord_set_index; [exact Hw | auto | lia]. }
+           rewrite splice_tm_axis4_id by (try exact Hc'; reflexivity).
+           rewrite lift_comm_axes by lia.
            f_equal; apply lift_lift; lia.
         -- apply Z.eqb_neq in Eeq.
            assert (Ele1 : Z.leb (Z.of_nat c) (co_index hd) = true) by (apply Z.leb_le; lia).
            assert (Ele2 : Z.leb (Z.of_nat c) (co_index hd - 1) = true) by (apply Z.leb_le; lia).
-           rewrite Ele1; cbn [lift sub_at]; rewrite !Eax, Ele2; simpl.
+           rewrite Ele1; cbn [lift sub_at co_axis co_index co_sort co_offset]; try rewrite !Eax; cbn [Nat.eqb andb]; rewrite Ele2; simpl.
            assert (Elt' : Z.ltb (co_index hd + Z.of_nat k) (Z.of_nat (d4 + k)) = false)
              by (apply Z.ltb_ge; lia).
            assert (Eeq' : Z.eqb (co_index hd + Z.of_nat k) (Z.of_nat (d4 + k)) = false)
              by (apply Z.eqb_neq; lia).
-           rewrite Elt', Eeq'; repeat f_equal; lia.
-    + cbn [lift sub_at]; rewrite !Eax; reflexivity.
+           rewrite Elt', Eeq'; f_equal; f_equal; lia.
+    + cbn [lift sub_at co_axis co_index co_sort co_offset]; try rewrite !Eax; reflexivity.
   - apply wf_struct_prepend in Hw as [Hc [Hargs He]].
     rewrite sub_at_prepend, !lift_prepend, sub_at_prepend; simpl.
     rewrite !with_args_with_args, !cell_mask_with_args, !cell_delta_with_args,
             !cell_mask_4, !map_map.
     assert (Hmap : map (fun x => lift 4 k c (sub_at 4 p d2 d4 x)) (c_args cell) =
                    map (fun x => sub_at 4 p d2 (d4 + k) (lift 4 k c x)) (c_args cell)).
-    { induction IHargs as [|u us IHu IHus]; simpl; [reflexivity |].
+    { induction IHargs as [|u us IHu Htail IHus]; simpl; [reflexivity |].
       inversion Hargs as [| ? ? Hu Hus]; subst; f_equal; [apply IHu; auto | exact (IHus Hus)]. }
     rewrite Hmap; f_equal.
-    destruct (H_cell_birkhoff cell Hc) as [_ [_ [_ [Bk4 [L21 [_ [L42 _]]]]]]].
+    destruct (H_cell_birkhoff cell Hc) as [_ [Bk2 [_ [Bk4 [L21 [_ [L42 _]]]]]]].
     destruct Bk4 as [Ek4 | Ek4]; rewrite Ek4; simpl; [reflexivity |].
     assert (Ek2 : c_k2 cell = 1) by lia.
     rewrite Ek2; simpl; rewrite !Nat.add_0_r.
@@ -1511,40 +1563,42 @@ Proof.
   intros Hw; induction t as [hd | cell e IHargs IHe] using tm_tape_ind;
     intros k c d2 d4 Hle.
   - cbn [wf_struct] in Hw; cbn [sub_at lift].
-    destruct (Nat.eqb (co_axis hd) 4) eqn:Eax; simpl.
-    + apply Nat.eqb_eq in Eax.
+    destruct (Nat.eqb (co_axis hd) 4) eqn:Eax; cbn [andb].
+    + apply Nat.eqb_eq in Eax; cbn [Nat.eqb].
       destruct (Z.ltb (co_index hd) (Z.of_nat d4)) eqn:Elt.
       * apply Z.ltb_lt in Elt.
         assert (Ele1 : Z.leb (Z.of_nat (S c)) (co_index hd) = false) by (apply Z.leb_gt; lia).
         assert (Ele2 : Z.leb (Z.of_nat c) (co_index hd) = false) by (apply Z.leb_gt; lia).
-        rewrite Ele1; cbn [lift sub_at]; rewrite !Eax, Ele2, Elt; reflexivity.
+        rewrite Ele1; cbn [lift sub_at co_axis co_index co_sort co_offset]; try rewrite !Eax; cbn [Nat.eqb andb].
+        rewrite Ele2, (proj2 (Z.ltb_lt _ _) Elt); reflexivity.
       * apply Z.ltb_ge in Elt.
         destruct (Z.eqb (co_index hd) (Z.of_nat d4)) eqn:Eeq.
         -- apply Z.eqb_eq in Eeq.
            assert (Ele1 : Z.leb (Z.of_nat (S c)) (co_index hd) = false) by (apply Z.leb_gt; lia).
-           rewrite Ele1; cbn [sub_at]; rewrite Eax.
+           rewrite Ele1; cbn [sub_at co_axis co_index co_sort co_offset]; try rewrite Eax; cbn [Nat.eqb].
            assert (Elt' : Z.ltb (co_index hd) (Z.of_nat d4) = false) by (apply Z.ltb_ge; lia).
            rewrite Elt', Eeq, Z.eqb_refl, lift_splice.
-           f_equal; rewrite lift_comm_axes by lia; f_equal.
-           rewrite (lift_lift_comm p 4 d4 k 0 (c - d4)) by lia.
-           replace (0 + d4) with d4 by lia; replace (c - d4 + d4) with c by lia; reflexivity.
+           rewrite !splice_tm_axis4_id by assumption.
+           rewrite lift_comm_axes by lia; f_equal.
+           rewrite (lift_lift_comm p 4 k d4 (c - d4) 0) by lia.
+           replace (c - d4 + d4) with c by lia; reflexivity.
         -- apply Z.eqb_neq in Eeq.
            destruct (Z.leb (Z.of_nat (S c)) (co_index hd)) eqn:Ele1.
            ++ apply Z.leb_le in Ele1.
               assert (Ele2 : Z.leb (Z.of_nat c) (co_index hd - 1) = true) by (apply Z.leb_le; lia).
-              cbn [lift sub_at]; rewrite !Eax, Ele2; simpl.
+              cbn [lift sub_at co_axis co_index co_sort co_offset]; try rewrite !Eax; cbn [Nat.eqb andb]; rewrite Ele2; simpl.
               assert (Elt' : Z.ltb (co_index hd + Z.of_nat k) (Z.of_nat d4) = false)
                 by (apply Z.ltb_ge; lia).
               assert (Eeq' : Z.eqb (co_index hd + Z.of_nat k) (Z.of_nat d4) = false)
                 by (apply Z.eqb_neq; lia).
-              rewrite Elt', Eeq'; repeat f_equal; lia.
+              rewrite Elt', Eeq'; f_equal; f_equal; lia.
            ++ apply Z.leb_gt in Ele1.
               assert (Ele2 : Z.leb (Z.of_nat c) (co_index hd - 1) = false) by (apply Z.leb_gt; lia).
-              cbn [lift sub_at]; rewrite !Eax, Ele2; simpl.
+              cbn [lift sub_at co_axis co_index co_sort co_offset]; try rewrite !Eax; cbn [Nat.eqb andb]; rewrite Ele2; simpl.
               assert (Elt' : Z.ltb (co_index hd) (Z.of_nat d4) = false) by (apply Z.ltb_ge; lia).
               assert (Eeq' : Z.eqb (co_index hd) (Z.of_nat d4) = false) by (apply Z.eqb_neq; lia).
               rewrite Elt', Eeq'; reflexivity.
-    + cbn [lift sub_at]; rewrite !Eax; reflexivity.
+    + cbn [lift sub_at co_axis co_index co_sort co_offset]; try rewrite !Eax; reflexivity.
   - apply wf_struct_prepend in Hw as [Hc [Hargs He]].
     rewrite sub_at_prepend, !lift_prepend, sub_at_prepend; simpl.
     rewrite !with_args_with_args, !cell_mask_with_args, !cell_delta_with_args,
@@ -1552,10 +1606,10 @@ Proof.
     assert (Hmap : map (fun x => lift 4 k c (sub_at 4 p d2 d4 x)) (c_args cell) =
                    map (fun x => sub_at 4 (lift 4 k (c - d4) p) d2 d4 (lift 4 k (S c) x))
                        (c_args cell)).
-    { induction IHargs as [|u us IHu IHus]; simpl; [reflexivity |].
+    { induction IHargs as [|u us IHu Htail IHus]; simpl; [reflexivity |].
       inversion Hargs as [| ? ? Hu Hus]; subst; f_equal; [apply IHu; auto | exact (IHus Hus)]. }
     rewrite Hmap; f_equal.
-    destruct (H_cell_birkhoff cell Hc) as [_ [_ [_ [Bk4 [_ [_ [L42 _]]]]]]].
+    destruct (H_cell_birkhoff cell Hc) as [_ [Bk2 [_ [Bk4 [_ [_ [L42 _]]]]]]].
     destruct Bk4 as [Ek4 | Ek4]; rewrite Ek4; simpl; [reflexivity |].
     assert (Ek2 : c_k2 cell = 1) by lia.
     rewrite Ek2; simpl; rewrite !Nat.add_0_r.
@@ -1578,22 +1632,22 @@ Proof.
     destruct (Nat.eqb (co_axis hd) 4) eqn:Eax; simpl.
     + apply Nat.eqb_eq in Eax; rewrite Eax; simpl.
       destruct (Z.ltb (co_index hd) (Z.of_nat d4)) eqn:Elt.
-      * cbn [lift sub_at]; rewrite Eax, Elt; reflexivity.
+      * cbn [lift sub_at co_axis co_index co_sort co_offset]; try rewrite Eax; cbn [Nat.eqb andb]; try rewrite Elt; reflexivity.
       * destruct (Z.eqb (co_index hd) (Z.of_nat d4)) eqn:Eeq.
-        -- cbn [sub_at]; rewrite Elt, Eeq, lift_splice; f_equal.
+        -- cbn [sub_at co_axis co_index co_sort co_offset Nat.eqb]; try rewrite Elt; try rewrite Eeq; rewrite lift_splice; try rewrite Eax; cbn [Nat.eqb]; f_equal.
            apply lift_lift; lia.
-        -- cbn [lift sub_at]; rewrite Eax, Elt, Eeq; reflexivity.
+        -- cbn [lift sub_at co_axis co_index co_sort co_offset]; try rewrite Eax; cbn [Nat.eqb andb]; try rewrite Elt; try rewrite Eeq; reflexivity.
     + destruct (Nat.eqb (co_axis hd) 2) eqn:Eax2; simpl.
       * apply Nat.eqb_eq in Eax2.
-        destruct (Z.leb (Z.of_nat c) (co_index hd)); cbn [sub_at]; rewrite Eax2; reflexivity.
-      * cbn [sub_at]; rewrite Eax; reflexivity.
+        destruct (Z.leb (Z.of_nat c) (co_index hd)); cbn [sub_at co_axis co_index co_sort co_offset]; try rewrite Eax; try rewrite Eax2; reflexivity.
+      * cbn [sub_at co_axis co_index co_sort co_offset]; try rewrite Eax; reflexivity.
   - apply wf_struct_prepend in Hw as [Hc [Hargs He]].
     rewrite sub_at_prepend, !lift_prepend, sub_at_prepend; simpl.
     rewrite !with_args_with_args, !cell_mask_with_args, !cell_delta_with_args,
             !cell_mask_4, !cell_mask_2, !map_map.
     assert (Hmap : map (fun x => lift 2 k c (sub_at 4 p d2 d4 x)) (c_args cell) =
                    map (fun x => sub_at 4 p (d2 + k) d4 (lift 2 k c x)) (c_args cell)).
-    { induction IHargs as [|u us IHu IHus]; simpl; [reflexivity |].
+    { induction IHargs as [|u us IHu Htail IHus]; simpl; [reflexivity |].
       inversion Hargs as [| ? ? Hu Hus]; subst; f_equal; [apply IHu; auto | exact (IHus Hus)]. }
     rewrite Hmap; f_equal.
     destruct (H_cell_birkhoff cell Hc) as [_ [Bk2 [_ [Bk4 [_ [_ [L42 _]]]]]]].
@@ -1618,17 +1672,17 @@ Proof.
     destruct (Nat.eqb (co_axis hd) 4) eqn:Eax; simpl.
     + apply Nat.eqb_eq in Eax; rewrite Eax; simpl.
       destruct (Z.ltb (co_index hd) (Z.of_nat d4)) eqn:Elt.
-      * cbn [lift sub_at]; rewrite Eax, Elt; reflexivity.
+      * cbn [lift sub_at co_axis co_index co_sort co_offset]; try rewrite Eax; cbn [Nat.eqb andb]; try rewrite Elt; reflexivity.
       * destruct (Z.eqb (co_index hd) (Z.of_nat d4)) eqn:Eeq.
-        -- cbn [sub_at]; rewrite Elt, Eeq, lift_splice; f_equal.
-           rewrite (lift_comm_axes p 2 4 k d4 (c - d2) 0) by lia.
-           rewrite (lift_lift_comm _ 2 d2 k 0 (c - d2)) by lia.
-           replace (0 + d2) with d2 by lia; replace (c - d2 + d2) with c by lia; reflexivity.
-        -- cbn [lift sub_at]; rewrite Eax, Elt, Eeq; reflexivity.
+        -- cbn [sub_at co_axis co_index co_sort co_offset Nat.eqb]; try rewrite Elt; try rewrite Eeq; rewrite lift_splice; try rewrite Eax; cbn [Nat.eqb]; f_equal.
+           rewrite <- (lift_comm_axes p 2 4 k d4 (c - d2) 0) by lia.
+           rewrite (lift_lift_comm _ 2 k d2 (c - d2) 0) by lia.
+           replace (c - d2 + d2) with c by lia; reflexivity.
+        -- cbn [lift sub_at co_axis co_index co_sort co_offset]; try rewrite Eax; cbn [Nat.eqb andb]; try rewrite Elt; try rewrite Eeq; reflexivity.
     + destruct (Nat.eqb (co_axis hd) 2) eqn:Eax2; simpl.
       * apply Nat.eqb_eq in Eax2.
-        destruct (Z.leb (Z.of_nat c) (co_index hd)); cbn [sub_at]; rewrite Eax2; reflexivity.
-      * cbn [sub_at]; rewrite Eax; reflexivity.
+        destruct (Z.leb (Z.of_nat c) (co_index hd)); cbn [sub_at co_axis co_index co_sort co_offset]; try rewrite Eax; try rewrite Eax2; reflexivity.
+      * cbn [sub_at co_axis co_index co_sort co_offset]; try rewrite Eax; reflexivity.
   - apply wf_struct_prepend in Hw as [Hc [Hargs He]].
     rewrite sub_at_prepend, !lift_prepend, sub_at_prepend; simpl.
     rewrite !with_args_with_args, !cell_mask_with_args, !cell_delta_with_args,
@@ -1636,7 +1690,7 @@ Proof.
     assert (Hmap : map (fun x => lift 2 k c (sub_at 4 p d2 d4 x)) (c_args cell) =
                    map (fun x => sub_at 4 (lift 2 k (c - d2) p) d2 d4 (lift 2 k c x))
                        (c_args cell)).
-    { induction IHargs as [|u us IHu IHus]; simpl; [reflexivity |].
+    { induction IHargs as [|u us IHu Htail IHus]; simpl; [reflexivity |].
       inversion Hargs as [| ? ? Hu Hus]; subst; f_equal; [apply IHu; auto | exact (IHus Hus)]. }
     rewrite Hmap; f_equal.
     destruct (H_cell_birkhoff cell Hc) as [_ [Bk2 [_ [Bk4 [_ [_ [L42 _]]]]]]].
@@ -1660,42 +1714,47 @@ Proof.
     intros k c d2 d4 Hle.
   - cbn [wf_struct] in Hw; cbn [sub_at lift].
     destruct (Nat.eqb (co_axis hd) 2) eqn:Eax; simpl.
-    + apply Nat.eqb_eq in Eax.
+    + apply Nat.eqb_eq in Eax; cbn [Nat.eqb].
       destruct (Z.ltb (co_index hd) (Z.of_nat d2)) eqn:Elt.
-      * apply Z.ltb_lt in Elt; cbn [lift]; rewrite Eax; simpl.
-        destruct (Z.leb (Z.of_nat c) (co_index hd)) eqn:Ele; cbn [sub_at]; rewrite Eax.
+      * apply Z.ltb_lt in Elt; cbn [lift co_axis co_sort co_index co_offset]; try rewrite Eax; simpl.
+        destruct (Z.leb (Z.of_nat c) (co_index hd)) eqn:Ele; cbn [sub_at co_axis co_index co_sort co_offset]; try rewrite Eax; cbn [Nat.eqb].
         -- apply Z.leb_le in Ele.
            assert (Elt' : Z.ltb (co_index hd + Z.of_nat k) (Z.of_nat (d2 + k)) = true)
              by (apply Z.ltb_lt; lia).
+           cbn [co_axis co_index co_sort co_offset Nat.eqb]; rewrite Elt'; reflexivity.
+        -- assert (Elt' : Z.ltb (co_index hd) (Z.of_nat (d2 + k)) = true)
+             by (apply Z.ltb_lt; lia).
            rewrite Elt'; reflexivity.
-        -- rewrite Elt; reflexivity.
       * apply Z.ltb_ge in Elt.
         destruct (Z.eqb (co_index hd) (Z.of_nat d2)) eqn:Eeq.
         -- apply Z.eqb_eq in Eeq.
            assert (Ele : Z.leb (Z.of_nat c) (co_index hd) = true) by (apply Z.leb_le; lia).
-           rewrite Ele; cbn [sub_at]; rewrite Eax.
+           rewrite Ele; cbn [sub_at co_axis co_index co_sort co_offset]; try rewrite Eax; cbn [Nat.eqb].
            assert (Elt' : Z.ltb (co_index hd + Z.of_nat k) (Z.of_nat (d2 + k)) = false)
              by (apply Z.ltb_ge; lia).
            assert (Eeq' : Z.eqb (co_index hd + Z.of_nat k) (Z.of_nat (d2 + k)) = true)
              by (apply Z.eqb_eq; lia).
-           rewrite Elt', Eeq', lift_splice; f_equal; apply lift_lift; lia.
+           rewrite Elt', Eeq', lift_splice.
+           assert (Hsp : forall q, splice_tm (mkCoord (co_sort hd) 2 (co_index hd + Z.of_nat k) (co_offset hd)) q = splice_tm hd q)
+             by (intros [cs h]; reflexivity).
+           rewrite Hsp; f_equal; apply lift_lift; lia.
         -- apply Z.eqb_neq in Eeq.
            assert (Ele1 : Z.leb (Z.of_nat c) (co_index hd) = true) by (apply Z.leb_le; lia).
            assert (Ele2 : Z.leb (Z.of_nat c) (co_index hd - 1) = true) by (apply Z.leb_le; lia).
-           rewrite Ele1; cbn [lift sub_at]; rewrite !Eax, Ele2; simpl.
+           rewrite Ele1; cbn [lift sub_at co_axis co_index co_sort co_offset]; try rewrite !Eax; cbn [Nat.eqb andb]; rewrite Ele2; simpl.
            assert (Elt' : Z.ltb (co_index hd + Z.of_nat k) (Z.of_nat (d2 + k)) = false)
              by (apply Z.ltb_ge; lia).
            assert (Eeq' : Z.eqb (co_index hd + Z.of_nat k) (Z.of_nat (d2 + k)) = false)
              by (apply Z.eqb_neq; lia).
-           rewrite Elt', Eeq'; repeat f_equal; lia.
-    + cbn [lift sub_at]; rewrite !Eax; reflexivity.
+           rewrite Elt', Eeq'; f_equal; f_equal; lia.
+    + cbn [lift sub_at co_axis co_index co_sort co_offset]; try rewrite !Eax; reflexivity.
   - apply wf_struct_prepend in Hw as [Hc [Hargs He]].
     rewrite sub_at_prepend, !lift_prepend, sub_at_prepend; simpl.
     rewrite !with_args_with_args, !cell_mask_with_args, !cell_delta_with_args,
             !cell_mask_2, !map_map.
     assert (Hmap : map (fun x => lift 2 k c (sub_at 2 p d2 d4 x)) (c_args cell) =
                    map (fun x => sub_at 2 p (d2 + k) d4 (lift 2 k c x)) (c_args cell)).
-    { induction IHargs as [|u us IHu IHus]; simpl; [reflexivity |].
+    { induction IHargs as [|u us IHu Htail IHus]; simpl; [reflexivity |].
       inversion Hargs as [| ? ? Hu Hus]; subst; f_equal; [apply IHu; auto | exact (IHus Hus)]. }
     rewrite Hmap; f_equal.
     destruct (H_cell_birkhoff cell Hc) as [_ [Bk2 _]].
@@ -1715,39 +1774,40 @@ Proof.
   intros Hw; induction t as [hd | cell e IHargs IHe] using tm_tape_ind;
     intros k c d2 d4 Hle.
   - cbn [wf_struct] in Hw; cbn [sub_at lift].
-    destruct (Nat.eqb (co_axis hd) 2) eqn:Eax; simpl.
-    + apply Nat.eqb_eq in Eax.
+    destruct (Nat.eqb (co_axis hd) 2) eqn:Eax; cbn [andb].
+    + apply Nat.eqb_eq in Eax; cbn [Nat.eqb].
       destruct (Z.ltb (co_index hd) (Z.of_nat d2)) eqn:Elt.
       * apply Z.ltb_lt in Elt.
         assert (Ele1 : Z.leb (Z.of_nat (S c)) (co_index hd) = false) by (apply Z.leb_gt; lia).
         assert (Ele2 : Z.leb (Z.of_nat c) (co_index hd) = false) by (apply Z.leb_gt; lia).
-        rewrite Ele1; cbn [lift sub_at]; rewrite !Eax, Ele2, Elt; reflexivity.
+        rewrite Ele1; cbn [lift sub_at co_axis co_index co_sort co_offset]; try rewrite !Eax; cbn [Nat.eqb andb].
+        rewrite Ele2, (proj2 (Z.ltb_lt _ _) Elt); reflexivity.
       * apply Z.ltb_ge in Elt.
         destruct (Z.eqb (co_index hd) (Z.of_nat d2)) eqn:Eeq.
         -- apply Z.eqb_eq in Eeq.
            assert (Ele1 : Z.leb (Z.of_nat (S c)) (co_index hd) = false) by (apply Z.leb_gt; lia).
-           rewrite Ele1; cbn [sub_at]; rewrite Eax.
+           rewrite Ele1; cbn [sub_at co_axis co_index co_sort co_offset]; try rewrite Eax; cbn [Nat.eqb].
            assert (Elt' : Z.ltb (co_index hd) (Z.of_nat d2) = false) by (apply Z.ltb_ge; lia).
            rewrite Elt', Eeq, Z.eqb_refl, lift_splice; f_equal.
-           rewrite (lift_lift_comm p 2 d2 k 0 (c - d2)) by lia.
-           replace (0 + d2) with d2 by lia; replace (c - d2 + d2) with c by lia; reflexivity.
+           rewrite (lift_lift_comm p 2 k d2 (c - d2) 0) by lia.
+           replace (c - d2 + d2) with c by lia; reflexivity.
         -- apply Z.eqb_neq in Eeq.
            destruct (Z.leb (Z.of_nat (S c)) (co_index hd)) eqn:Ele1.
            ++ apply Z.leb_le in Ele1.
               assert (Ele2 : Z.leb (Z.of_nat c) (co_index hd - 1) = true) by (apply Z.leb_le; lia).
-              cbn [lift sub_at]; rewrite !Eax, Ele2; simpl.
+              cbn [lift sub_at co_axis co_index co_sort co_offset]; try rewrite !Eax; cbn [Nat.eqb andb]; rewrite Ele2; simpl.
               assert (Elt' : Z.ltb (co_index hd + Z.of_nat k) (Z.of_nat d2) = false)
                 by (apply Z.ltb_ge; lia).
               assert (Eeq' : Z.eqb (co_index hd + Z.of_nat k) (Z.of_nat d2) = false)
                 by (apply Z.eqb_neq; lia).
-              rewrite Elt', Eeq'; repeat f_equal; lia.
+              rewrite Elt', Eeq'; f_equal; f_equal; lia.
            ++ apply Z.leb_gt in Ele1.
               assert (Ele2 : Z.leb (Z.of_nat c) (co_index hd - 1) = false) by (apply Z.leb_gt; lia).
-              cbn [lift sub_at]; rewrite !Eax, Ele2; simpl.
+              cbn [lift sub_at co_axis co_index co_sort co_offset]; try rewrite !Eax; cbn [Nat.eqb andb]; rewrite Ele2; simpl.
               assert (Elt' : Z.ltb (co_index hd) (Z.of_nat d2) = false) by (apply Z.ltb_ge; lia).
               assert (Eeq' : Z.eqb (co_index hd) (Z.of_nat d2) = false) by (apply Z.eqb_neq; lia).
               rewrite Elt', Eeq'; reflexivity.
-    + cbn [lift sub_at]; rewrite !Eax; reflexivity.
+    + cbn [lift sub_at co_axis co_index co_sort co_offset]; try rewrite !Eax; reflexivity.
   - apply wf_struct_prepend in Hw as [Hc [Hargs He]].
     rewrite sub_at_prepend, !lift_prepend, sub_at_prepend; simpl.
     rewrite !with_args_with_args, !cell_mask_with_args, !cell_delta_with_args,
@@ -1755,7 +1815,7 @@ Proof.
     assert (Hmap : map (fun x => lift 2 k c (sub_at 2 p d2 d4 x)) (c_args cell) =
                    map (fun x => sub_at 2 (lift 2 k (c - d2) p) d2 d4 (lift 2 k (S c) x))
                        (c_args cell)).
-    { induction IHargs as [|u us IHu IHus]; simpl; [reflexivity |].
+    { induction IHargs as [|u us IHu Htail IHus]; simpl; [reflexivity |].
       inversion Hargs as [| ? ? Hu Hus]; subst; f_equal; [apply IHu; auto | exact (IHus Hus)]. }
     rewrite Hmap; f_equal.
     destruct (H_cell_birkhoff cell Hc) as [_ [Bk2 _]].
@@ -1780,22 +1840,22 @@ Proof.
     destruct (Nat.eqb (co_axis hd) 2) eqn:Eax2; simpl.
     + apply Nat.eqb_eq in Eax2; rewrite Eax2; simpl.
       destruct (Z.ltb (co_index hd) (Z.of_nat d2)) eqn:Elt.
-      * cbn [lift sub_at]; rewrite Eax2, Elt; reflexivity.
+      * cbn [lift sub_at co_axis co_index co_sort co_offset]; try rewrite Eax2; cbn [Nat.eqb andb]; try rewrite Elt; reflexivity.
       * destruct (Z.eqb (co_index hd) (Z.of_nat d2)) eqn:Eeq.
-        -- cbn [sub_at]; rewrite Elt, Eeq, lift_splice.
+        -- cbn [sub_at co_axis co_index co_sort co_offset Nat.eqb]; try rewrite Elt; try rewrite Eeq; rewrite lift_splice; try rewrite Eax2; cbn [Nat.eqb].
            pose proof (H_scoped_lift_2 _ _ _ _ _ _ d2 0 Hp) as Hp'.
            rewrite (lift_4_stage_id _ _ _ _ _ _ _ Hp'); reflexivity.
-        -- cbn [lift sub_at]; rewrite Eax2, Elt, Eeq; reflexivity.
+        -- cbn [lift sub_at co_axis co_index co_sort co_offset]; try rewrite Eax2; cbn [Nat.eqb andb]; try rewrite Elt; try rewrite Eeq; reflexivity.
     + destruct (Nat.eqb (co_axis hd) 4) eqn:Eax4; simpl.
       * apply Nat.eqb_eq in Eax4.
-        destruct (Z.leb (Z.of_nat c) (co_index hd)); cbn [sub_at]; rewrite Eax4; reflexivity.
-      * cbn [sub_at]; rewrite Eax2; reflexivity.
+        destruct (Z.leb (Z.of_nat c) (co_index hd)); cbn [sub_at co_axis co_index co_sort co_offset]; try rewrite Eax4; try rewrite Eax2; reflexivity.
+      * cbn [sub_at co_axis co_index co_sort co_offset]; try rewrite Eax2; reflexivity.
   - apply wf_struct_prepend in Hw as [Hc [Hargs He]].
     rewrite sub_at_prepend, !lift_prepend, sub_at_prepend; simpl.
     rewrite !with_args_with_args, !cell_mask_with_args, !cell_mask_2, !cell_mask_4, !map_map.
     assert (Hmap : map (fun x => lift 4 k c (sub_at 2 p d2 d4 x)) (c_args cell) =
                    map (fun x => sub_at 2 p d2 d4 (lift 4 k c x)) (c_args cell)).
-    { induction IHargs as [|u us IHu IHus]; simpl; [reflexivity |].
+    { induction IHargs as [|u us IHu Htail IHus]; simpl; [reflexivity |].
       inversion Hargs as [| ? ? Hu Hus]; subst; f_equal; [apply IHu; auto | exact (IHus Hus)]. }
     rewrite Hmap; f_equal.
     destruct (H_cell_birkhoff cell Hc) as [_ [Bk2 [_ [Bk4 [_ [_ [L42 _]]]]]]].
@@ -1848,22 +1908,22 @@ Proof.
   intros Hwp Hwq Hwb; induction b as [hd | cell e IHargs IHe] using tm_tape_ind;
     intros d2 d4 e2 e4 He2 He4.
   - cbn [wf_struct] in Hwb; cbn [sub_at].
-    destruct (Nat.eqb (co_axis hd) 4) eqn:Eax; [| cbn [sub_at]; rewrite Eax; reflexivity].
-    apply Nat.eqb_eq in Eax.
+    destruct (Nat.eqb (co_axis hd) 4) eqn:Eax; [| cbn [sub_at co_axis co_index co_sort co_offset]; try rewrite Eax; reflexivity].
+    apply Nat.eqb_eq in Eax; cbn [Nat.eqb].
     destruct (Z.ltb (co_index hd) (Z.of_nat e4)) eqn:Elt1.
     + apply Z.ltb_lt in Elt1.
       assert (Elt2 : Z.ltb (co_index hd) (Z.of_nat (S d4)) = true) by (apply Z.ltb_lt; lia).
       assert (Elt3 : Z.ltb (co_index hd) (Z.of_nat d4) = true) by (apply Z.ltb_lt; lia).
-      rewrite Elt2; cbn [sub_at]; rewrite Eax, Elt1, Elt3; reflexivity.
+      rewrite Elt2; cbn [sub_at co_axis co_index co_sort co_offset]; try rewrite Eax; cbn [Nat.eqb]; rewrite (proj2 (Z.ltb_lt _ _) Elt1), Elt3; reflexivity.
     + apply Z.ltb_ge in Elt1.
       destruct (Z.eqb (co_index hd) (Z.of_nat e4)) eqn:Eeq1.
       * apply Z.eqb_eq in Eeq1.
         assert (Elt2 : Z.ltb (co_index hd) (Z.of_nat (S d4)) = true) by (apply Z.ltb_lt; lia).
-        rewrite Elt2; cbn [sub_at]; rewrite Eax.
+        rewrite Elt2; cbn [sub_at co_axis co_index co_sort co_offset]; try rewrite Eax; cbn [Nat.eqb].
         assert (Elt1' : Z.ltb (co_index hd) (Z.of_nat e4) = false) by (apply Z.ltb_ge; lia).
         rewrite Elt1', Eeq1, Z.eqb_refl, !splice_tm_axis4_id by assumption.
         rewrite lift_sub_at_4_le by (exact Hwq || lia).
-        rewrite lift_2_sub_at_4_le by (apply wf_struct_lift; auto || lia).
+        rewrite lift_2_sub_at_4_le by (solve [lia | apply wf_struct_lift; auto]).
         replace (d2 - e2 + e2) with d2 by lia.
         replace (d4 - e4 + e4) with d4 by lia.
         reflexivity.
@@ -1878,13 +1938,17 @@ Proof.
         -- apply Z.ltb_ge in Elt2.
            destruct (Z.eqb (co_index hd) (Z.of_nat (S d4))) eqn:Eeq2.
            ++ apply Z.eqb_eq in Eeq2.
-              cbn [sub_at]; rewrite Eax, !splice_tm_axis4_id by assumption.
+              cbn [sub_at co_axis co_index co_sort co_offset]; rewrite Eax; cbn [Nat.eqb].
+              rewrite (splice_tm_axis4_id hd _ Hwb Eax).
               assert (Elt3 : Z.ltb (co_index hd - 1) (Z.of_nat d4) = false) by (apply Z.ltb_ge; lia).
               assert (Eeq3 : Z.eqb (co_index hd - 1) (Z.of_nat d4) = true) by (apply Z.eqb_eq; lia).
-              rewrite Elt3, Eeq3, splice_tm_axis4_id by assumption.
+              rewrite Elt3, Eeq3.
+              assert (Hc' : H_coord (mkCoord (co_sort hd) 4 (co_index hd - 1) (co_offset hd)) = 0).
+              { rewrite <- Eax. apply H_coord_set_index; [exact Hwb | auto | lia]. }
+              rewrite splice_tm_axis4_id by (try exact Hc'; reflexivity).
               replace (S d4) with (d4 + 1) by lia.
               rewrite <- (lift_lift p 4 d4 1 0 e4) by lia.
-              rewrite <- (lift_comm_axes _ 2 4 d2 1 0 e4) by lia.
+              rewrite (lift_comm_axes _ 2 4 d2 1 0 e4) by lia.
               symmetry; apply sub_at_lift_cancel_4.
               apply wf_struct_lift; [auto | apply wf_struct_lift; auto].
            ++ apply Z.eqb_neq in Eeq2.
@@ -1900,7 +1964,7 @@ Proof.
     assert (Hmap : map (fun x => sub_at 4 p d2 d4 (sub_at 4 q e2 e4 x)) (c_args cell) =
                    map (fun x => sub_at 4 (sub_at 4 p (d2 - e2) (d4 - e4) q) e2 e4
                                         (sub_at 4 p d2 (S d4) x)) (c_args cell)).
-    { induction IHargs as [|u us IHu IHus]; simpl; [reflexivity |].
+    { induction IHargs as [|u us IHu Htail IHus]; simpl; [reflexivity |].
       inversion Hargs as [| ? ? Hu Hus]; subst; f_equal; [apply IHu; auto | exact (IHus Hus)]. }
     rewrite Hmap; f_equal.
     destruct (H_cell_birkhoff cell Hc) as [_ [Bk2 [_ [Bk4 [_ [_ [L42 _]]]]]]].
@@ -1928,18 +1992,18 @@ Proof.
   induction b as [hd | cell e IHargs IHe] using tm_tape_ind;
     intros d2 d4 e2 e4 He2.
   - cbn [wf_struct] in Hwb; cbn [sub_at].
-    destruct (Nat.eqb (co_axis hd) 2) eqn:Eax; [| cbn [sub_at]; rewrite Eax; reflexivity].
-    apply Nat.eqb_eq in Eax.
+    destruct (Nat.eqb (co_axis hd) 2) eqn:Eax; [| cbn [sub_at co_axis co_index co_sort co_offset]; try rewrite Eax; reflexivity].
+    apply Nat.eqb_eq in Eax; cbn [Nat.eqb].
     destruct (Z.ltb (co_index hd) (Z.of_nat e2)) eqn:Elt1.
     + apply Z.ltb_lt in Elt1.
       assert (Elt2 : Z.ltb (co_index hd) (Z.of_nat (S d2)) = true) by (apply Z.ltb_lt; lia).
       assert (Elt3 : Z.ltb (co_index hd) (Z.of_nat d2) = true) by (apply Z.ltb_lt; lia).
-      rewrite Elt2; cbn [sub_at]; rewrite Eax, Elt1, Elt3; reflexivity.
+      rewrite Elt2; cbn [sub_at co_axis co_index co_sort co_offset]; try rewrite Eax; cbn [Nat.eqb]; rewrite (proj2 (Z.ltb_lt _ _) Elt1), Elt3; reflexivity.
     + apply Z.ltb_ge in Elt1.
       destruct (Z.eqb (co_index hd) (Z.of_nat e2)) eqn:Eeq1.
       * apply Z.eqb_eq in Eeq1.
         assert (Elt2 : Z.ltb (co_index hd) (Z.of_nat (S d2)) = true) by (apply Z.ltb_lt; lia).
-        rewrite Elt2; cbn [sub_at]; rewrite Eax.
+        rewrite Elt2; cbn [sub_at co_axis co_index co_sort co_offset]; try rewrite Eax; cbn [Nat.eqb].
         assert (Elt1' : Z.ltb (co_index hd) (Z.of_nat e2) = false) by (apply Z.ltb_ge; lia).
         rewrite Elt1', Eeq1, Z.eqb_refl.
         rewrite sub_at_splice by (right; exists l1', (mq + e2), 0, 0; apply H_scoped_lift_2, Hq).
@@ -1979,7 +2043,7 @@ Proof.
     assert (Hmap : map (fun x => sub_at 2 p d2 d4 (sub_at 2 q e2 e4 x)) (c_args cell) =
                    map (fun x => sub_at 2 (sub_at 2 p (d2 - e2) 0 q) e2 e4
                                         (sub_at 2 p (S d2) d4 x)) (c_args cell)).
-    { induction IHargs as [|u us IHu IHus]; simpl; [reflexivity |].
+    { induction IHargs as [|u us IHu Htail IHus]; simpl; [reflexivity |].
       inversion Hargs as [| ? ? Hu Hus]; subst; f_equal; [apply IHu; auto | exact (IHus Hus)]. }
     rewrite Hmap; f_equal.
     destruct (H_cell_birkhoff cell Hc) as [_ [Bk2 _]].
@@ -2005,34 +2069,34 @@ Proof.
     destruct (Nat.eqb (co_axis hd) 2) eqn:Eax2; simpl.
     + apply Nat.eqb_eq in Eax2; rewrite Eax2; simpl.
       destruct (Z.ltb (co_index hd) (Z.of_nat e2)) eqn:Elt.
-      * cbn [sub_at]; rewrite Eax2, Elt; reflexivity.
+      * cbn [sub_at co_axis co_index co_sort co_offset]; try rewrite Eax2; cbn [Nat.eqb]; try rewrite Elt; reflexivity.
       * destruct (Z.eqb (co_index hd) (Z.of_nat e2)) eqn:Eeq.
-        -- cbn [sub_at]; rewrite Elt, Eeq.
+        -- cbn [sub_at co_axis co_index co_sort co_offset]; cbn [Nat.eqb]; try rewrite Elt; try rewrite Eeq.
            pose proof (H_scoped_lift_2 _ _ _ _ _ _ e2 0 Hq) as Hq'.
            destruct (H_scoped_stage_inv 1 l1 (mq + e2) 0 0 _ eq_refl Hq')
              as [hd_q [-> [_ [_ [_ Haq]]]]].
            cbn [splice_tm sub_at splice_coord]; simpl.
            assert (Eneq : Nat.eqb (co_axis hd_q) 4 = false) by (apply Nat.eqb_neq; lia).
-           rewrite Eneq; reflexivity.
-        -- cbn [sub_at]; rewrite Eax2, Elt, Eeq; reflexivity.
+           rewrite Eneq; try rewrite Eax2; reflexivity.
+        -- cbn [sub_at co_axis co_index co_sort co_offset]; try rewrite Eax2; cbn [Nat.eqb]; try rewrite Elt; try rewrite Eeq; reflexivity.
     + destruct (Nat.eqb (co_axis hd) 4) eqn:Eax4; simpl.
       * apply Nat.eqb_eq in Eax4.
         destruct (Z.ltb (co_index hd) (Z.of_nat d4)) eqn:Elt.
-        -- cbn [sub_at]; rewrite Eax4, Elt; reflexivity.
+        -- cbn [sub_at co_axis co_index co_sort co_offset]; try rewrite Eax4; cbn [Nat.eqb]; try rewrite Elt; reflexivity.
         -- destruct (Z.eqb (co_index hd) (Z.of_nat d4)) eqn:Eeq.
-           ++ cbn [sub_at]; rewrite Eax4, Elt, Eeq, !splice_tm_axis4_id by assumption.
+           ++ cbn [sub_at co_axis co_index co_sort co_offset]; try rewrite Eax4; cbn [Nat.eqb]; try rewrite Elt; try rewrite Eeq; rewrite !splice_tm_axis4_id by assumption.
               replace (S d2) with (d2 + 1) by lia.
               rewrite <- (lift_lift _ 2 d2 1 0 e2) by lia.
               symmetry; apply sub_at_lift_cancel_2.
               apply wf_struct_lift; [auto | apply wf_struct_lift; auto].
-           ++ cbn [sub_at]; rewrite Eax4; reflexivity.
-      * cbn [sub_at]; rewrite Eax4; reflexivity.
+           ++ cbn [sub_at co_axis co_index co_sort co_offset]; try rewrite Eax4; try rewrite Eax2; cbn [Nat.eqb]; reflexivity.
+      * cbn [sub_at co_axis co_index co_sort co_offset]; try rewrite Eax4; try rewrite Eax2; cbn [Nat.eqb]; reflexivity.
   - apply wf_struct_prepend in Hwb as [Hc [Hargs He]].
     rewrite !sub_at_prepend; simpl.
     rewrite !with_args_with_args, !cell_mask_with_args, !cell_mask_4, !cell_mask_2, !map_map.
     assert (Hmap : map (fun x => sub_at 4 p d2 d4 (sub_at 2 q e2 e4 x)) (c_args cell) =
                    map (fun x => sub_at 2 q e2 e4 (sub_at 4 p (S d2) d4 x)) (c_args cell)).
-    { induction IHargs as [|u us IHu IHus]; simpl; [reflexivity |].
+    { induction IHargs as [|u us IHu Htail IHus]; simpl; [reflexivity |].
       inversion Hargs as [| ? ? Hu Hus]; subst; f_equal; [apply IHu; auto | exact (IHus Hus)]. }
     rewrite Hmap; f_equal.
     destruct (H_cell_birkhoff cell Hc) as [_ [Bk2 [_ [Bk4 [_ [_ [L42 _]]]]]]].
@@ -2059,34 +2123,34 @@ Proof.
     destruct (Nat.eqb (co_axis hd) 4) eqn:Eax4; simpl.
     + apply Nat.eqb_eq in Eax4; rewrite Eax4; simpl.
       destruct (Z.ltb (co_index hd) (Z.of_nat e4)) eqn:Elt.
-      * cbn [sub_at]; rewrite Eax4, Elt; reflexivity.
+      * cbn [sub_at co_axis co_index co_sort co_offset]; try rewrite Eax4; cbn [Nat.eqb]; try rewrite Elt; reflexivity.
       * destruct (Z.eqb (co_index hd) (Z.of_nat e4)) eqn:Eeq.
-        -- cbn [sub_at]; rewrite Elt, Eeq, !splice_tm_axis4_id by assumption.
+        -- cbn [sub_at co_axis co_index co_sort co_offset]; cbn [Nat.eqb]; try rewrite Elt; try rewrite Eeq; rewrite !splice_tm_axis4_id by assumption.
            rewrite (lift_4_sub_at_2 p l1 mp q Hp Hwq).
-           rewrite lift_sub_at_2_le by (apply wf_struct_lift; auto || lia).
+           rewrite lift_sub_at_2_le by (solve [lia | apply wf_struct_lift; auto]).
            replace (d2 - e2 + e2) with d2 by lia.
-           apply sub_at_2_d4_irrel.
-        -- cbn [sub_at]; rewrite Eax4, Elt, Eeq; reflexivity.
+           rewrite Eax4; cbn [Nat.eqb]; apply sub_at_2_d4_irrel.
+        -- cbn [sub_at co_axis co_index co_sort co_offset]; try rewrite Eax4; cbn [Nat.eqb]; try rewrite Elt; try rewrite Eeq; reflexivity.
     + destruct (Nat.eqb (co_axis hd) 2) eqn:Eax2; simpl.
       * apply Nat.eqb_eq in Eax2.
         destruct (Z.ltb (co_index hd) (Z.of_nat d2)) eqn:Elt.
-        -- cbn [sub_at]; rewrite Eax2; reflexivity.
+        -- cbn [sub_at co_axis co_index co_sort co_offset]; try rewrite Eax2; cbn [Nat.eqb]; reflexivity.
         -- destruct (Z.eqb (co_index hd) (Z.of_nat d2)) eqn:Eeq.
            ++ pose proof (H_scoped_lift_2 _ _ _ _ _ _ d2 0 Hp) as Hp'.
               destruct (H_scoped_stage_inv 1 l1 (mp + d2) 0 0 _ eq_refl Hp')
                 as [hd_p [-> [_ [_ [_ Hap]]]]].
               cbn [splice_tm sub_at splice_coord]; simpl.
               assert (Eneq : Nat.eqb (co_axis hd_p) 4 = false) by (apply Nat.eqb_neq; lia).
-              rewrite Eneq; reflexivity.
-           ++ cbn [sub_at]; rewrite Eax2; reflexivity.
-      * cbn [sub_at]; rewrite Eax4; reflexivity.
+              rewrite Eneq; try rewrite Eax2; reflexivity.
+           ++ cbn [sub_at co_axis co_index co_sort co_offset]; try rewrite Eax2; cbn [Nat.eqb]; reflexivity.
+      * cbn [sub_at co_axis co_index co_sort co_offset]; try rewrite Eax4; try rewrite Eax2; cbn [Nat.eqb]; reflexivity.
   - apply wf_struct_prepend in Hwb as [Hc [Hargs He]].
     rewrite !sub_at_prepend; simpl.
     rewrite !with_args_with_args, !cell_mask_with_args, !cell_mask_2, !cell_mask_4, !map_map.
     assert (Hmap : map (fun x => sub_at 2 p d2 d4 (sub_at 4 q e2 e4 x)) (c_args cell) =
                    map (fun x => sub_at 4 (sub_at 2 p (d2 - e2) 0 q) e2 e4
                                         (sub_at 2 p d2 d4 x)) (c_args cell)).
-    { induction IHargs as [|u us IHu IHus]; simpl; [reflexivity |].
+    { induction IHargs as [|u us IHu Htail IHus]; simpl; [reflexivity |].
       inversion Hargs as [| ? ? Hu Hus]; subst; f_equal; [apply IHu; auto | exact (IHus Hus)]. }
     rewrite Hmap; f_equal.
     destruct (H_cell_birkhoff cell Hc) as [_ [Bk2 [_ [Bk4 [_ [_ [L42 _]]]]]]].
