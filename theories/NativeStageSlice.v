@@ -1,6 +1,6 @@
 (** Semantic stage substitution under an arbitrary local-stage cutoff. *)
 From Stdlib Require Import List Arith Lia Bool.
-From VTape Require Import AlgebraicKernel NativeStageInstantiation NativeStageBounds
+From VTape Require Import AlgebraicKernel NativeStageMembershipAction NativeStageInstantiation NativeStageBounds
  NativeStageValuation NativeStageDecision.
 Import ListNotations Algebraic.
 
@@ -96,42 +96,32 @@ Proof.
        apply Nat.ltb_lt. apply Nat.ltb_ge in E. apply Nat.eqb_neq in E'. lia.
 Qed.
 
+Lemma stage_slice_membership_action C D p k : StageSlice C D p k ->
+ StageMembershipAction C D (inst_stage_at p k).
+Proof.
+ intros HS; constructor.
+ - intros s H; eapply stage_wf_slice; eauto.
+ - intros F B HV; exists F,(subst_stage_val p k F B); split.
+   + exact (slice_pullback _ _ _ _ HS F B HV).
+   + apply eval_inst_stage_at.
+Qed.
 Lemma stage_decl_wf_slice C D p k d :
  StageSlice C D p k -> StageDeclWf C d -> StageDeclWf D (inst_decl_at p k d).
-Proof.
- intros HS [Hup Hlo]. split; cbn [inst_decl_at upper lowers].
- - eapply stage_wf_slice; eauto.
- - rewrite Forall_map. eapply Forall_impl; [|exact Hlo]. intros; eapply stage_wf_slice; eauto.
-Qed.
+Proof. intros HS H; exact (stage_action_decl_wf _ _ _ _ (stage_slice_membership_action C D p k HS) H). Qed.
 Lemma stage_le_slice C D p k s t :
  StageSlice C D p k -> StageLe C s t ->
  StageLe D (inst_stage_at p k s) (inst_stage_at p k t).
-Proof.
- intros HS [Hs [Ht Hle]]. split; [eauto using stage_wf_slice|split; [eauto using stage_wf_slice|]].
- intros F B HV; rewrite !eval_inst_stage_at. apply Hle; eapply slice_pullback; eauto.
-Qed.
+Proof. intros HS H; exact (stage_action_le _ _ _ _ _ (stage_slice_membership_action C D p k HS) H). Qed.
 Lemma stage_lt_slice C D p k s t :
  StageSlice C D p k -> StageLt C s t ->
  StageLt D (inst_stage_at p k s) (inst_stage_at p k t).
-Proof.
- intros HS [Hs [Ht Hle]]. split; [eauto using stage_wf_slice|split; [eauto using stage_wf_slice|]].
- intros F B HV; rewrite !eval_inst_stage_at. apply Hle; eapply slice_pullback; eauto.
-Qed.
+Proof. intros HS H; exact (stage_action_lt _ _ _ _ _ (stage_slice_membership_action C D p k HS) H). Qed.
 Lemma stage_in_slice C D p k s d :
  StageSlice C D p k -> StageIn C s d -> StageIn D (inst_stage_at p k s) (inst_decl_at p k d).
-Proof.
- intros HS [Hs [Hd Hin]]. split; [eauto using stage_wf_slice|split; [eauto using stage_decl_wf_slice|]].
- intros F B HV; rewrite eval_inst_stage_at, sat_decl_inst_stage_at.
- apply Hin; eapply slice_pullback; eauto.
-Qed.
+Proof. intros HS H; exact (stage_action_member _ _ _ _ _ (stage_slice_membership_action C D p k HS) H). Qed.
 Lemma stage_inhabited_slice C D p k d :
  StageSlice C D p k -> Inhabited C d -> Inhabited D (inst_decl_at p k d).
-Proof.
- intros HS [Hd Hinh]. split; [eauto using stage_decl_wf_slice|].
- intros F B HV.
- destruct (Hinh F _ (slice_pullback _ _ _ _ HS F B HV)) as [w Hw].
- exists w; now apply sat_decl_inst_stage_at.
-Qed.
+Proof. intros HS H; exact (stage_action_formation _ _ _ _ (stage_slice_membership_action C D p k HS) H). Qed.
 Lemma lift_stage_amount_zero p : lift_stage 0 0 p = p.
 Proof. destruct p as [[n|[x|i]] off]; try reflexivity. unfold lift_stage,lift_ref; cbn; now rewrite Nat.add_0_r. Qed.
 Lemma stage_slice_here C d p : StageIn C p d -> StageSlice (push_local (StageDomain d) C) C p 0.

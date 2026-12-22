@@ -1,7 +1,7 @@
 (** Insertion into the local stage layer. Its semantic side condition is
     transported by restricting valuations along the inserted index. *)
 From Stdlib Require Import List Arith Bool Lia.
-From VTape Require Import AlgebraicKernel NativeCanonicityScope NativeCanonicityShapes
+From VTape Require Import AlgebraicKernel NativeStageMembershipAction NativeBoundary NativeCanonicityScope NativeCanonicityShapes
   NativeCanonicityProgress NativeTypingScope NativeTypingScopeTransfer NativeStageValuation
   Internal.ReductionTransport Internal.OperationTransport Internal.TapeEncoding Internal.EncodingEquivalence
   NativeTermWeakening.
@@ -52,15 +52,7 @@ Proof.
 Qed.
 Lemma lift_stage_scope_id t a fs m ft n k :
   scoped a (depth4 fs m ft n) t=true -> m<=k -> lift Stage 1 k t=t.
-Proof.
-  intros H Hk.
-  assert (E : erase (lift Stage 1 k t)=erase t).
-  { rewrite native_lift_erase; cbn [axis_num].
-    apply (TapeScope.lift_2_scoped_id (erase t) (sort_num a) fs m ft n 1 k).
-    - exact (proj1 (native_scoped_equiv t a (depth4 fs m ft n)) H).
-    - exact Hk. }
-  apply (f_equal read) in E; now rewrite !read_erase in E.
-Qed.
+Proof. intros H Hk; exact (boundary_lift_absent t Stage a (depth4 fs m ft n) 1 k H Hk). Qed.
 
 Lemma stage_insert_length k L L' : StageInsert k L L' -> length L'=S (length L).
 Proof. induction 1; simpl; congruence. Qed.
@@ -167,41 +159,30 @@ Proof.
     change (((if k <=? i then i+1 else i) <? depth_stage C')=true).
     rewrite (stageweak_depth _ _ _ HW). apply Nat.ltb_lt in Hs. apply Nat.ltb_lt. destruct (k <=? i); lia.
 Qed.
+Lemma stageweak_membership_action k C C' : StageWeak k C C' ->
+ StageMembershipAction C C' (lift_stage 1 k).
+Proof.
+ intros HW; constructor.
+ - intros s Hs; eapply stage_wf_stageweak; eauto.
+ - intros F B HV; exists F,(fun i=>B (weak_index k i)); split.
+   + eapply valid_stage_weak_pullback; eauto.
+   + apply eval_stage_weak.
+Qed.
 Lemma stage_decl_wf_stageweak k C C' D : StageWeak k C C' ->
   StageDeclWf C D -> StageDeclWf C' (lift_decl 1 k D).
-Proof.
-  intros HW [Hu Hl]; destruct D as [lim u ls]; unfold StageDeclWf; cbn [lift_decl upper lowers] in *; split.
-  - eapply stage_wf_stageweak; eauto.
-  - rewrite Forall_map. eapply Forall_impl; [|exact Hl]; intros; eapply stage_wf_stageweak; eauto.
-Qed.
+Proof. intros HW H; exact (stage_action_decl_wf _ _ _ _ (stageweak_membership_action k C C' HW) H). Qed.
 Lemma inhabited_stageweak k C C' D : StageWeak k C C' ->
   Inhabited C D -> Inhabited C' (lift_decl 1 k D).
-Proof.
-  intros HW [HD Hinh]; split; [eauto using stage_decl_wf_stageweak|].
-  intros F B HV. destruct (Hinh F (fun i=>B (weak_index k i)) (valid_stage_weak_pullback _ _ _ _ _ HW HV)) as [v Hv].
-  exists v; now apply sat_decl_weak.
-Qed.
+Proof. intros HW H; exact (stage_action_formation _ _ _ _ (stageweak_membership_action k C C' HW) H). Qed.
 Lemma stage_in_stageweak k C C' s D : StageWeak k C C' ->
   StageIn C s D -> StageIn C' (lift_stage 1 k s) (lift_decl 1 k D).
-Proof.
-  intros HW [Hs [HD Hsat]]; split; [eauto using stage_wf_stageweak|split; [eauto using stage_decl_wf_stageweak|]].
-  intros F B HV. rewrite eval_stage_weak,sat_decl_weak.
-  exact (Hsat F (fun i=>B (weak_index k i)) (valid_stage_weak_pullback _ _ _ _ _ HW HV)).
-Qed.
+Proof. intros HW H; exact (stage_action_member _ _ _ _ _ (stageweak_membership_action k C C' HW) H). Qed.
 Lemma stage_le_stageweak k C C' s t : StageWeak k C C' ->
   StageLe C s t -> StageLe C' (lift_stage 1 k s) (lift_stage 1 k t).
-Proof.
-  intros HW [Hs [Ht Hle]]; split; [eauto using stage_wf_stageweak|split; [eauto using stage_wf_stageweak|]].
-  intros F B HV; rewrite !eval_stage_weak.
-  exact (Hle F (fun i=>B (weak_index k i)) (valid_stage_weak_pullback _ _ _ _ _ HW HV)).
-Qed.
+Proof. intros HW H; exact (stage_action_le _ _ _ _ _ (stageweak_membership_action k C C' HW) H). Qed.
 Lemma stage_lt_stageweak k C C' s t : StageWeak k C C' ->
   StageLt C s t -> StageLt C' (lift_stage 1 k s) (lift_stage 1 k t).
-Proof.
-  intros HW [Hs [Ht Hlt]]; split; [eauto using stage_wf_stageweak|split; [eauto using stage_wf_stageweak|]].
-  intros F B HV; rewrite !eval_stage_weak.
-  exact (Hlt F (fun i=>B (weak_index k i)) (valid_stage_weak_pullback _ _ _ _ _ HW HV)).
-Qed.
+Proof. intros HW H; exact (stage_action_lt _ _ _ _ _ (stageweak_membership_action k C C' HW) H). Qed.
 Lemma stage_check_stageweak k C C' D q : StageWeak k C C' ->
   StageCheck C D q -> StageCheck C' (lift_decl 1 k D) (lift_stage_query k q).
 Proof.
@@ -233,10 +214,7 @@ Proof.
   destruct d; cbn [domain_delta].
   - replace (k+1) with (S k) by lia. symmetry. exact (native_stage_lift_comm (univ s) k).
   - rewrite Nat.add_0_r.
-    assert (E : forall t, lift Stage 0 0 t=t).
-    { intro t. assert (He : erase (lift Stage 0 0 t)=erase t) by (rewrite native_lift_erase; apply TapeScope.lift_zero).
-      apply (f_equal read) in He; now rewrite !read_erase in He. }
-    rewrite !E; reflexivity.
+    rewrite !boundary_lift_zero; reflexivity.
 Qed.
 Lemma lift_stage_sub_legacy a p B U k :
   structuralb B=true -> sub a p 0 B=Some U ->

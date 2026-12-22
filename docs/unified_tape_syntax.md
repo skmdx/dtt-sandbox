@@ -124,6 +124,14 @@ run_action (edge_path_action (p ++ q)) x a
 
 また、局所文脈の追加・射影・恒等を並べた `context_path` の深さは合成作用による計算と一致する（`context_path_depth`）。射影と局所・自由宣言の追加、自由カーソルのパディングとの交換則も、保持される軸と遮断される軸の場合分けで証明されている。これは文脈演算の等式であり、対応する項セルが任意の型付けについて可換であるという主張ではない。
 
+### グレードと所属
+
+`NativeGradeAlgebra.v` はこの diamond を決定可能な半順序 `GradeOrder` の具体例とする。可視性 `Visibility` は下方閉集合で、全体・空・主下方集合・積（共通部分）・和（合併）の法則を一点ごとに証明している。全体は恒等の可視性、真の部分集合は既存の五種類の `SealMode` に一意に対応する。
+
+`GradeFamily F := forall g, list (F g)` はグレードごとに異なる宣言型を許す。所属は `In`、局所位置は `nth_error` で表し、可視グレードの宣言とその位置は制限によって変化しない。不可視グレードのリストは空となる。拡張を制限の内側から外側に移す場合、拡張グレードが可視なら挿入を保持し、不可視なら破棄する。
+
+具体的な `context_family C` は自由宣言についてキーつきのリスト、局所宣言について新しいものを先頭とするリストを保持する。シールによる投影と宣言族の制限は一致する。なお自由座標のカーソルは宣言リストとは別であり、スコープの深さの自由成分は存在フラグ（0/1）であって宣言数ではない。局所ステージ拡張による既存の局所項宣言の lift は `rebase_stage_family` として別扱いする。
+
 ## 3. 文脈、スコープ、代入
 
 文脈 `Context` はステージ層と項層の組であり、各層は共通の構造を持つ:
@@ -167,6 +175,27 @@ boundary_shift a z M          = shift_free a z M
 `boundary_apply rho M` は全軸を対象に入口参照を一度に編集する実行可能な部分関数である。捕獲回避のため経路の局所増分を使うが、任意の項像や改名先がシール後にも参照可能か、適切な軸・型を持つかは別の妥当性条件を必要とする。`Some N` は一般のスコープ保存や型保存の証明書ではなく、拒否や不適合な splice、構造検査によって `None` になる場合もある。局所参照を持たない適合像への自由代入についても `boundary_free_checked_exact` が既存演算との一致を保証する。
 
 `NativeBoundaryLaws.v` では生構文上の恒等則、自由・局所の種類を維持する改名の合成則（第一の改名に条件を課す）、改名の全域性・構造保存、および検査付き改名の合成則を証明している。さらに、ステージと項への同時編集、束縛の保護、捕獲回避、部分シールの実行例を検査する。任意の境界編集の合成則、全域性、一般のモナド則はここでは主張しない。
+
+### 種類付き割当と文脈拡張
+
+`NativeComprehension.v` の `Assignment := forall a : Axis, Ref -> ElementAt a` はステージ参照の像をステージ式、項参照の像を項に限定する。境界編集 `assignment_apply` はこの割当を捕獲回避的に実行する。局所拡張に対して `assignment_extend` は新しい index 0 の像を指定し、旧参照は index をずらす。`assignment_forget` は逆に最新参照を除いた割当を取り出す。
+
+`assignment_newest` と `assignment_forget` の組による割当の分解・再構成は一点ごとの等式で成立する。`NativeAssignmentNaturality.v` は `assignment_apply (assignment_forget a rho) M = assignment_apply rho (lift a 1 0 M)` を証明し、拡張割当に対するβ則も得る。いずれも部分関数の等式であり、任意の像による編集の成功や型保存を意味しない。
+
+
+### 型付き割当の内包則
+
+`NativeTypedAssignment.v` は、整形式な C と D、および種類付き割当 `rho` に対し、C の各宣言参照の像が再添字付けされた宣言域に D で所属することを `TypedAssignment C D rho` と定める。整形式な局所拡張 C.d では次が成立する（d の種類 a はステージ・項のいずれでもよい）。
+
+```text
+TypedAssignment (C.d) D rho
+  <-> TypedAssignment C D (assignment_forget a rho)
+      /\ exists e,
+          assignment_domain (assignment_forget a rho) a d = Some e
+          /\ Member D a e (assignment_newest a rho)
+```
+
+対形成・分解・一意性は点ごとの割当等式で成立する。射影と所属要素による切断も型付き割当であり、`ReindexStep` の各生成子がこの割当表現から実行できることを証明している。ただし任意の型付き割当への一般の型保存や合成則は未証明であり、`ReindexPath` の型保存とは区別する。自由拡張についてはキー生成器の状態を保存し、同じ宣言族でもパディングによって次の自由変数のキーが変わることを回帰例で確認している。
 
 ## 4. 序数ステージ意味論
 
@@ -231,6 +260,19 @@ boundary_shift a z M          = shift_free a z M
 `Cumul C A B` は (i) `Conv A B`、または (ii) `A` が宇宙 `univ s` と変換可能、`StageLe C s t`、`univ t` と `B` が変換可能、のいずれか。Π内の共変累積性は追加されていない。
 
 `DefEq C M N T` は `eq_conv`（型付き変換）、`eq_trans`、`eq_cumul`、`eq_eta_dir`（Π型のη展開、両方向）、`eq_frame`（スコープを考慮した型付き合同）の 5 規則。ηは `Conv` に加えず、型付き等式の層に留める。
+
+### 形成と所属から見た型判断
+
+`NativeMembership.v` は `DomainAt Stage = StageDecl`、`ElementAt Stage = StageExpr`、`DomainAt Term = ElementAt Term = tm` とする種類付きのインターフェースを与える。
+
+- `Formation C a d s` は元の `Check C (pack_domain a d) (inl s)` と同値。
+- `Member C a d p` は `Check C (pack_domain a d) (inr (pack_element a p))` と同値。
+
+`DeclarationExtension` は形成された宣言の拡張を証拠付きで扱い、自由拡張の空局所文脈とパディングの条件を保持する。生成変数は拡張後の適切に引き上げた宣言に所属する。保存宣言の局所位置 `i` に対する所属は宣言を `S i` 回引き上げたものを用いる（`local_declaration_member`）。自由参照の検索成功はキー付き宣言の所属と参照の所属をともに与える。可視局所グレードではシールによる射影後にも同じ局所位置を保ち、対応する所属を得る。
+
+ステージ宣言の形成は、各評価ごとに区間内の値が存在することを意味する。一方、所属には全評価に共通する一つの構文的ステージ式が必要である。この区別は `NativeMembershipRegression.v` で検証している。二つの独立な自由ステージ `x,y < ω` の双方より大きく `ω` 未満の区間は各評価で非空だが、その要求をすべての評価について満たす単一のステージ式はない。
+
+`NativeStageMembershipAction.v` はステージ式の変換に必要な整形式性と、一つの共通評価の引き戻しをまとめる。形成・所属・順序の保存と作用の合成をそこから導く。`NativeMembershipTransport.v` は型付きの拡張への射影（式を lift）、所属要素による切断（式へ代入）、シールの外側への忘却から生成される `ReindexPath` について、型付け・検査・所属・形成の保存を証明する。生成変数の所属と、射影に続けて切断を適用した際のβ則が成立する。任意の種類付き割当がこれらの型付き経路を与えるという主張ではない。
 
 ### 型付き一穴フレーム列の合成
 

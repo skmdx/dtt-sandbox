@@ -1,7 +1,7 @@
 (** Scope-preserving context extensions; no renaming is required when a
     dropped scope is restored and existing de Bruijn indices are unchanged. *)
 From Stdlib Require Import List Arith Bool Lia ZArith.
-From VTape Require Import AlgebraicKernel NativeStageValuation NativeFreeStageTyping NativeContextProjection.
+From VTape Require Import AlgebraicKernel NativeStageMembershipAction NativeStageValuation NativeFreeStageTyping NativeContextProjection.
 Import ListNotations Algebraic.
 Local Infix "|>>" := prepend (at level 60,right associativity).
 Record ContextEmbedding C C' : Prop := {
@@ -27,19 +27,23 @@ Proof.
  - destruct HE as [d [Hx Hd]]; exists d; eauto using emb_stage_free.
  - change (Nat.ltb i (depth_stage C)=true) in Hs. change (Nat.ltb i (depth_stage C')=true). apply Nat.ltb_lt in Hs; apply Nat.ltb_lt; pose proof (emb_stage_depth _ _ H); lia.
 Qed.
-Lemma embedding_decl_wf C C' d : ContextEmbedding C C' -> StageDeclWf C d -> StageDeclWf C' d.
+Lemma embedding_membership_action C C' : ContextEmbedding C C' ->
+ StageMembershipAction C C' (fun s=>s).
 Proof.
- intros H [Hu Hl]; split; eauto using embedding_stage_wf.
- apply Forall_forall; intros s Hs; eapply embedding_stage_wf; eauto; eapply Forall_forall; eauto.
+ intros HE; constructor.
+ - intros s Hs; eapply embedding_stage_wf; eauto.
+ - intros F B HV; exists F,B; split; [eapply embedding_valid; eauto|reflexivity].
 Qed.
+Lemma embedding_decl_wf C C' d : ContextEmbedding C C' -> StageDeclWf C d -> StageDeclWf C' d.
+Proof. intros HE H; pose proof (stage_action_decl_wf _ _ _ _ (embedding_membership_action C C' HE) H) as K; now rewrite map_stage_decl_id in K. Qed.
 Lemma embedding_stage_lt C C' s t : ContextEmbedding C C' -> StageLt C s t -> StageLt C' s t.
-Proof. intros H [Hs [Ht Hv]]; split; [eauto using embedding_stage_wf|split; [eauto using embedding_stage_wf|intros; apply Hv; eauto using embedding_valid]]. Qed.
+Proof. intros HE H; pose proof (stage_action_lt _ _ _ _ _ (embedding_membership_action C C' HE) H) as K; exact K. Qed.
 Lemma embedding_stage_le C C' s t : ContextEmbedding C C' -> StageLe C s t -> StageLe C' s t.
-Proof. intros H [Hs [Ht Hv]]; split; [eauto using embedding_stage_wf|split; [eauto using embedding_stage_wf|intros; apply Hv; eauto using embedding_valid]]. Qed.
+Proof. intros HE H; pose proof (stage_action_le _ _ _ _ _ (embedding_membership_action C C' HE) H) as K; exact K. Qed.
 Lemma embedding_stage_in C C' s d : ContextEmbedding C C' -> StageIn C s d -> StageIn C' s d.
-Proof. intros H [Hs [Hd Hv]]; split; [eauto using embedding_stage_wf|split; [eauto using embedding_decl_wf|intros; apply Hv; eauto using embedding_valid]]. Qed.
+Proof. intros HE H; pose proof (stage_action_member _ _ _ _ _ (embedding_membership_action C C' HE) H) as K; now rewrite map_stage_decl_id in K. Qed.
 Lemma embedding_inhabited C C' d : ContextEmbedding C C' -> Inhabited C d -> Inhabited C' d.
-Proof. intros H [Hd Hv]; split; eauto using embedding_decl_wf,embedding_valid. Qed.
+Proof. intros HE H; pose proof (stage_action_formation _ _ _ _ (embedding_membership_action C C' HE) H) as K; now rewrite map_stage_decl_id in K. Qed.
 Lemma embedding_stage_check C C' d q : ContextEmbedding C C' -> StageCheck C d q -> StageCheck C' d q.
 Proof. intros H; destruct q; simpl; [intros [-> Hd]; split; eauto using embedding_inhabited|intros [s [-> Hin]]; exists s; split; eauto using embedding_stage_in]. Qed.
 Lemma embedding_cumul C C' A B : ContextEmbedding C C' -> Cumul C A B -> Cumul C' A B.

@@ -1,5 +1,5 @@
 From Stdlib Require Import List Arith Lia Bool ZArith.
-From VTape Require Import AlgebraicKernel NativeCanonicityScope NativeCanonicityProgress NativeCanonicityShapes NativeClosureCongruence
+From VTape Require Import AlgebraicKernel NativeComprehension NativeCanonicityScope NativeCanonicityProgress NativeCanonicityShapes NativeClosureCongruence
  NativeInstantiationAlgebra Internal.ReductionTransport Internal.OperationTransport Internal.EncodingEquivalence Internal.TapeEncoding
  NativeReducibility NativeStrictReduction NativeLocalInstantiation.
 From VTape Require Internal.TapeScope Internal.ReductionBridge.
@@ -153,14 +153,7 @@ Lemma sub_absent_scope a b p k t fs ls ft lt :
  scoped b (depth4 fs ls ft lt) t = true ->
  (match a with Stage => ls | Term => lt end) <= k ->
  sub a p k t = Some t.
-Proof.
- intros H Hk. rewrite sub_reference. apply ReductionBridge.sub_erase; split.
- - eapply scoped_structural; exact H.
- - apply (proj1 (native_scoped_equiv t b (depth4 fs ls ft lt))) in H.
-   symmetry. destruct a; cbn [ReductionBridge.axis_num].
-   + rewrite TapeScope.sub_2_eq. exact (TapeScope.sub_at_2_scoped_id (erase p) (erase t) (sort_num b) fs ls ft lt k 0 H Hk).
-   + rewrite TapeScope.sub_4_eq. exact (TapeScope.sub_at_4_scoped_id (erase p) (erase t) (sort_num b) fs ls ft lt 0 k H Hk).
-Qed.
+Proof. intros H Hk; eapply native_sub_scoped_identity; [exact H|destruct a; exact Hk]. Qed.
 
 From VTape Require Import NativeStrongNormalization.
 

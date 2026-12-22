@@ -17,6 +17,7 @@
 | 強正規化 | 自由・局所の項変数・ステージ変数と文脈制限を含む任意の型付き項 |
 | 無矛盾性 | 最下位宇宙の非可住性、体系内部の空型の存在 |
 | 経路・境界・フレーム代数 | スコープ経路の合成、参照の由来と境界編集、型付きフレーム列の合同 |
+| 所属・文脈拡張 | グレード付き所属と射影、形成・所属判断の既存核との同値、型付き再添字付けと生成変数 |
 | 型保存 | 型付き代入、型妥当性、真の縮約・並列簡約とその閉包 |
 | 決定手続き | ステージ側条件、型付き項の変換・累積性、整形式文脈での正規項・正規型の型検査、ステージ宣言のみの文脈整形式性 |
 | 証明書検査 | 文脈・引数・型判断の有限導出証明書の検査と半決定可能性 |
@@ -33,6 +34,11 @@
 | [NativeScopePath.v](theories/NativeScopePath.v) | 経路のスコープ作用・参照の由来・文脈射影と拡張の代数 |
 | [NativeBoundary.v](theories/NativeBoundary.v) | 経路入口の参照編集と既存の引き上げ・代入・自由変数移動との一致 |
 | [NativeBoundaryLaws.v](theories/NativeBoundaryLaws.v) | 境界編集の恒等・改名合成則、同時編集と捕獲回避の回帰例 |
+| [NativeGradeAlgebra.v](theories/NativeGradeAlgebra.v) | 半順序上の可視性とグレード付き宣言族、既存文脈の射影・拡張との一致 |
+| [NativeMembership.v](theories/NativeMembership.v), [NativeMembershipRegression.v](theories/NativeMembershipRegression.v) | 種類付き形成・所属、宣言の引き戻し、形成と一様な要素存在の区別 |
+| [NativeComprehension.v](theories/NativeComprehension.v), [NativeAssignmentNaturality.v](theories/NativeAssignmentNaturality.v) | 種類付き参照割当と文脈拡張の分解、射影と切断の自然性・β則 |
+| [NativeStageMembershipAction.v](theories/NativeStageMembershipAction.v), [NativeMembershipTransport.v](theories/NativeMembershipTransport.v) | ステージ評価の引き戻しと型付き再添字付けの生成子、所属・形成の保存 |
+| [NativeTypedAssignment.v](theories/NativeTypedAssignment.v) | 宣言された変数の型付き割当、局所文脈内包の分解・対形成・一意性 |
 | [NativeFrameAlgebra.v](theories/NativeFrameAlgebra.v) | 型付き一穴フレーム列の合成・分解・等式と簡約の合同 |
 | [NativeScopeOperations.v](theories/NativeScopeOperations.v), [NativeReductionScope.v](theories/NativeReductionScope.v) | ネイティブの代入・簡約のスコープ保存（内部表現非依存） |
 | [SurfaceDTT.v](theories/SurfaceDTT.v), [SurfaceElaboration.v](theories/SurfaceElaboration.v) | 通常の λΠ 計算と埋め込み |

@@ -1,6 +1,6 @@
 (** Closing substitutions and the two local binder axes. *)
 From Stdlib Require Import List Arith Lia Bool.
-From VTape Require Import AlgebraicKernel NativeBoundary NativeLocalInstantiation NativeCanonicityProgress
+From VTape Require Import AlgebraicKernel NativeComprehension NativeBoundary NativeLocalInstantiation NativeCanonicityProgress
   NativeCanonicityShapes Internal.ReductionTransport Internal.OperationTransport
   Internal.EncodingEquivalence Internal.TapeEncoding NativeReducibility NativeClosureCongruence.
 From VTape Require Internal.TapeScope Internal.ReductionBridge.
@@ -186,16 +186,7 @@ Proof.
 Qed.
 
 Lemma sub_closed_identity_at a b p q k : NativeClosed b q -> sub a p k q = Some q.
-Proof.
-  intro H. rewrite sub_reference. apply ReductionBridge.sub_erase; split.
-  - eapply scoped_structural; exact H.
-  - apply (proj1 (native_scoped_equiv q b (depth4 0 0 0 0))) in H.
-    symmetry. destruct a; cbn [ReductionBridge.axis_num].
-    + rewrite TapeScope.sub_2_eq.
-      exact (TapeScope.sub_at_2_scoped_id (erase p) (erase q) (sort_num b) 0 0 0 0 k 0 H (Nat.le_0_l _)).
-    + rewrite TapeScope.sub_4_eq.
-      exact (TapeScope.sub_at_4_scoped_id (erase p) (erase q) (sort_num b) 0 0 0 0 0 k H (Nat.le_0_l _)).
-Qed.
+Proof. intro H; eapply native_sub_scoped_identity; [exact H|destruct a; cbn [depth4]; lia]. Qed.
 
 Lemma instantiate_closed_identity_at a b rho k q :
   NativeClosed b q -> instantiate_local a k rho q = Some q.
@@ -240,13 +231,7 @@ Qed.
 
 Lemma native_sub_lift_cancel a p k M :
   structuralb M = true -> sub a p k (lift a 1 k M) = Some M.
-Proof.
-  intro HM. rewrite sub_reference. apply ReductionBridge.sub_erase; split; [exact HM|].
-  rewrite native_lift_erase. symmetry.
-  apply TapeScope.sub_lift_cancel.
-  - destruct a; simpl; auto.
-  - now apply structural_equiv.
-Qed.
+Proof. apply native_sub_lift_cancel_direct. Qed.
 
 Lemma native_sub_stage_lift_term p k c M :
   Image Stage p -> structuralb M=true ->

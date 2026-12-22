@@ -2,7 +2,7 @@
     This is a foundation for logical-relations environments for the native
     kernel; it does not assert typing preservation or normalization. *)
 From Stdlib Require Import List Arith Lia Bool.
-From VTape Require Import AlgebraicKernel NativeBoundary NativeCanonicityScope
+From VTape Require Import AlgebraicKernel NativeComprehension NativeBoundary NativeCanonicityScope
   NativeCanonicityShapes NativeCanonicityProgress NativeTypingScopeTransfer.
 Import ListNotations Algebraic.
 
@@ -117,14 +117,7 @@ Import Encoding.
 
 Lemma sub_closed_identity a p t :
   scoped Term (depth4 0 0 0 0) t = true -> sub a p 0 t = Some t.
-Proof.
-  intro H. rewrite sub_reference. apply checked_import_exact.
-  split; [eapply scoped_structural; exact H|].
-  pose proof (proj1 (native_scoped_equiv t Term (depth4 0 0 0 0)) H) as E.
-  destruct a; cbn [ReductionBridge.sub ReductionBridge.sub_at axis_eqb axis_num].
-  - symmetry. exact (TapeScope.sub_at_2_scoped_id (erase p) (erase t) 0 0 0 0 0 0 0 E (Nat.le_refl 0)).
-  - symmetry. exact (TapeScope.sub_at_4_scoped_id (erase p) (erase t) 0 0 0 0 0 0 0 E (Nat.le_refl 0)).
-Qed.
+Proof. intro H; eapply native_sub_scoped_identity; [exact H|destruct a; reflexivity]. Qed.
 
 Lemma instantiate_closed_identity a rho t :
   scoped Term (depth4 0 0 0 0) t = true -> instantiate_local a 0 rho t = Some t.

@@ -1,6 +1,6 @@
 (** Weakening by insertion into the local term layer, at arbitrary depth. *)
 From Stdlib Require Import List Arith Bool Lia.
-From VTape Require Import AlgebraicKernel NativeCanonicityScope NativeCanonicityShapes
+From VTape Require Import AlgebraicKernel NativeBoundary NativeCanonicityScope NativeCanonicityShapes
   NativeCanonicityProgress NativeTypingScope NativeTypingScopeTransfer NativeStageValuation
   Internal.ReductionTransport Internal.OperationTransport Internal.TapeEncoding Internal.EncodingEquivalence.
 From VTape Require Internal.TapeScope Internal.TapeConfluence Internal.ReductionBridge.
@@ -44,15 +44,7 @@ Proof.
 Qed.
 Lemma lift_term_scope_id t a fs m ft n k :
   scoped a (depth4 fs m ft n) t=true -> n<=k -> lift Term 1 k t=t.
-Proof.
-  intros H Hk.
-  assert (E : erase (lift Term 1 k t)=erase t).
-  { rewrite native_lift_erase; cbn [axis_num].
-    apply (TapeScope.lift_4_scoped_id (erase t) (sort_num a) fs m ft n 1 k).
-    - exact (proj1 (native_scoped_equiv t a (depth4 fs m ft n)) H).
-    - exact Hk. }
-  apply (f_equal read) in E; now rewrite !read_erase in E.
-Qed.
+Proof. intros H Hk; exact (boundary_lift_absent t Term a (depth4 fs m ft n) 1 k H Hk). Qed.
 
 Lemma weak_index_succ k i : weak_index (S k) (S i) = S (weak_index k i).
 Proof. unfold weak_index; simpl; destruct (k <=? i); lia. Qed.

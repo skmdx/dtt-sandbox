@@ -26,6 +26,37 @@
 
 任意の境界編集での項像挿入は経路上の局所束縛を数えて捕獲回避的に行う。ただし像のスコープ・保持軸への適合・型の妥当性は別途必要であり、この一般化自体から任意の境界編集のスコープ保存・型保存・合成則が従うわけではない。型付きフレームの合成には中間の文脈、二つの穴埋め項と共通型の一致が必要である。
 
+## グレード付き所属・文脈拡張・再添字付け
+
+従来の宣言と型規則を置き換えるのではなく、所属を基礎とする共通の代数として整理している。グレードは半順序、可視性は下方閉集合、宣言族は各グレードに固有の型を持つリストである。一点ごとの等式を使うため、関数外延性を追加しない。
+
+| モジュール・主要定理 | 検証内容 |
+| --- | --- |
+| `NativeGradeAlgebra.restrict_member` / `restrict_indexed` / `restrict_extend` | 宣言の所属・添字の保存と、可視性による制限と拡張の保持・破棄の等式 |
+| `restrict_dependency` / `restrict_count_action` / `extend_count_action` | 依存先のグレードが宣言のグレード以下なら、可視宣言の依存先も保持する。宣言数は従来のスコープ作用の形で更新できる |
+| `diamond_visibility_exact` / `context_projection_indexed` | 現行の四グレードの下方閉集合は全体または五種類のシールに限られる。既存文脈の射影と所属・添字が一致 |
+| `context_push_local_stage` / `context_grade_count_local` / `context_grade_count_free` | 局所ステージ拡張では既存局所項宣言の型の lift を明示してから挿入する。宣言数は両軸の局所・自由拡張と一致 |
+| `NativeMembership.formation_check` / `member_check` / `member_raw_check` / `formation_context_equiv` | 種類付き形成・所属と既存の `Check`、形成による文脈の構築と `WfCtx` の同値 |
+| `declaration_lookup_member` / `declaration_extension_member` | 整形式文脈での宣言参照が実際の所属を与え、整形式な拡張で生成した参照も所属する |
+| `NativeMembershipRegression.ex_domain_formation` / `ex_domain_no_member` | 各評価では区間が非空で形成できても、全評価に共通する単一の構文的要素は存在しない例 |
+| `NativeComprehension.assignment_forget_extend` / `assignment_newest_extend` / `assignment_extend_split` / `assignment_split_unique` | 両軸の参照割当が既存参照の割当と最新変数の像に分解できる |
+| `NativeAssignmentNaturality.assignment_forget_apply_natural` / `assignment_extend_apply_beta` | 任意の種類付き割当による編集と lift の自然性、拡張割当から射影した結果の一致（部分関数としての等式） |
+| `NativeStageMembershipAction.stage_action_member` / `stage_action_formation` / `stage_action_le` / `stage_action_lt` / `stage_action_compose` | 全ステージ像に共通する一つの評価の引き戻しによる所属・形成・順序の保存と作用の合成 |
+| `NativeMembershipTransport.reindex_path_typing` / `reindex_path_check` / `reindex_path_member` / `reindex_path_formation` | 型付きの射影・要素による切断・シールの忘却から生成される経路が型付け・検査・所属・形成を保存 |
+| `stage_valuation_comprehension` / `membership_generic_variable` / `membership_comprehension_beta` | 拡張文脈の評価と元の評価＋宣言を満たす値の同値、生成変数の所属、要素による切断と射影のβ則 |
+| `local_declaration_member` / `free_lookup_membership_origin` / `projected_local_declaration_member` | 局所位置の保存宣言から index+1 回の宣言 lift による所属、自由参照のキーと宣言の所属、可視グレードの射影後の所属 |
+| `membership_abstract` / `membership_apply` | 両軸の所属・形成を用いたλ導入・適用の既存型判断との対応 |
+| `NativeTypedAssignment.typed_assignment_local_split` / `typed_assignment_extend` / `assignment_pair_unique` | 整形式な局所文脈拡張の型付き割当を、元の文脈への割当と新要素の所属に分解でき、逆に対を一意に（点ごとの等式で）構成できる |
+| `typed_assignment_projection` / `typed_assignment_section` / `reindex_step_typed_assignment` | 射影と切断、および型付き再添字付けの各生成子が実際に型付き割当を与える |
+| `NativeMembershipRegression.padding_changes_fresh_reference` | 宣言族の等式だけでは自由キー生成器の状態が一致しない例 |
+
+ステージの弱化・代入断面・文脈埋込における従来の評価引き戻しは、それぞれ `stageweak_membership_action`、`stage_slice_membership_action`、`embedding_membership_action` として共通の作用を実際に使用する。再添字付けでのランク・宣言の変換も `reindex_path_stage_action` を通じて同じ作用から得られる。
+
+**範囲:** 自由参照のスコープ検査は宣言数ではなく有無を用い、自由座標のキーとカーソルは別に保存される。抽象グレード代数は新しいシールを追加しない。割当の種類は保証されても任意の像のスコープや型は保証されない。型付き保存は整形式の前提をもつ上記生成経路に対する定理であり、任意の割当の型保存や全ての文脈射の完全な特徴付けを主張しない。
+
+
+型付き割当 `TypedAssignment C D rho` は、C の宣言検索に成功する各参照について、D において宣言を再添字付けした型・ステージ域に像が所属することを保証する。一般の型付き割当が任意の型判断を保存する定理や合成閉性は未証明であり、上記の型判断保存は証明済みの生成子の経路についての結果である。局所拡張の内包則・対の一意性はその点ごとの割当等式について証明した。
+
 ## 簡約・合流性・型保存
 
 - `Canonicity.raw_confluence`: 生構文妥当な項の論理的並列簡約の合流性。変換の推移性、Πの変換時のドメイン・余域の分離、宇宙の変換時のステージ同一性を利用できる。

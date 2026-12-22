@@ -12,6 +12,7 @@ on:
       - 'ci/rocq-subject-reduction'
       - 'ci/rocq-native-cleanup'
       - 'ci/rocq-scope-algebra'
+      - 'ci/rocq-membership'
   workflow_dispatch:
 permissions:
   contents: read
@@ -53,7 +54,7 @@ jobs:
               work=$(mktemp -d)
               mkdir -p "$work/theories"
               cd "$work"
-              modules=(AlgebraicScope AlgebraicSyntax AlgebraicKernel AlgebraicRegression SurfaceDTT SurfaceElaboration SurfaceRegression NativeCanonicityScope NativeCanonicityShapes NativeCanonicity NativeCanonicityProgress NativeStageValuation NativeUniverseCanonicity NativeTypingScope NativeScopeOperations NativeReductionScope NativeTypingScopeTransfer NativePiInversion SurfaceCanonicity SurfaceReducibility SurfaceCoherence SurfaceInstantiation SurfaceInstantiationReduction SurfaceFundamental CanonicityRegression NativeOrdinalTower NativeReducibility NativeReducibilityTower NativeStrictReduction NativeStrictReductionRegression NativeContractEnumeration NativeContextProjection NativeStageBounds NativeDifferenceLogic NativeStageDecision NativeSymbolicDifferenceLogic NativeSymbolicStageDecision NativeStageContextDecision NativeLinearFeasibility NativeBoundary NativeBoundaryLaws NativeScopePath NativeFrameAlgebra)
+              modules=(AlgebraicScope AlgebraicSyntax AlgebraicKernel AlgebraicRegression SurfaceDTT SurfaceElaboration SurfaceRegression NativeCanonicityScope NativeCanonicityShapes NativeCanonicity NativeCanonicityProgress NativeStageValuation NativeUniverseCanonicity NativeTypingScope NativeScopeOperations NativeReductionScope NativeTypingScopeTransfer NativePiInversion SurfaceCanonicity SurfaceReducibility SurfaceCoherence SurfaceInstantiation SurfaceInstantiationReduction SurfaceFundamental CanonicityRegression NativeOrdinalTower NativeReducibility NativeReducibilityTower NativeStrictReduction NativeStrictReductionRegression NativeContractEnumeration NativeContextProjection NativeStageBounds NativeDifferenceLogic NativeStageDecision NativeSymbolicDifferenceLogic NativeSymbolicStageDecision NativeStageContextDecision NativeLinearFeasibility NativeBoundary NativeBoundaryLaws NativeScopePath NativeFrameAlgebra NativeGradeAlgebra NativeStageMembershipAction NativeMembership NativeMembershipRegression NativeComprehension NativeAssignmentNaturality)
               for module in "${modules[@]}"; do
                 cp "/source/theories/$module.v" theories/
                 rocq c -Q theories VTape "theories/$module.v"
@@ -71,7 +72,7 @@ jobs:
               cd "$work"
               rocq -v
               mapfile -t modules < <(sed -n "s|^theories/\(.*\)\.v$|\1|p" _CoqProject)
-              test "${#modules[@]}" -eq 119
+              test "${#modules[@]}" -eq 127
               for module in "${modules[@]}"; do
                 echo "=== COMPILE: $module ==="
                 rocq c -Q theories VTape "theories/$module.v"
@@ -90,7 +91,7 @@ jobs:
               done
               echo "=== NAMED THEOREM ASSUMPTIONS ==="
               cat > ClosureCheck.v <<EOF
-          Require Import VTape.Internal.TapeConfluence VTape.Internal.ReductionBridge VTape.Internal.EncodingEquivalence VTape.AlgebraicScope VTape.AlgebraicRegression VTape.Internal.OperationTransport VTape.Internal.ReductionTransport VTape.SurfaceRegression VTape.NativeCanonicityScope VTape.NativeCanonicityShapes VTape.NativeCanonicityProgress VTape.NativeStageValuation VTape.NativeScopeOperations VTape.NativeReductionScope VTape.NativeTypingScopeTransfer VTape.NativePiInversion VTape.Canonicity VTape.SurfaceReducibility VTape.SurfaceReductionReflection VTape.SurfaceInstantiation VTape.SurfaceInstantiationReduction VTape.SurfaceFundamental VTape.SurfaceCanonicityFull VTape.CanonicityRegression VTape.NativeOrdinalTower VTape.NativeReducibility VTape.NativeReducibilityTower VTape.NativeLocalInstantiation VTape.NativeReducibilityTransfer VTape.NativeCoherence VTape.NativeSemanticElimination VTape.NativeClosureCongruence VTape.NativeInstantiationAlgebra VTape.NativeStageInstantiation VTape.NativeSemanticEnvironmentBase VTape.NativeSemanticEnvironmentPush VTape.NativeClosureLawsProof VTape.NativeFundamental VTape.NativeFundamentalConsequences VTape.NativeCanonicityFull VTape.NativeConsistency VTape.NativeStrictReduction VTape.NativeStrictReductionRegression VTape.NativeContractEnumeration VTape.NativeWeakCandidatesNotSN VTape.NativeStrongNormalization VTape.NativeSNSubstitution VTape.NativeSNArgCoherence VTape.NativeSNInterpretation VTape.NativeOpenClosure VTape.NativeSNRules VTape.NativeSNFundamental VTape.NativeFreeStageClosure VTape.SurfaceStrongNormalization VTape.SurfaceOpenSubstitution VTape.SurfaceStrongReducibility VTape.SurfaceStrongFundamental VTape.NativeFreeStageEvaluation VTape.NativeFreeStageTyping VTape.NativeFreeTermEnvironment VTape.NativeFreeTermSNIntroduction VTape.NativeFreeTermSNFundamental VTape.NativeSNFull VTape.NativeContextProjection VTape.NativeConversionDecision VTape.NativeDifferenceLogic VTape.NativeOpenSubCongruence VTape.NativeStageBounds VTape.NativeTermWeakening VTape.NativeTypingInversion VTape.NativeContextEmbedding VTape.NativeCumulativity VTape.NativeRankSkeleton VTape.NativeStageDecision VTape.NativeStageWeakening VTape.NativeTypeValidityBounds VTape.NativeContextConversion VTape.NativeStageSlice VTape.NativeTermSubstitutionTyped VTape.NativeTypeValidity VTape.NativeTypingCertificates VTape.NativeCertificateEnumeration VTape.NativeLookupValidity VTape.NativeStageSubAlgebra VTape.NativeDirectSubjectReduction VTape.NativeStageSubContext VTape.NativeStageSubstitutionTyped VTape.NativeSubjectReduction VTape.NativeFormationDecision VTape.NativeSubjectReductionRegression VTape.NativeNormalValidityDecision VTape.NativeSymbolicDifferenceLogic VTape.NativeSymbolicStageDecision VTape.NativeStageContextDecision VTape.NativeLinearFeasibility VTape.NativeFreeContextPop VTape.NativeBoundary VTape.NativeBoundaryLaws VTape.NativeScopePath VTape.NativeFrameAlgebra.
+          Require Import VTape.Internal.TapeConfluence VTape.Internal.ReductionBridge VTape.Internal.EncodingEquivalence VTape.AlgebraicScope VTape.AlgebraicRegression VTape.Internal.OperationTransport VTape.Internal.ReductionTransport VTape.SurfaceRegression VTape.NativeCanonicityScope VTape.NativeCanonicityShapes VTape.NativeCanonicityProgress VTape.NativeStageValuation VTape.NativeScopeOperations VTape.NativeReductionScope VTape.NativeTypingScopeTransfer VTape.NativePiInversion VTape.Canonicity VTape.SurfaceReducibility VTape.SurfaceReductionReflection VTape.SurfaceInstantiation VTape.SurfaceInstantiationReduction VTape.SurfaceFundamental VTape.SurfaceCanonicityFull VTape.CanonicityRegression VTape.NativeOrdinalTower VTape.NativeReducibility VTape.NativeReducibilityTower VTape.NativeLocalInstantiation VTape.NativeReducibilityTransfer VTape.NativeCoherence VTape.NativeSemanticElimination VTape.NativeClosureCongruence VTape.NativeInstantiationAlgebra VTape.NativeStageInstantiation VTape.NativeSemanticEnvironmentBase VTape.NativeSemanticEnvironmentPush VTape.NativeClosureLawsProof VTape.NativeFundamental VTape.NativeFundamentalConsequences VTape.NativeCanonicityFull VTape.NativeConsistency VTape.NativeStrictReduction VTape.NativeStrictReductionRegression VTape.NativeContractEnumeration VTape.NativeWeakCandidatesNotSN VTape.NativeStrongNormalization VTape.NativeSNSubstitution VTape.NativeSNArgCoherence VTape.NativeSNInterpretation VTape.NativeOpenClosure VTape.NativeSNRules VTape.NativeSNFundamental VTape.NativeFreeStageClosure VTape.SurfaceStrongNormalization VTape.SurfaceOpenSubstitution VTape.SurfaceStrongReducibility VTape.SurfaceStrongFundamental VTape.NativeFreeStageEvaluation VTape.NativeFreeStageTyping VTape.NativeFreeTermEnvironment VTape.NativeFreeTermSNIntroduction VTape.NativeFreeTermSNFundamental VTape.NativeSNFull VTape.NativeContextProjection VTape.NativeConversionDecision VTape.NativeDifferenceLogic VTape.NativeOpenSubCongruence VTape.NativeStageBounds VTape.NativeTermWeakening VTape.NativeTypingInversion VTape.NativeContextEmbedding VTape.NativeCumulativity VTape.NativeRankSkeleton VTape.NativeStageDecision VTape.NativeStageWeakening VTape.NativeTypeValidityBounds VTape.NativeContextConversion VTape.NativeStageSlice VTape.NativeTermSubstitutionTyped VTape.NativeTypeValidity VTape.NativeTypingCertificates VTape.NativeCertificateEnumeration VTape.NativeLookupValidity VTape.NativeStageSubAlgebra VTape.NativeDirectSubjectReduction VTape.NativeStageSubContext VTape.NativeStageSubstitutionTyped VTape.NativeSubjectReduction VTape.NativeFormationDecision VTape.NativeSubjectReductionRegression VTape.NativeNormalValidityDecision VTape.NativeSymbolicDifferenceLogic VTape.NativeSymbolicStageDecision VTape.NativeStageContextDecision VTape.NativeLinearFeasibility VTape.NativeFreeContextPop VTape.NativeBoundary VTape.NativeBoundaryLaws VTape.NativeScopePath VTape.NativeFrameAlgebra VTape.NativeGradeAlgebra VTape.NativeStageMembershipAction VTape.NativeMembership VTape.NativeMembershipRegression VTape.NativeComprehension VTape.NativeAssignmentNaturality VTape.NativeMembershipTransport VTape.NativeTypedAssignment.
           Print Assumptions VTape.Internal.TapeConfluence.msteps_confluence.
           Print Assumptions VTape.Internal.TapeConfluence.conv_trans.
           Print Assumptions VTape.AlgebraicScope.run_compose.
@@ -525,7 +526,87 @@ jobs:
           Print Assumptions VTape.NativeBoundaryLaws.boundary_reject_entrance.
           Print Assumptions VTape.NativeScopePath.boundary_origin_exact.
           Print Assumptions VTape.NativeFrameAlgebra.frame_path_scope_action.
+          Print Assumptions VTape.NativeGradeAlgebra.visibility_meet_glb.
+          Print Assumptions VTape.NativeGradeAlgebra.visibility_join_lub.
+          Print Assumptions VTape.NativeGradeAlgebra.restrict_member.
+          Print Assumptions VTape.NativeGradeAlgebra.restrict_indexed.
+          Print Assumptions VTape.NativeGradeAlgebra.extend_new.
+          Print Assumptions VTape.NativeGradeAlgebra.extend_old.
+          Print Assumptions VTape.NativeGradeAlgebra.restrict_extend.
+          Print Assumptions VTape.NativeGradeAlgebra.restrict_dependency.
+          Print Assumptions VTape.NativeGradeAlgebra.restrict_count_action.
+          Print Assumptions VTape.NativeGradeAlgebra.extend_count_action.
+          Print Assumptions VTape.NativeGradeAlgebra.diamond_visibility_exact.
+          Print Assumptions VTape.NativeGradeAlgebra.context_projection_indexed.
+          Print Assumptions VTape.NativeGradeAlgebra.context_push_local_stage.
+          Print Assumptions VTape.NativeGradeAlgebra.context_push_local_term.
+          Print Assumptions VTape.NativeGradeAlgebra.context_push_free_stage.
+          Print Assumptions VTape.NativeGradeAlgebra.context_push_free_term.
+          Print Assumptions VTape.NativeGradeAlgebra.context_grade_count_project.
+          Print Assumptions VTape.NativeGradeAlgebra.context_grade_count_local.
+          Print Assumptions VTape.NativeGradeAlgebra.context_grade_count_free.
+          Print Assumptions VTape.NativeStageMembershipAction.stage_action_member.
+          Print Assumptions VTape.NativeStageMembershipAction.stage_action_formation.
+          Print Assumptions VTape.NativeStageMembershipAction.stage_action_le.
+          Print Assumptions VTape.NativeStageMembershipAction.stage_action_lt.
+          Print Assumptions VTape.NativeStageMembershipAction.stage_action_compose.
+          Print Assumptions VTape.NativeStageWeakening.stageweak_membership_action.
+          Print Assumptions VTape.NativeStageSlice.stage_slice_membership_action.
+          Print Assumptions VTape.NativeContextEmbedding.embedding_membership_action.
+          Print Assumptions VTape.NativeMembership.formation_check.
+          Print Assumptions VTape.NativeMembership.member_check.
+          Print Assumptions VTape.NativeMembership.member_raw_check.
+          Print Assumptions VTape.NativeMembership.formation_context_equiv.
+          Print Assumptions VTape.NativeMembership.declaration_lookup_member.
+          Print Assumptions VTape.NativeMembership.declaration_extension_member.
+          Print Assumptions VTape.NativeMembershipRegression.ex_domain_formation.
+          Print Assumptions VTape.NativeMembershipRegression.ex_domain_no_member.
+          Print Assumptions VTape.NativeComprehension.assignment_forget_extend.
+          Print Assumptions VTape.NativeComprehension.assignment_newest_extend.
+          Print Assumptions VTape.NativeComprehension.assignment_extend_split.
+          Print Assumptions VTape.NativeComprehension.assignment_split_unique.
+          Print Assumptions VTape.NativeComprehension.assignment_apply_identity.
+          Print Assumptions VTape.NativeComprehension.assignment_extend_identity_sub.
+          Print Assumptions VTape.NativeComprehension.assignment_forget_identity_lift.
+          Print Assumptions VTape.NativeComprehension.native_sub_lift_cancel_direct.
+          Print Assumptions VTape.NativeComprehension.assignment_section_after_projection.
+          Print Assumptions VTape.NativeAssignmentNaturality.assignment_forget_apply_natural.
+          Print Assumptions VTape.NativeAssignmentNaturality.assignment_extend_apply_beta.
+          Print Assumptions VTape.NativeMembershipTransport.reindex_path_compose.
+          Print Assumptions VTape.NativeMembershipTransport.reindex_path_typing.
+          Print Assumptions VTape.NativeMembershipTransport.reindex_path_check.
+          Print Assumptions VTape.NativeMembershipTransport.reindex_path_member.
+          Print Assumptions VTape.NativeMembershipTransport.reindex_path_formation.
+          Print Assumptions VTape.NativeMembershipTransport.stage_valuation_comprehension.
+          Print Assumptions VTape.NativeMembershipTransport.membership_comprehension_projection.
+          Print Assumptions VTape.NativeMembershipTransport.membership_comprehension_section.
+          Print Assumptions VTape.NativeMembershipTransport.membership_section_variable.
+          Print Assumptions VTape.NativeMembershipTransport.membership_abstract.
+          Print Assumptions VTape.NativeMembershipTransport.membership_apply.
+          Print Assumptions VTape.NativeMembershipTransport.reindex_path_stage_action.
+          Print Assumptions VTape.NativeMembershipTransport.reindex_path_stage_le.
+          Print Assumptions VTape.NativeMembershipTransport.reindex_path_stage_lt.
+          Print Assumptions VTape.NativeMembershipTransport.reindex_step_assignment.
+          Print Assumptions VTape.NativeMembershipTransport.membership_comprehension_beta.
+          Print Assumptions VTape.NativeMembershipTransport.membership_generic_variable.
+          Print Assumptions VTape.NativeMembershipTransport.local_declaration_member.
+          Print Assumptions VTape.NativeMembershipTransport.free_lookup_membership_origin.
+          Print Assumptions VTape.NativeMembershipTransport.projected_local_declaration_member.
+          Print Assumptions VTape.NativeMembershipRegression.equal_empty_declarations_different_cursor.
+          Print Assumptions VTape.NativeMembershipRegression.padding_changes_fresh_reference.
+          Print Assumptions VTape.NativeMembershipTransport.checked_term_comprehension_loop.
+          Print Assumptions VTape.NativeComprehension.native_sub_scoped_identity.
+          Print Assumptions VTape.NativeTypedAssignment.typed_assignment_identity.
+          Print Assumptions VTape.NativeTypedAssignment.assignment_domain_forget.
+          Print Assumptions VTape.NativeTypedAssignment.typed_assignment_local_split.
+          Print Assumptions VTape.NativeTypedAssignment.typed_assignment_pointwise.
+          Print Assumptions VTape.NativeTypedAssignment.typed_assignment_extend.
+          Print Assumptions VTape.NativeTypedAssignment.typed_assignment_projection.
+          Print Assumptions VTape.NativeTypedAssignment.typed_assignment_section.
+          Print Assumptions VTape.NativeTypedAssignment.assignment_pair_unique.
+          Print Assumptions VTape.NativeTypedAssignment.typed_assignment_restriction_inclusion.
+          Print Assumptions VTape.NativeTypedAssignment.reindex_step_typed_assignment.
           EOF
               rocq c -Q theories VTape ClosureCheck.v 2>&1 | tee closure.log
-              test "$(grep -Fxc "Closed under the global context" closure.log)" -eq 434
+              test "$(grep -Fxc "Closed under the global context" closure.log)" -eq 514
             '
