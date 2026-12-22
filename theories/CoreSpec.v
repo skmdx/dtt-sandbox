@@ -252,26 +252,26 @@ Definition wf_raw (t : tm) : Prop :=
   exists m n, H_scoped 0 1 m 1 n t = 0.
 
 Fixpoint free_below (is_bound it_bound : D) (t : tm) : Prop :=
-  let fix go_list (ts : list tm) : Prop :=
+  let fix go_list (it : D) (ts : list tm) : Prop :=
     match ts with
     | [] => True
-    | u :: us => free_below is_bound it_bound u /\ go_list us
+    | u :: us => free_below is_bound it u /\ go_list it us
     end
   in
-  let fix go_cells (cs : list (Cell tm)) (hd : Coord) : Prop :=
+  let fix go_cells (it : D) (cs : list (Cell tm)) (hd : Coord) : Prop :=
     match cs with
     | [] =>
         (co_axis hd = 1 -> d_lt (mkD (co_index hd)) is_bound) /\
-        (co_axis hd = 3 -> d_lt (mkD (co_index hd)) it_bound)
+        (co_axis hd = 3 -> d_lt (mkD (co_index hd)) it)
     | c :: rest =>
-        go_list (c_args c) /\
+        go_list it (c_args c) /\
         ((c_k1 c = 0 /\ c_k3 c = 0) \/
          (c_k1 c = 1 /\ c_k3 c = 0 /\
-            free_below is_bound d0 (Node rest hd)) \/
-         (c_k1 c = 1 /\ c_k3 c = 1 /\ go_cells rest hd))
+            go_cells d0 rest hd) \/
+         (c_k1 c = 1 /\ c_k3 c = 1 /\ go_cells it rest hd))
     end
   in
-  match t with Node cs hd => go_cells cs hd end.
+  match t with Node cs hd => go_cells it_bound cs hd end.
 
 (** Constructive idempotent gauge projections onto [H_coord = 0] and [H_cell = 0] *)
 Definition synthesize_coord (g : Coord) : Coord :=
@@ -945,13 +945,15 @@ Qed.
 Lemma H_coord_c_univ s : H_coord s = 0 -> co_sort s = 0 -> H_coord (c_univ s) = 0.
 Proof.
   intros Hc Es; destruct s as [srt ax idx off]; simpl in Es; subst srt.
-  unfold c_univ, H_coord in *; simpl in *.
+  change (0 + 0 + sqZ ((-2) * Z.of_nat ax * (Z.of_nat ax - 1) * (Z.of_nat ax - 2)) +
+          sqZ ((Z.of_nat ax - 1) * (Z.of_nat ax - 3) * Z.of_nat (Z.to_nat (- idx))) + 0 = 0) in Hc.
   assert (H3 : sqZ ((-2) * Z.of_nat ax * (Z.of_nat ax - 1) * (Z.of_nat ax - 2)) = 0) by lia.
   assert (H4 : sqZ ((Z.of_nat ax - 1) * (Z.of_nat ax - 3) * Z.of_nat (Z.to_nat (- idx))) = 0) by lia.
   apply sqZ_eq_0 in H3.
-  assert (H3' : ((-1) * Z.of_nat ax * (Z.of_nat ax - 1) * (Z.of_nat ax - 2) = 0)%Z) by lia.
-  apply sqZ_eq_0 in H3'.
-  lia.
+  assert (H3' : ((-1) * Z.of_nat ax * (Z.of_nat ax - 1) * (Z.of_nat ax - 2) = 0)%Z) by nia.
+  change (0 + 0 + sqZ ((-1) * Z.of_nat ax * (Z.of_nat ax - 1) * (Z.of_nat ax - 2)) +
+          sqZ ((Z.of_nat ax - 1) * (Z.of_nat ax - 3) * Z.of_nat (Z.to_nat (- idx))) + 0 = 0).
+  rewrite H3', H4; reflexivity.
 Qed.
 
 Lemma sdecl_roundtrip C d :
@@ -959,6 +961,7 @@ Lemma sdecl_roundtrip C d :
 Proof.
   intros [_ [Hu Hl]]; destruct d as [lim up lows]; simpl in *.
   pose proof (stage_coord_wf C up Hu) as Eu.
+  unfold cell_to_sdecl, stage_cell, cell_stage; simpl.
   f_equal.
   - destruct up; simpl in *; subst; reflexivity.
   - induction lows as [|x xs IH]; [reflexivity |].
@@ -1006,7 +1009,7 @@ Lemma lift_univ_stg delta s :
   lift 2 delta 0 (tm_univ s) = tm_univ (lift_coord_stg delta 0 s).
 Proof.
   unfold tm_univ, c_univ, lift_coord_stg; simpl.
-  destruct (Nat.eqb (co_axis s) 2), (Z.leb (Z.of_nat 0) (co_index s)); reflexivity.
+  destruct (Nat.eqb (co_axis s) 2), (Z.leb 0 (co_index s)); reflexivity.
 Qed.
 
 Theorem hastype_pi_spine C cs s B :
@@ -1037,7 +1040,7 @@ Lemma h_btm_derived C y T :
   WfCtx C -> lookup_local (lift 4 1 0) (ctx_Dl C) y = Some T ->
   HasType C (tm_btm y) T.
 Proof.
-  intros Hw Hlk; apply h_head; [exact Hw | reflexivity |].
+  intros Hw Hlk; apply h_head; [exact Hw | destruct y; reflexivity |].
   unfold HeadType; simpl; rewrite Nat2Z.id; exact Hlk.
 Qed.
 
