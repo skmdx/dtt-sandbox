@@ -1,11 +1,36 @@
+(** Reduction of an open argument preserves the instantiated type. *)
+From Stdlib Require Import List Arith Lia.
+From VTape Require Import AlgebraicKernel NativeStrongNormalization NativeStrictReduction NativeParallelDevelopment NativeCanonicityShapes Canonicity.
+Import Algebraic.
+
+Lemma open_sub_arg_step a p q B U V :
+  OpenArg a p -> Contract1 p q -> raw_wf B ->
+  sub a p 0 B = Some U -> sub a q 0 B = Some V -> Step U V.
+Proof.
+  intros HP Hpq HB HU HV. destruct a.
+  - destruct (open_stage_literal p HP) as [i ->].
+    exact (False_rect _ (contract_leaf_absurd _ _ Hpq)).
+  - eapply (native_parallel_sub_compat Term p q B B U V 0); [exact (open_arg_port Term p HP)| |exact (raw_wf_reflexive_native B HB)|exact HU|exact HV].
+    apply contract1_raw_sound; [now apply open_term_raw|exact Hpq].
+Qed.
+Theorem open_sub_arg_conv a p q B U V :
+  OpenArg a p -> Contract1 p q -> raw_wf B ->
+  sub a p 0 B = Some U -> sub a q 0 B = Some V -> Conv U V.
+Proof.
+  intros HP Hpq HB HU HV.
+  pose proof (open_sub_arg_step _ _ _ _ _ _ HP Hpq HB HU HV) as HS.
+  assert (HUw : raw_wf U) by (eapply open_sub_preserves_raw; eauto).
+  assert (HVw : raw_wf V) by (eapply native_step_preserves_raw; eauto).
+  split; [exact HUw|split; [exact HVw|]].
+  exists V; split; [exact HVw|split; [eapply steps_next; [exact HS|constructor]|constructor]].
+Qed.
+
 (** * The strong logical relation over the ordinal tower.
     Types themselves must be strongly normalizing. Universe candidates
     recognize interpreted types; neutral normal types interpret OpenSN.
     This avoids the unrestricted backwards expansion of weak canonicity. *)
 From Stdlib Require Import List Arith Bool Lia.
-From VTape Require Import AlgebraicKernel NativeCanonicityScope NativeCanonicityShapes
-  NativePiInversion NativeOrdinalTower NativeReducibility NativeCoherence Canonicity
-  NativeStrongNormalization NativeStrictReduction NativeContractEnumeration.
+From VTape Require Import AlgebraicKernel NativeCanonicityShapes NativePiInversion NativeReducibility NativeCoherence Canonicity NativeStrongNormalization NativeStrictReduction.
 Import ListNotations Algebraic.
 Local Infix "|>>" := prepend (at level 60, right associativity).
 
@@ -304,7 +329,7 @@ Proof.
   eapply sn_redty_coherence_aux; eauto.
 Qed.
 
-From VTape Require Import NativeSNArgCoherence.
+
 
 Theorem sn_universe_candidate i :
   OpenSNCandidate (fun t => exists R, SNRedTyAt i t R).

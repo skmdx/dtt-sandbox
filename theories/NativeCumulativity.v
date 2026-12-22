@@ -1,6 +1,5 @@
 From Stdlib Require Import List Arith Lia Bool.
-From VTape Require Import AlgebraicKernel NativeCanonicity NativeCanonicityShapes NativeTypingScopeTransfer
- NativeTypingInversion NativeSNInterpretation.
+From VTape Require Import AlgebraicKernel NativeCanonicity NativeCanonicityShapes NativeTypingScope NativeTypingInversion NativeSNInterpretation.
 Import Algebraic.
 Local Infix "|>>" := Algebraic.prepend (at level 60, right associativity).
 
@@ -60,7 +59,7 @@ Proof.
  - apply prepend_inj in Eseal as [Ec _]; destruct d; discriminate.
  - apply prepend_inj in Eseal as [Ec _]; destruct d; discriminate.
  - apply prepend_inj in Eseal as [Ec _]; discriminate.
- - apply prepend_inj in Eseal as [Ec Em]. inversion Ec; subst. exists T,s; split; [exact H|split; [exact H0|exact (fun M HM=>HM)]]. 
+ - apply prepend_inj in Eseal as [Ec Em]. inversion Ec; subst. exists T,s; split; [exact H|split; [exact H0|exact (fun M HM=>HM)]].
  - destruct (IHHasType1 mode' N Eseal) as [A0 [s0 [HA0 [HN HA]]]].
    exists A0,s0; split; [exact HA0|split; [exact HN|]].
    eapply retype_trans; [exact HA|eapply retype_cumul; eauto].

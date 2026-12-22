@@ -1,6 +1,5 @@
 From Stdlib Require Import List Arith Lia ZArith Bool.
-From VTape Require Import AlgebraicKernel NativeStageValuation NativeContextEmbedding NativeContextProjection
- NativeTermWeakening NativeTypingScope NativeSemanticEnvironmentPush NativeTypeValidity.
+From VTape Require Import AlgebraicKernel NativeStageValuation NativeContextConversion NativeTermWeakening NativeTypingScope NativeSemanticEnvDef NativeTypeValidity NativeMembership.
 Import ListNotations Algebraic.
 Local Infix "|>>" := Algebraic.prepend (at level 60,right associativity).
 
@@ -22,20 +21,7 @@ Qed.
 
 Lemma wfctx_term_free_keys C : WfCtx C ->
  forall x A, lookup_free (free_decls (terms C)) x=Some A -> d_lt x (next_free (terms C)).
-Proof.
- intro HW. induction HW using wfctx_ind with (P0:=fun _ _ _ _=>True) (P1:=fun _ _ _ _=>True); try exact I;
- intros x T HL.
- - discriminate.
- - destruct d as [D|A].
-   + change (lookup_free (free_decls (terms C)) x=Some T) in HL.
-     change (d_lt x (d_shift (next_free (terms C)) (Z.of_nat rt))).
-     apply d_lt_shift_native. eapply IHHW; exact HL.
-   + change ((if d_eqb x (next_free (terms C)) then Some A else lookup_free (free_decls (terms C)) x)=Some T) in HL.
-     destruct (d_eqb x (next_free (terms C))) eqn:E.
-     * apply d_eqb_true_native in E; subst x. apply d_lt_next_native.
-     * apply d_lt_shift_native. exact (d_lt_shift_native _ _ 1 (IHHW x T HL)).
- - destruct d; eapply IHHW; exact HL.
-Qed.
+Proof. exact (term_lookup_key C). Qed.
 
 Lemma check_term_inl_type C A s : Check C (TermDomain A) (inl s) -> HasType C A (univ s).
 Proof. intro H; inversion H; subst; assumption. Qed.

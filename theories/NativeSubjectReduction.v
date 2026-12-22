@@ -1,18 +1,10 @@
 (** Unconditional native type validity, typed substitution and subject
     reduction, for all free/local contexts and both binder axes. *)
-From VTape Require Import AlgebraicKernel NativeTermSubstitutionTyped
- NativeStageSubstitutionTyped NativeDirectSubjectReduction NativeStageValuation
- NativeStrictReduction NativeTypeValidity NativeConversionDecision NativeStageDecision.
+From VTape Require Import AlgebraicKernel NativeTermSubstitutionTyped NativeStageSubstitutionTyped NativeDirectSubjectReduction NativeStageValuation NativeStrictReduction NativeTypeValidity NativeConversionDecision NativeStageDecision.
 Import Algebraic.
 
 Theorem native_typed_substitution : NativeTypedSubstitution.
-Proof.
- intros C d P M T U V HA HT EU EV; destruct d as [D|A].
- - inversion HA as [C' d q HW Hcheck|]; subst.
-   cbn [StageCheck] in Hcheck. destruct Hcheck as [s [-> Hin]].
-   exact (native_typed_stage_substitution C D s M T U V HW Hin HT EU EV).
- - inversion HA; subst. eapply native_typed_term_substitution_unconditional; eauto.
-Qed.
+Proof. exact native_typed_substitution_proven. Qed.
 Theorem native_type_validity_proven : NativeTypeValidity.
 Proof. exact (native_type_validity_from_substitution native_typed_substitution). Qed.
 Theorem native_contract_subject_reduction_proven : NativeContractSR.
@@ -50,11 +42,5 @@ Theorem native_typed_head_canonicity sf tf M T :
  HasType (emp_ctx sf tf) M T ->
  exists N, Steps M N /\ HasType (emp_ctx sf tf) N T /\
  HeadNormal N /\ NativeCanonicalHead N T.
-Proof.
- intro HT.
- destruct (native_canonicity sf tf M T HT) as [N [HS [HN HV]]].
- assert (HTN : HasType (emp_ctx sf tf) N T) by (eapply native_subject_reduction_steps; eauto).
- exists N; repeat split; auto.
- exact (native_closed_head_forms sf tf N T HTN HN).
-Qed.
+Proof. exact (native_typed_canonical_reduct sf tf M T). Qed.
 Print Assumptions native_typed_head_canonicity.

@@ -5,7 +5,7 @@
     typings in its outer context and the type-formation witness.  No
     variance or categorical universal property is asserted. *)
 From Stdlib Require Import List Bool.
-From VTape Require Import AlgebraicKernel NativeStrictReduction NativeCanonicityScope NativeCanonicityShapes NativeCanonicityProgress NativeReductionScope NativeScopePath NativeTypingScope.
+From VTape Require Import AlgebraicKernel NativeStrictReduction NativeCanonicityShapes NativeCanonicity NativeTypingScope NativeBoundary.
 Import ListNotations Algebraic.
 Local Infix "|>>" := Algebraic.prepend (at level 60, right associativity).
 

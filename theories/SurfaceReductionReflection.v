@@ -86,12 +86,7 @@ Proof.
       eexists; split; [eapply S.pr_beta; eassumption|reflexivity].
 Qed.
 
-From VTape Require Import SurfaceReducibility SurfaceCoherence Internal.ReductionTransport Internal.OperationTransport Internal.TapeEncoding.
-From VTape Require Internal.ReductionBridge Internal.TapeConfluence Internal.TapeScope.
-Module E := Encoding.
-Module B := ReductionBridge.
-Module NK := ReductionTransport.
-Module NO := OperationTransport.
+From VTape Require Import SurfaceInstantiationReduction NativeParallelDevelopment.
 
 Theorem elaborate_steps_reflect n s t :
   S.Scoped n s -> K.Steps (elaborate s) t ->
@@ -108,7 +103,7 @@ Qed.
 Theorem surface_confluence : SourceConfluence.
 Proof.
   intros n t u v Ht Hu Hv.
-  destruct (NK.native_confluence _ _ _ (elaborate_steps _ _ _ Hu)
+  destruct (native_structural_confluence _ _ _ (elaborate_steps _ _ _ Hu)
     (elaborate_steps _ _ _ Hv) (elaborate_structural _)) as [w [Huw [Hvw _]]].
   destruct (elaborate_steps_reflect n u w (steps_target_scope _ _ _ Hu Ht) Huw) as [u' [Huu' He]].
   destruct (elaborate_steps_reflect n v w (steps_target_scope _ _ _ Hv Ht) Hvw) as [v' [Hvv' He']].
@@ -116,38 +111,26 @@ Proof.
   subst; exists v'; auto.
 Qed.
 
-Lemma erase_elaborate_sub p t :
-  E.erase (elaborate (S.sub p 0 t)) = E.O.sub_at 4 (E.erase (elaborate p)) 0 0 (E.erase (elaborate t)).
-Proof.
-  pose proof (elaborate_sub p t 0) as H.
-  rewrite NO.sub_reference in H; apply B.sub_erase in H as [_ H].
-  change (E.erase (elaborate (S.sub p 0 t)) = E.O.sub 4 (E.erase (elaborate p)) 0 (E.erase (elaborate t))) in H.
-  rewrite TapeScope.sub_4_eq in H; exact H.
-Qed.
 Lemma source_parallel_sub_closed p B0 B1 :
   S.Scoped 0 p -> S.Parallel 1 B0 B1 -> S.Parallel 0 (S.sub p 0 B0) (S.sub p 0 B1).
 Proof.
   intros Hp HB.
-  assert (Hwp : E.O.wf_raw (E.erase (elaborate p))) by
-    (apply B.raw_wf_equiv; exact (elab_raw_wf 0 p Hp)).
-  pose proof (proj1 (NK.native_step_equiv _ _) (elaborate_parallel 0 p p (S.parallel_refl _ _ Hp))) as Hpp.
-  pose proof (proj1 (NK.native_step_equiv _ _) (elaborate_parallel _ _ _ HB)) as HBB.
-  pose proof (TapeConfluence.pstep_sub_at_4 _ _ Hwp Hpp _ _ HBB 0 0) as H.
-  rewrite <- !erase_elaborate_sub in H.
-  apply NK.native_step_equiv in H.
+  assert (HS : Step (elaborate (S.sub p 0 B0)) (elaborate (S.sub p 0 B1))).
+  { eapply native_parallel_sub_compat with
+      (a:=Term) (p:=elaborate p) (q:=elaborate p) (k:=0)
+      (M:=elaborate B0) (N:=elaborate B1).
+    - exists 0,0. rewrite elaborate_scope; exact Hp.
+    - apply (elaborate_parallel 0), S.parallel_refl; exact Hp.
+    - exact (elaborate_parallel _ _ _ HB).
+    - apply elaborate_sub.
+    - apply elaborate_sub. }
   assert (Hs : S.Scoped 0 (S.sub p 0 B0)) by
     (change (S.Scoped (0+0) (S.sub p 0 B0)); eapply sub_scoped; [exact Hp|exact (S.parallel_source _ _ _ HB)]).
-  destruct (elaborate_step_reflect _ _ _ Hs H) as [B' [HB' He]].
+  destruct (elaborate_step_reflect _ _ _ Hs HS) as [B' [HB' He]].
   apply elaborate_injective in He; now subst B'.
 Qed.
 Theorem surface_closed_substitution_steps : ClosedSubstitutionSteps.
 Proof.
   intros p B0 B1 Hp H; induction H; [constructor|eauto using S.steps_step, source_parallel_sub_closed].
 Qed.
-
-Theorem surface_redty_coherence n m A B0 R Q :
-  RedTyAt n A R -> RedTyAt m B0 Q -> S.Conv 0 A B0 ->
-  forall t, R t <-> Q t.
-Proof. exact (redty_coherence surface_confluence surface_closed_substitution_steps n m A B0 R Q). Qed.
-
 

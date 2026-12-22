@@ -1,7 +1,5 @@
 From Stdlib Require Import List Arith Lia Bool ZArith.
-From VTape Require Import AlgebraicKernel NativeStageDecision NativeStageValuation
- NativeContextProjection NativeContextEmbedding NativeNormalValidityDecision
- NativeFormationDecision NativeStrictReduction NativeContractEnumeration NativeStageContextDecision.
+From VTape Require Import AlgebraicKernel NativeStageDecision NativeStageValuation NativeContextConversion NativeFormationDecision NativeStrictReduction.
 Import ListNotations Algebraic.
 Local Open Scope nat_scope.
 Definition free_ctx (F:list(D*StageDecl)) sf (G:list(D*tm)) tf :=

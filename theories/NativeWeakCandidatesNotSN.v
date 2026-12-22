@@ -2,8 +2,7 @@
     This is an untyped counterexample to strengthening the candidate
     property, NOT a counterexample to SN of well-typed terms. *)
 From Stdlib Require Import List Arith Lia.
-From VTape Require Import AlgebraicKernel NativeStrictReduction NativeReducibility
-  NativeReducibilityTower NativeOrdinalTower AlgebraicRegression NativeCanonicityFull.
+From VTape Require Import AlgebraicKernel NativeStrictReduction NativeReducibility AlgebraicRegression NativeCanonicityFull.
 Import ListNotations Algebraic.
 Local Infix "|>>" := prepend (at level 60, right associativity).
 
@@ -57,7 +56,7 @@ Corollary discarded_omega_not_at_type0 sf tf :
   ~ HasType (emp_ctx sf tf) discarded_omega (univ (literal_stage ord_zero)).
 Proof. apply native_type0_consistency. Qed.
 
-From VTape Require Import NativePiInversion NativeCanonicity NativeCanonicityShapes Canonicity NativeTypingScopeTransfer.
+From VTape Require Import NativePiInversion NativeCanonicity NativeCanonicityShapes Canonicity NativeTypingScope.
 Theorem application_typing_origin C M T :
   HasType C M T -> forall a p f, M = cell_apply a p |>> f ->
   exists d B B', domain_axis d = a /\ HasType C f (domain_cell Pi d |>> B) /\

@@ -1,9 +1,6 @@
 (** Certified checking of universe/variable/product formation. *)
 From Stdlib Require Import List Bool Arith Lia ZArith.
-From VTape Require Import AlgebraicKernel NativeStageDecision NativeConversionDecision
- NativeSNFull NativeStrictReduction NativeStageValuation NativeStageWeakening NativeLookupValidity
- NativeCumulativity NativeUniverseCanonicity
- NativeStageSlice NativeTypingScopeTransfer NativeTypingInversion NativeCanonicity NativeCanonicityShapes NativePiInversion Canonicity.
+From VTape Require Import AlgebraicKernel NativeStageDecision NativeConversionDecision NativeSNFull NativeStrictReduction NativeStageValuation NativeTermWeakening NativeLookupValidity NativeCumulativity NativeUniverseCanonicity NativeStageSlice NativeTypingScope NativeTypingInversion NativeCanonicity NativeCanonicityShapes NativePiInversion Canonicity.
 Import ListNotations Algebraic.
 Local Open Scope nat_scope.
 Local Infix "|>>" := prepend (at level 60,right associativity).
@@ -191,43 +188,7 @@ Fixpoint formation_tm (f:Formation) : tm :=
  | FStagePi d B => domain_cell Pi (StageDomain d) |>> formation_tm B
  end.
 
-Fixpoint native_formation_dec (f : Formation) C s (HW : WfCtx C) (Hs : StageWf C s) {struct f} :
- {HasType C (formation_tm f) (univ s)}+{~HasType C (formation_tm f) (univ s)}.
-Proof.
- destruct f as [t|v|A B|d B]; cbn [formation_tm].
- - apply form_univ_dec; exact HW.
- - exact (form_var_dec C v (univ s) _ HW (form_univ_typed C s HW Hs)).
- - destruct (native_formation_dec A C s HW Hs) as [HA|HA].
-   + assert (HC : Check C (TermDomain (formation_tm A)) (inl s)) by (exact (check_tm C (formation_tm A) (inl s) HA)).
-     pose proof (ctx_local C _ _ HW HC) as HW'.
-     assert (Hs' : StageWf (push_local (TermDomain (formation_tm A)) C) s) by exact Hs.
-     destruct (native_formation_dec B _ s HW' Hs') as [HB|HB].
-     * left; apply (proj2 (form_pi_term_iff _ _ _ _ HW Hs)); auto.
-     * right; intro HT; apply HB; exact (proj2 (proj1 (form_pi_term_iff _ _ _ _ HW Hs) HT)).
-   + right; intro HT; apply HA; exact (proj1 (proj1 (form_pi_term_iff _ _ _ _ HW Hs) HT)).
- - destruct (native_inhabited_dec C d) as [HD|HD].
-   + destruct (native_stage_le_dec C (upper d) s) as [HL|HL].
-     * assert (HC : Check C (StageDomain d) (inl (upper d))) by (apply check_stg; [exact HW|split; auto]).
-       pose proof (ctx_local C _ _ HW HC) as HW'.
-       pose proof (stage_wf_push_stage_lift C d s Hs) as Hs'.
-       destruct (native_formation_dec B _ _ HW' Hs') as [HB|HB].
-       -- left; apply (proj2 (form_pi_stage_iff _ _ _ _ HW)); auto.
-       -- right; intro HT; apply HB; exact (proj2 (proj2 (proj1 (form_pi_stage_iff _ _ _ _ HW) HT))).
-     * right; intro HT; apply HL; exact (proj1 (proj2 (proj1 (form_pi_stage_iff _ _ _ _ HW) HT))).
-   + right; intro HT; apply HD; exact (proj1 (proj1 (form_pi_stage_iff _ _ _ _ HW) HT)).
-Defined.
-Print Assumptions native_formation_dec.
-
-From VTape Require Import NativeSubjectReduction NativeTypeValidityBounds NativeTypeValidity
- NativeSNRules NativeSNInterpretation NativeContractEnumeration.
-Definition native_formation_univ_dec f C s (HW : WfCtx C) :
- {HasType C (formation_tm f) (univ s)}+{~HasType C (formation_tm f) (univ s)}.
-Proof.
- destruct (native_stage_wf_dec C s) as [Hs|Hs]; [exact (native_formation_dec f C s HW Hs)|].
- right; intro HT; apply Hs.
- destruct (native_type_validity_proven C _ _ HT) as [t HU].
- exact (univ_expr_wf C s _ HU).
-Defined.
+From VTape Require Import NativeSubjectReduction NativeTypeValidity NativeSNRules NativeSNInterpretation NativeStrictReduction.
 Definition formation_nonvar f : bool :=
  match f with FVariable _ => false | _ => true end.
 Lemma formation_nonvar_reduces f C T :
@@ -252,39 +213,7 @@ Proof.
  apply steps_universe in H2.
  exists t; congruence.
 Qed.
-Definition native_nonvar_formation_dec f C T r
-    (HF : formation_nonvar f=true) (HT : HasType C T (univ r)) :
- {HasType C (formation_tm f) T}+{~HasType C (formation_tm f) T}.
-Proof.
- pose proof (typing_context_wf C _ _ HT) as HW.
- pose proof (proj1 (native_typing_raw_wf _ _ _ HT)) as HR.
- destruct (native_normalize_acc T (native_strong_normalization _ _ _ HT)) as [U [HS HN]].
- pose proof (contract_steps_parallel _ _ HR HS) as HP.
- pose proof (native_contract_subject_reduction_steps _ _ _ _ HT HS) as HU.
- destruct (native_as_universe U) as [s|] eqn:E.
- - assert (EU : U=univ s) by now apply native_as_universe_exact.
-   subst U. pose proof (univ_expr_wf C s _ HU) as Hs.
-   assert (HC : Conv T (univ s)).
-   { repeat split; auto using form_univ_raw. exists (univ s); auto using form_univ_raw,steps_refl. }
-   destruct (native_formation_dec f C s HW Hs) as [HM|HM].
-   + left. exact (ty_cumul C _ _ _ r HM (or_introl (native_dec_conv_sym _ _ HC)) HT).
-   + right; intro H; apply HM. exact (ty_cumul C _ _ _ r H (or_introl HC) HU).
- - right; intro HM. destruct (form_nf_univ_necessary _ _ _ _ HF HR HP HN HM) as [s EU].
-   rewrite EU in E; discriminate.
-Defined.
-Definition native_formation_target_dec f C T r (HT : HasType C T (univ r)) :
- {HasType C (formation_tm f) T}+{~HasType C (formation_tm f) T}.
-Proof.
- destruct f as [s|v|A B|d B].
- - exact (native_nonvar_formation_dec (FUniverse s) C T r eq_refl HT).
- - exact (form_var_dec C v T r (typing_context_wf C _ _ HT) HT).
- - exact (native_nonvar_formation_dec (FTermPi A B) C T r eq_refl HT).
- - exact (native_nonvar_formation_dec (FStagePi d B) C T r eq_refl HT).
-Defined.
-Print Assumptions native_formation_univ_dec.
-Print Assumptions native_formation_target_dec.
-
-From VTape Require Import NativeSemanticElimination NativeCanonicityProgress.
+From VTape Require Import NativeCoherence NativeCanonicity.
 Definition normal_as_pi (T : tm) : option (Domain*tm) :=
  match T with Node (c::cs) hd =>
    match shape c with Positive _ Pi => option_map (fun d => (d,Node cs hd)) (as_domain c) | _=>None end
@@ -396,39 +325,7 @@ Inductive CheckingExpr :=
  | CLambda (d:Domain) (body:CheckingExpr).
 Fixpoint checking_tm f :=
  match f with CFormation F=>formation_tm F | CLambda d body=>domain_cell Lambda d |>> checking_tm body end.
-Fixpoint native_normal_check_dec (f:CheckingExpr) C T r
-  (HT:HasType C T (univ r)) (HNF:ContractNormal (checking_tm f)) {struct f} :
- {HasType C (checking_tm f) T}+{~HasType C (checking_tm f) T}.
-Proof.
- destruct f as [F|d body]; cbn [checking_tm] in *.
- - exact (native_formation_target_dec F C T r HT).
- - pose proof (domain_normal_intro _ _ _ HNF) as HDN.
-   pose proof (domain_normal_tail _ _ _ HNF) as HBN.
-   pose proof (proj1 (native_typing_raw_wf _ _ _ HT)) as HR.
-   destruct (native_normalize_acc T (native_strong_normalization _ _ _ HT)) as [U [HS HN]].
-   pose proof (contract_steps_parallel _ _ HR HS) as HP.
-   pose proof (native_contract_subject_reduction_steps _ _ _ _ HT HS) as HU.
-   assert (HC : Conv T U).
-   { assert (HUR : raw_wf U) by exact (native_raw_steps _ _ HR HP).
-     repeat split; auto. exists U; auto using steps_refl. }
-   destruct (normal_as_pi U) as [[e B]|] eqn:E.
-   + apply normal_as_pi_sound in E. subst U.
-     destruct (normal_domain_eq_dec d e) as [Ed|Ed].
-     * subst e.
-       pose proof (typed_pi_body_rank _ _ _ _ HU) as HB.
-       destruct (native_normal_check_dec body _ _ _ HB HBN) as [HM|HM].
-       -- left. eapply (ty_cumul C _ _ _ r); [|left; exact (native_dec_conv_sym _ _ HC)|exact HT].
-          apply (proj2 (lambda_same_domain_iff _ _ _ _ _ HU)); exact HM.
-       -- right; intro H; apply HM.
-          apply (proj1 (lambda_same_domain_iff _ _ _ _ _ HU)).
-          exact (ty_cumul C _ _ _ r H (or_introl HC) HU).
-     * right; intro H; apply Ed; exact (lambda_norm_domain_necessary _ _ _ _ _ _ HDN HN HP H).
-   + right; intro H. destruct (lambda_nf_pi _ _ _ _ _ HP HN H) as [e [B EU]].
-     rewrite EU,normal_as_pi_complete in E; discriminate.
-Defined.
-Print Assumptions native_normal_check_dec.
-
-From VTape Require Import NativeOpenSubCongruence NativeDirectSubjectReduction NativeInstantiationAlgebra.
+From VTape Require Import NativeOpenSubCongruence NativeDirectSubjectReduction NativeLocalInstantiation.
 Definition PrincipalType C M A := HasType C M A /\ forall T, HasType C M T -> Cumul C A T.
 Lemma form_var_principal C v A :
  WfCtx C -> form_lookup C v=Some A -> PrincipalType C (var v) A.
@@ -557,6 +454,33 @@ Proof.
  assert (HUR:raw_wf U) by exact (native_raw_steps _ _ HR Hstep).
  repeat split; auto. exists U; auto using steps_refl.
 Qed.
+(** Avoid inspecting the accessibility proof for a target that is
+    already normal. In particular the historical formation checker still
+    computes on literal universe targets without forcing an opaque SN proof. *)
+Definition normalize_if_needed M (H:ContractSN M) :
+ {N : tm | ContractSteps M N /\ ContractNormal N}.
+Proof.
+ destruct (contract_successors M) as [|U us] eqn:E.
+ - exists M; split; [constructor|].
+   intros u Hu; apply contract_successors_complete in Hu; rewrite E in Hu; exact Hu.
+ - exact (native_normalize_acc M H).
+Defined.
+(** A single normalization certificate supplies both the reduced valid
+    target and the conversion used by every checking case. *)
+Definition normalize_valid_target C T (HT : ValidTarget C T) :
+ {U : tm | Steps T U /\ ContractNormal U /\ ValidTarget C U /\ Conv T U}.
+Proof.
+ destruct (normalize_if_needed T (valid_target_sn _ _ HT)) as [U [HS HN]].
+ exists U; split; [eapply contract_steps_parallel; [eapply valid_target_raw; exact HT|exact HS]|].
+ split; [exact HN|split; eauto using
+   valid_target_reduce,valid_target_contract_conv].
+Defined.
+Definition normalize_principal C M A (HA : PrincipalType C M A) :
+ {U : tm | ContractNormal U /\ PrincipalType C M U}.
+Proof.
+ destruct (normalize_if_needed A (typed_type_sn _ _ _ (proj1 HA))) as [U [HS HN]].
+ exists U; split; [exact HN|eapply principal_normalize; eauto].
+Defined.
 Definition principal_check_dec C M A T (HA : PrincipalType C M A) (HT : ValidTarget C T) :
  {HasType C M T}+{~HasType C M T}.
 Proof.
@@ -567,28 +491,29 @@ Proof.
  - left; exact (valid_target_retype _ _ _ _ HT HC HM).
  - right; intro H; apply HC; exact (HP _ H).
 Defined.
-Definition valid_formation_check_dec f C T (HT : ValidTarget C T) :
- {HasType C (formation_tm f) T}+{~HasType C (formation_tm f) T}.
+(** Return a computational view of an actual universe head; the positive
+    branch carries reflexivity rather than a cast through an opaque proof. *)
+Definition inspect_universe (U:tm) :
+ {s : StageExpr | U=univ s}+{forall s, U<>univ s}.
 Proof.
- destruct (formation_nonvar f) eqn:EF.
- - pose proof (valid_target_ctx _ _ HT) as HW.
-   pose proof (valid_target_raw _ _ HT) as HR.
-   destruct (native_normalize_acc T (valid_target_sn _ _ HT)) as [U [HS HN]].
-   pose proof (contract_steps_parallel _ _ HR HS) as HP.
-   pose proof (valid_target_reduce _ _ _ HT HS) as HU.
-   pose proof (valid_target_contract_conv _ _ _ HT HS) as HC.
-   destruct (native_as_universe U) as [s|] eqn:E.
-   + apply native_as_universe_exact in E; subst U.
-     destruct (native_formation_univ_dec f C s HW) as [HM|HM].
-     * left; exact (valid_target_retype _ _ _ _ HT (or_introl (native_dec_conv_sym _ _ HC)) HM).
-     * right; intro H; apply HM; exact (valid_target_retype _ _ _ _ HU (or_introl HC) H).
-   + right; intro HM; destruct (form_nf_univ_necessary _ _ _ _ EF HR HP HN HM) as [s EU].
-     rewrite EU in E; discriminate.
- - destruct f as [s|v|A B|d B]; try discriminate. cbn [formation_tm].
-   destruct (form_lookup C v) as [A|] eqn:E.
-   + apply (principal_check_dec C (var v) A T (form_var_principal _ _ _ (valid_target_ctx _ _ HT) E) HT).
-   + right; intro HM. destruct (form_head_inv _ _ _ HM _ eq_refl) as [A [HA _]].
-     apply form_lookup_spec in HA; congruence.
+ destruct U as [[|c cs] [[|] s|v]]; try solve [right; intros t H; discriminate].
+ left; exists s; reflexivity.
+Defined.
+(** The universe case is the only formation leaf that is not neutral.
+    All products and lambda bodies are checked by the general recursion below. *)
+Definition valid_universe_check_dec s C T (HT : ValidTarget C T) :
+ {HasType C (univ s) T}+{~HasType C (univ s) T}.
+Proof.
+ pose proof (valid_target_ctx _ _ HT) as HW.
+ pose proof (valid_target_raw _ _ HT) as HR.
+ destruct (normalize_valid_target C T HT) as [U [HP [HN [HU HC]]]].
+ destruct (inspect_universe U) as [[t ->]|E].
+ -
+   destruct (form_univ_dec C s t HW) as [HM|HM].
+   + left; exact (valid_target_retype _ _ _ _ HT (or_introl (native_dec_conv_sym _ _ HC)) HM).
+   + right; intro H; apply HM; exact (valid_target_retype _ _ _ _ HU (or_introl HC) H).
+ - right; intro HM; destruct (form_nf_univ_necessary (FUniverse s) C T U eq_refl HR HP HN HM) as [t EU].
+   exact (E t EU).
 Defined.
 Lemma valid_lambda_same_domain C d M B :
  ValidTarget C (domain_cell Pi d |>> B) ->
@@ -659,6 +584,33 @@ Proof.
  - right; intros T HT. destruct (principal_app_sub_total _ _ _ _ _ HF HP) as [R ER]; congruence.
 Defined.
 
+(** Application synthesis is independent of the binder axis. Only the
+    check of a concrete argument is supplied by the recursive caller. *)
+Definition neutral_apply_check C F a P (HF : NeutralResult C F)
+  (check_arg : forall d B, PrincipalType C F (domain_cell Pi d |>> B) ->
+   domain_axis d=a -> {Check C d (inr P)}+{~Check C d (inr P)}) :
+ NeutralResult C (cell_apply a P |>> F).
+Proof.
+ destruct HF as [[A HA]|HA].
+ - destruct (normalize_principal _ _ _ HA) as [U [HN HU]].
+   destruct (normal_as_pi U) as [[d B]|] eqn:E.
+   + apply normal_as_pi_sound in E; subst U.
+     assert (axis_dec : forall b c:Axis, {b=c}+{b<>c}) by decide equality.
+     destruct (axis_dec (domain_axis d) a) as [EA|EA].
+     * destruct (check_arg d B HU EA) as [HP|HP].
+       -- subst a. exact (principal_finish_app _ _ _ _ _ HU HP).
+       -- right; intros T HT; apply HP.
+          exact (proj2 (principal_app_domain_actual _ _ _ _ _ _ _ HU HT)).
+     * right; intros T HT; apply EA.
+       exact (proj1 (principal_app_domain_actual _ _ _ _ _ _ _ HU HT)).
+   + right; intros T HT.
+     destruct (principal_app_needs_pi _ _ _ _ _ _ HU HN HT) as [d [B EU]].
+     rewrite EU,normal_as_pi_complete in E; discriminate.
+ - right; intros T HT.
+   destruct (form_app_inv_cumul _ _ _ HT _ _ _ eq_refl) as [d [B [R [_ [HF _]]]]].
+   eapply HA; exact HF.
+Defined.
+
 Fixpoint native_normal_expr_dec f C T
     (HT : ValidTarget C T) (HNF : ContractNormal (normal_expr_tm f)) {struct f} :
   {HasType C (normal_expr_tm f) T}+{~HasType C (normal_expr_tm f) T}
@@ -666,14 +618,11 @@ with native_neutral_synth n C (HW : WfCtx C) (HNF : ContractNormal (neutral_expr
  NeutralResult C (neutral_expr_tm n).
 Proof.
  - destruct f as [s|A B|d B|d body|n]; cbn [normal_expr_tm] in *.
-   + exact (valid_formation_check_dec (FUniverse s) C T HT).
+   + exact (valid_universe_check_dec s C T HT).
    + pose proof (valid_target_ctx _ _ HT) as HW.
-     destruct (native_normalize_acc T (valid_target_sn _ _ HT)) as [U [HS HN]].
-     pose proof (contract_steps_parallel _ _ (valid_target_raw _ _ HT) HS) as HP.
-     pose proof (valid_target_reduce _ _ _ HT HS) as HU.
-     pose proof (valid_target_contract_conv _ _ _ HT HS) as HC.
-     destruct (native_as_universe U) as [s|] eqn:E.
-     * apply native_as_universe_exact in E; subst U.
+     destruct (normalize_valid_target C T HT) as [U [HP [HN [HU HC]]]].
+     destruct (inspect_universe U) as [[s ->]|E].
+     *
        pose proof (valid_target_univ_stage _ _ HU) as Hs.
        pose proof (domain_normal_intro _ _ _ HNF) as HNA.
        pose proof (domain_normal_tail _ _ _ HNF) as HNB.
@@ -688,14 +637,11 @@ Proof.
           ++ right; intro HM; apply HB. apply (proj2 (proj1 (form_pi_term_iff _ _ _ _ HW Hs) (valid_target_retype _ _ _ _ HU (or_introl HC) HM))).
        -- right; intro HM; apply HA. apply (proj1 (proj1 (form_pi_term_iff _ _ _ _ HW Hs) (valid_target_retype _ _ _ _ HU (or_introl HC) HM))).
      * right; intro HM; destruct (normal_pi_nf_univ _ _ _ _ _ HP HN HM) as [s EU].
-       rewrite EU in E; discriminate.
+       exact (E s EU).
    + pose proof (valid_target_ctx _ _ HT) as HW.
-     destruct (native_normalize_acc T (valid_target_sn _ _ HT)) as [U [HS HN]].
-     pose proof (contract_steps_parallel _ _ (valid_target_raw _ _ HT) HS) as HP.
-     pose proof (valid_target_reduce _ _ _ HT HS) as HU.
-     pose proof (valid_target_contract_conv _ _ _ HT HS) as HC.
-     destruct (native_as_universe U) as [s|] eqn:E.
-     * apply native_as_universe_exact in E; subst U.
+     destruct (normalize_valid_target C T HT) as [U [HP [HN [HU HC]]]].
+     destruct (inspect_universe U) as [[s ->]|E].
+     *
        pose proof (valid_target_univ_stage _ _ HU) as Hs.
        pose proof (domain_normal_tail _ _ _ HNF) as HNB.
        destruct (native_inhabited_dec C d) as [HD|HD].
@@ -713,13 +659,10 @@ Proof.
        -- right; intro HM; apply HD.
           exact (proj1 (proj1 (form_pi_stage_iff _ _ _ _ HW) (valid_target_retype _ _ _ _ HU (or_introl HC) HM))).
      * right; intro HM; destruct (normal_pi_nf_univ _ _ _ _ _ HP HN HM) as [s EU].
-       rewrite EU in E; discriminate.
+       exact (E s EU).
    + pose proof (domain_normal_intro _ _ _ HNF) as HDN.
      pose proof (domain_normal_tail _ _ _ HNF) as HBN.
-     destruct (native_normalize_acc T (valid_target_sn _ _ HT)) as [U [HS HN]].
-     pose proof (contract_steps_parallel _ _ (valid_target_raw _ _ HT) HS) as HP.
-     pose proof (valid_target_reduce _ _ _ HT HS) as HU.
-     pose proof (valid_target_contract_conv _ _ _ HT HS) as HC.
+     destruct (normalize_valid_target C T HT) as [U [HP [HN [HU HC]]]].
      destruct (normal_as_pi U) as [[e B]|] eqn:E.
      * apply normal_as_pi_sound in E; subst U.
        destruct (normal_domain_eq_dec d e) as [Ed|Ed].
@@ -742,44 +685,20 @@ Proof.
        apply form_lookup_spec in HA; congruence.
    + pose proof (normal_app_tail _ _ _ HNF) as HFN.
      pose proof (normal_app_arg _ _ _ HNF) as HPN.
-     destruct (native_neutral_synth f C HW HFN) as [[A HA]|HA].
-     * destruct (native_normalize_acc A (typed_type_sn _ _ _ (proj1 HA))) as [U [HS HN]].
-       pose proof (principal_normalize _ _ _ _ HA HS) as HU.
-       destruct (normal_as_pi U) as [[d B]|] eqn:E.
-       -- apply normal_as_pi_sound in E; subst U.
-          destruct d as [d|D].
-          ++ right; intros T HM. destruct (principal_app_domain_actual _ _ _ _ _ _ _ HU HM) as [EA _]; discriminate.
-          ++ pose proof (valid_target_of_typing _ _ _ (proj1 HU)) as Hpi.
-             pose proof (valid_target_pi_domain _ _ _ Hpi) as HD.
-             destruct (native_normal_expr_dec p _ _ HD HPN) as [HP|HP].
-             ** assert (HPc : Check C (TermDomain D) (inr (normal_expr_tm p))) by exact (check_tm C D (inr (normal_expr_tm p)) HP).
-                exact (principal_finish_app _ _ _ _ _ HU HPc).
-             ** right; intros T HM; apply HP.
-                destruct (principal_app_domain_actual _ _ _ _ _ _ _ HU HM) as [_ HC]; inversion HC; subst; assumption.
-       -- right; intros T HM.
-          destruct (principal_app_needs_pi _ _ _ _ _ _ HU HN HM) as [d [B EU]].
-          rewrite EU,normal_as_pi_complete in E; discriminate.
-     * right; intros T HM. destruct (form_app_inv_cumul _ _ _ HM _ _ _ eq_refl) as [d [B [R [_ [HF _]]]]].
-       eapply HA; exact HF.
+     apply (neutral_apply_check _ _ Term _ (native_neutral_synth f C HW HFN)).
+     intros [d|D] B H EA; [discriminate|].
+     pose proof (valid_target_of_typing _ _ _ (proj1 H)) as Hpi.
+     pose proof (valid_target_pi_domain _ _ _ Hpi) as HD.
+     destruct (native_normal_expr_dec p _ _ HD HPN) as [HP|HP].
+     * left; exact (check_tm C D (inr (normal_expr_tm p)) HP).
+     * right; intro HC; apply HP; inversion HC; subst; assumption.
    + pose proof (normal_app_tail _ _ _ HNF) as HFN.
-     destruct (native_neutral_synth f C HW HFN) as [[A HA]|HA].
-     * destruct (native_normalize_acc A (typed_type_sn _ _ _ (proj1 HA))) as [U [HS HN]].
-       pose proof (principal_normalize _ _ _ _ HA HS) as HU.
-       destruct (normal_as_pi U) as [[d B]|] eqn:E.
-       -- apply normal_as_pi_sound in E; subst U.
-          destruct d as [d|D].
-          ++ destruct (native_stage_in_dec C s d) as [HP|HP].
-             ** assert (HPc : Check C (StageDomain d) (inr (stage s))) by (apply check_stg; [exact HW|exists s; auto]).
-                exact (principal_finish_app _ _ _ _ _ HU HPc).
-             ** right; intros T HM; apply HP.
-                destruct (principal_app_domain_actual _ _ _ _ _ _ _ HU HM) as [_ HC]; inversion HC; subst.
-                match goal with H : StageCheck _ _ _ |- _ => destruct H as [s' [E H]]; inversion E; subst; exact H end.
-          ++ right; intros T HM. destruct (principal_app_domain_actual _ _ _ _ _ _ _ HU HM) as [EA _]; discriminate.
-       -- right; intros T HM.
-          destruct (principal_app_needs_pi _ _ _ _ _ _ HU HN HM) as [d [B EU]].
-          rewrite EU,normal_as_pi_complete in E; discriminate.
-     * right; intros T HM. destruct (form_app_inv_cumul _ _ _ HM _ _ _ eq_refl) as [d [B [R [_ [HF _]]]]].
-       eapply HA; exact HF.
+     apply (neutral_apply_check _ _ Stage _ (native_neutral_synth f C HW HFN)).
+     intros [d|D] B H EA; [|discriminate].
+     destruct (native_stage_in_dec C s d) as [HP|HP].
+     * left; apply check_stg; [exact HW|exists s; auto].
+     * right; intro HC; apply HP; inversion HC; subst.
+       match goal with H : StageCheck _ _ _ |- _ => destruct H as [s' [E H]]; inversion E; subst; exact H end.
 Defined.
 Print Assumptions native_normal_expr_dec.
 Print Assumptions native_neutral_synth.
@@ -953,8 +872,188 @@ Proof.
  - exact (native_raw_normal_check_dec C M (univ s) (valid_target_univ _ _ HW Hs) HN).
  - right; intro HM; apply Hs. exact (valid_target_univ_stage _ _ (valid_target_of_typing _ _ _ HM)).
 Defined.
+(** The historical formation-only and lambda-only grammars are retained,
+    but use the general NormalExpr checker. Every formation expression is
+    contract-normal by construction, including its stage declaration atoms. *)
+Lemma formation_stage_arguments_normal ss :
+ replace_each contract_successors (map stage ss) = [].
+Proof. induction ss; cbn [map replace_each]; [reflexivity|now rewrite IHss]. Qed.
+Lemma formation_successors_empty f : contract_successors (formation_tm f) = [].
+Proof.
+ induction f; cbn [formation_tm]; try reflexivity.
+ - rewrite contract_successors_prepend,IHf2.
+   cbn [domain_cell cell_term root_contracts shape args replace_each]; now rewrite IHf1.
+ - rewrite contract_successors_prepend,IHf.
+   cbn [domain_cell cell_stage root_contracts shape args].
+   now rewrite formation_stage_arguments_normal.
+Qed.
+Lemma formation_contract_normal f : ContractNormal (formation_tm f).
+Proof.
+ intros u H; apply contract_successors_complete in H; rewrite formation_successors_empty in H; exact H.
+Qed.
+
+Fixpoint formation_encoding f :=
+ match f with
+ | FUniverse s=>NUniverse s | FVariable v=>NNeutral (NeVar v)
+ | FTermPi A B=>NTermPi (formation_encoding A) (formation_encoding B)
+ | FStagePi d B=>NStagePi d (formation_encoding B) end.
+Lemma formation_encoding_exact f : normal_expr_tm (formation_encoding f)=formation_tm f.
+Proof. induction f; cbn; congruence. Defined.
+Fixpoint checking_encoding f :=
+ match f with CFormation F=>formation_encoding F
+ | CLambda d body=>NLambda d (checking_encoding body) end.
+Lemma checking_encoding_exact f : normal_expr_tm (checking_encoding f)=checking_tm f.
+Proof. induction f; cbn; auto using formation_encoding_exact; congruence. Defined.
+
+Definition valid_formation_check_dec f C T (HT : ValidTarget C T) :
+ {HasType C (formation_tm f) T}+{~HasType C (formation_tm f) T}.
+Proof.
+ rewrite <- formation_encoding_exact. apply native_normal_expr_dec; [exact HT|].
+ rewrite formation_encoding_exact; apply formation_contract_normal.
+Defined.
+Definition native_formation_dec (f : Formation) C s (HW : WfCtx C) (Hs : StageWf C s) :
+ {HasType C (formation_tm f) (univ s)}+{~HasType C (formation_tm f) (univ s)} :=
+ valid_formation_check_dec f C (univ s) (valid_target_univ C s HW Hs).
+Definition native_formation_univ_dec f C s (HW : WfCtx C) :
+ {HasType C (formation_tm f) (univ s)}+{~HasType C (formation_tm f) (univ s)}.
+Proof.
+ destruct (native_stage_wf_dec C s) as [Hs|Hs]; [exact (native_formation_dec f C s HW Hs)|].
+ right; intro HM; apply Hs. exact (valid_target_univ_stage _ _ (valid_target_of_typing _ _ _ HM)).
+Defined.
+Definition native_formation_target_dec f C T r (HT : HasType C T (univ r)) :
+ {HasType C (formation_tm f) T}+{~HasType C (formation_tm f) T} :=
+ valid_formation_check_dec f C T (ex_intro _ r HT).
+Definition native_nonvar_formation_dec f C T r
+    (_ : formation_nonvar f=true) (HT : HasType C T (univ r)) :
+ {HasType C (formation_tm f) T}+{~HasType C (formation_tm f) T} :=
+ native_formation_target_dec f C T r HT.
+Definition native_normal_check_dec (f:CheckingExpr) C T r
+  (HT:HasType C T (univ r)) (HNF:ContractNormal (checking_tm f)) :
+ {HasType C (checking_tm f) T}+{~HasType C (checking_tm f) T}.
+Proof.
+ rewrite <- checking_encoding_exact. apply native_normal_expr_dec; [exists r; exact HT|].
+ now rewrite checking_encoding_exact.
+Defined.
+Print Assumptions native_formation_dec.
+Print Assumptions native_formation_univ_dec.
+Print Assumptions native_formation_target_dec.
+Print Assumptions native_normal_check_dec.
 Print Assumptions typed_normal_encoding.
 Print Assumptions parse_normal_exact.
 Print Assumptions native_raw_normal_check_dec.
 Print Assumptions native_raw_normal_univ_dec.
 
+(** Check that reusing the general checker does not force opaque
+    equality/accessibility proofs on simple formation inputs. *)
+Example formation_checker_literal_computes :
+ dec_bool (native_formation_univ_dec (FUniverse (lit 0 0)) (emp_ctx d0 d0) (lit 0 1) (ctx_emp d0 d0)) = true /\
+ dec_bool (native_formation_univ_dec (FUniverse (lit 0 1)) (emp_ctx d0 d0) (lit 0 1) (ctx_emp d0 d0)) = false.
+Proof. vm_compute; split; reflexivity. Qed.
+Example formation_checker_product_computes :
+ dec_bool (native_formation_univ_dec (FTermPi (FUniverse (lit 0 0)) (FUniverse (lit 0 0)))
+   (emp_ctx d0 d0) (lit 0 1) (ctx_emp d0 d0)) = true /\
+ dec_bool (native_formation_univ_dec (FTermPi (FUniverse (lit 0 1)) (FUniverse (lit 0 0)))
+   (emp_ctx d0 d0) (lit 0 1) (ctx_emp d0 d0)) = false.
+Proof. vm_compute; split; reflexivity. Qed.
+
+From VTape Require Import AlgebraicKernel NativeStageDecision NativeStageValuation NativeTypeValidity NativeUniverseCanonicity NativeStageSlice NativePiInversion NativeCanonicityShapes NativeCanonicity NativeStrictReduction NativeSNFull NativeSNInterpretation NativeSubjectReduction NativeConversionDecision NativeCumulativity.
+Import Algebraic.
+Local Infix "|>>" := prepend (at level 60,right associativity).
+Lemma valid_target_rank_wf C M s :
+ HasType C M (univ s) -> StageWf C s.
+Proof. intro H; exact (valid_target_univ_stage _ _ (valid_target_of_typing _ _ _ H)). Qed.
+Lemma valid_target_term_push C A :
+ WfCtx C -> ValidTarget C A -> WfCtx (push_local (TermDomain A) C).
+Proof. intros HW [r HA]; exact (ctx_local C _ _ HW (check_tm C A (inl r) HA)). Qed.
+Lemma valid_term_pi_iff C A B :
+ (ValidTarget C (domain_cell Pi (TermDomain A) |>> B) <->
+ ValidTarget C A /\ ValidTarget (push_local (TermDomain A) C) B).
+Proof.
+ split.
+ - intro H; split; [exact (valid_target_pi_domain _ _ _ H)|exact (valid_target_pi_body _ _ _ H)].
+ - intros [[sd HA] [sc HB]].
+   eapply (lambda_product_valid_from_ranks C (TermDomain A) B sd sc).
+   + exact (check_tm C A (inl sd) HA).
+   + exact HB.
+   + exact (valid_target_rank_wf _ _ _ HA).
+   + exact (valid_target_rank_wf _ _ _ HB).
+Qed.
+Lemma valid_stage_pi_iff C d B : WfCtx C ->
+ (ValidTarget C (domain_cell Pi (StageDomain d) |>> B) <->
+ Inhabited C d /\ ValidTarget (push_local (StageDomain d) C) B).
+Proof.
+ intro HW; split.
+ - intros [r H]. destruct (form_pi_at _ _ _ _ HW H) as [sd [HD [_ HB]]].
+   split; [eapply checked_stage_inhabited; exact HD|].
+   exists (lift_stage 1 0 r); exact HB.
+ - intros [HD [sc HB]].
+   eapply (lambda_product_valid_from_ranks C (StageDomain d) B (upper d) sc).
+   + apply check_stg; [exact HW|split; auto].
+   + exact HB.
+   + exact (proj1 (proj1 HD)).
+   + exact (valid_target_rank_wf _ _ _ HB).
+Qed.
+Lemma normal_cumul_universe C U s :
+ ContractNormal U -> Cumul C U (univ s) -> exists r, U=univ r.
+Proof.
+ intros HN [HC|[r [t [HC [_ _]]]]].
+ - exists s. destruct HC as [_ [_ [W [_ [H1 H2]]]]].
+   apply (contract_normal_steps_identity _ _ HN) in H1; apply steps_universe in H2; congruence.
+ - exists r. destruct HC as [_ [_ [W [_ [H1 H2]]]]].
+   apply (contract_normal_steps_identity _ _ HN) in H1; apply steps_universe in H2; congruence.
+Qed.
+Fixpoint native_normal_valid_dec f C (HW : WfCtx C) (HN : ContractNormal (normal_expr_tm f)) {struct f} :
+ {ValidTarget C (normal_expr_tm f)}+{~ValidTarget C (normal_expr_tm f)}.
+Proof.
+ destruct f as [s|A B|d B|d body|n]; cbn [normal_expr_tm] in *.
+ - destruct (native_stage_wf_dec C s) as [Hs|Hs].
+   + left; exact (valid_target_univ _ _ HW Hs).
+   + right; intro H; apply Hs; exact (valid_target_univ_stage _ _ H).
+ - pose proof (domain_normal_intro _ _ _ HN) as HNA.
+   pose proof (domain_normal_tail _ _ _ HN) as HNB.
+   destruct (native_normal_valid_dec A C HW HNA) as [HA|HA].
+   + pose proof (valid_target_term_push _ _ HW HA) as HW'.
+     destruct (native_normal_valid_dec B _ HW' HNB) as [HB|HB].
+     * left; apply (proj2 (valid_term_pi_iff _ _ _)); auto.
+     * right; intro H; apply HB; exact (proj2 (proj1 (valid_term_pi_iff _ _ _) H)).
+   + right; intro H; apply HA; exact (proj1 (proj1 (valid_term_pi_iff _ _ _) H)).
+ - destruct (native_inhabited_dec C d) as [HD|HD].
+   + assert (HC : Check C (StageDomain d) (inl (upper d))) by (apply check_stg; [exact HW|split; auto]).
+     pose proof (ctx_local C _ _ HW HC) as HW'.
+     destruct (native_normal_valid_dec B _ HW' (domain_normal_tail _ _ _ HN)) as [HB|HB].
+     * left; apply (proj2 (valid_stage_pi_iff _ _ _ HW)); auto.
+     * right; intro H; apply HB; exact (proj2 (proj1 (valid_stage_pi_iff _ _ _ HW) H)).
+   + right; intro H; apply HD; exact (proj1 (proj1 (valid_stage_pi_iff _ _ _ HW) H)).
+ - right; intros [r H].
+   destruct (lambda_intro_proven _ _ _ _ H) as [B [sd [sc [_ [_ [_ HC]]]]]].
+   exact (conv_pi_univ _ r _ (pi_axis_domain d B) HC).
+ - destruct (native_neutral_synth n C HW HN) as [[A HA]|HA].
+   + destruct (native_normalize_acc A (typed_type_sn _ _ _ (proj1 HA))) as [U [HS HNU]].
+     pose proof (principal_normalize _ _ _ _ HA HS) as HU.
+     destruct (native_as_universe U) as [s|] eqn:E.
+     * left; apply native_as_universe_exact in E; subst U; exists s; exact (proj1 HU).
+     * right; intros [s HT]. destruct (normal_cumul_universe _ _ _ HNU (proj2 HU _ HT)) as [r EU].
+       rewrite EU in E; discriminate.
+   + right; intros [s H]; exact (HA _ H).
+Defined.
+Definition native_raw_normal_valid_dec C T (HW : WfCtx C) (HN : ContractNormal T) :
+ {ValidTarget C T}+{~ValidTarget C T}.
+Proof.
+ destruct (parse_normal T) as [f|] eqn:E.
+ - destruct (native_tm_eq_dec T (normal_expr_tm f)) as [EF|EF].
+   + subst T; exact (native_normal_valid_dec f C HW HN).
+   + right; intros [r HT]; apply EF.
+     destruct (typed_normal_encoding _ _ _ HT HN) as [g Eg].
+     rewrite Eg,parse_normal_exact in E; inversion E; subst g; exact Eg.
+ - right; intros [r HT]; destruct (typed_normal_encoding _ _ _ HT HN) as [g Eg].
+   rewrite Eg,parse_normal_exact in E; discriminate.
+Defined.
+Definition native_raw_normal_both_dec C M T (HW:WfCtx C)
+    (HM:ContractNormal M) (HT:ContractNormal T) : {HasType C M T}+{~HasType C M T}.
+Proof.
+ destruct (native_raw_normal_valid_dec C T HW HT) as [HV|HV].
+ - exact (native_raw_normal_check_dec C M T HV HM).
+ - right; intro H; apply HV; exact (valid_target_of_typing _ _ _ H).
+Defined.
+Print Assumptions native_raw_normal_valid_dec.
+Print Assumptions native_raw_normal_both_dec.

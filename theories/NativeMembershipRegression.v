@@ -113,7 +113,7 @@ Qed.
 
 (** A family of declarations does not encode the fresh-key cursor.
     Keep the allocator in the concrete context representation. *)
-From VTape Require Import NativeGradeAlgebra.
+From VTape Require Import NativeMembership.
 Example equal_empty_declarations_different_cursor :
   family_eq (context_family (emp_ctx d0 d0))
     (context_family (pad_ctx 0 1 (emp_ctx d0 d0))).

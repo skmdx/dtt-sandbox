@@ -1,9 +1,7 @@
 (** Regressions for preservation and the actual obstacle to principal
     type inference: universe choices in a lambda codomain. *)
 From Stdlib Require Import List Arith Lia.
-From VTape Require Import AlgebraicKernel NativeSubjectReduction NativeConsistency NativeCumulativity
- NativeCoherence NativeSNInterpretation NativePiInversion NativeCanonicityShapes
- NativeStrictReductionRegression AlgebraicRegression NativeStrictReduction NativeTypingCertificates NativeRankSkeleton.
+From VTape Require Import AlgebraicKernel NativeSubjectReduction NativeCanonicityFull NativeCumulativity NativeCoherence NativeSNInterpretation NativePiInversion NativeCanonicityShapes NativeStrictReductionRegression AlgebraicRegression NativeStrictReduction NativeTypingCertificates NativeRankSkeleton.
 Import ListNotations Algebraic.
 Local Infix "|>>" := prepend (at level 60,right associativity).
 Definition regression_C := emp_ctx d0 d0.

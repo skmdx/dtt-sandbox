@@ -17,9 +17,9 @@ Definition AF := @Affine StageId.
 Definition DF := @DiffFormula StageId.
 Definition con (z:Z) : AF := aff None z.
 Definition vr (i:StageId) : AF := aff (Some i) 0.
-Definition df_lt (a b:AF) : DF := DLe (ashift a 1) b.
-Definition df_eq (a b:AF) : DF := DAnd (DLe a b) (DLe b a).
-Definition df_imply (p q:DF) : DF := DOr (DNot p) q.
+Definition df_lt := @g_lt StageId Z z_ops.
+Definition df_eq := @g_eq StageId Z.
+Definition df_imply := @g_imply StageId Z.
 Fixpoint all_df (fs:list DF) : DF :=
   match fs with []=>DTrue | f::rest => DAnd f (all_df rest) end.
 Lemma all_df_spec E fs :
@@ -42,10 +42,8 @@ Definition of_stage (only_free:bool) (s:StageExpr) : OF :=
    | FVar _ => (fst (of_var r),ashift (snd (of_var r)) (Z.of_nat (offset s)))
    end
  end.
-Definition of_le (a b:OF) : DF :=
- DOr (df_lt (fst a) (fst b))
-     (DAnd (df_eq (fst a) (fst b)) (DLe (snd a) (snd b))).
-Definition of_lt (a b:OF) : DF := of_le (fst a,ashift (snd a) 1) b.
+Definition of_le := @g_pair_le StageId Z z_ops.
+Definition of_lt := @g_pair_lt StageId Z z_ops.
 Definition of_limit (a:OF) : DF := DAnd (DLe (con 1) (fst a)) (df_eq (snd a) azero).
 Definition df_sat (only_free:bool) (value:OF) (d:StageDecl) : DF :=
  DAnd (if limiting d then of_limit value else DTrue)
@@ -77,21 +75,25 @@ Lemma of_le_spec E a b o p :
  of_matches E a o -> of_matches E b p ->
  holds E (of_le a b) = true <-> ord_le o p.
 Proof.
- intros [Ha H'a] [Hb H'b]. unfold of_le,df_lt,df_eq; cbn [holds].
- rewrite orb_true_iff,!andb_true_iff,!Z.leb_le,aval_ashift,Ha,H'a,Hb,H'b.
+ intros [Ha H'a] [Hb H'b]. unfold of_le,g_pair_le,g_lt,g_eq; fold (@ashift StageId); cbn [holds].
+ rewrite orb_true_iff,!andb_true_iff,!Z.leb_le,aval_ashift.
+ change (aval E (fst a) + 1 <= aval E (fst b) \/ (aval E (fst a) <= aval E (fst b) <= aval E (fst a) /\ aval E (snd a) <= aval E (snd b)) <-> ord_le o p).
+ rewrite Ha,H'a,Hb,H'b.
  unfold ord_le. lia.
 Qed.
 Lemma of_lt_spec E a b o p :
  of_matches E a o -> of_matches E b p ->
  holds E (of_lt a b) = true <-> ord_lt o p.
 Proof.
- intros [Ha H'a] Hb. unfold of_lt,ord_lt.
- apply of_le_spec; auto. unfold of_matches,ord_add; cbn [fst snd ord_tier ord_fin]; rewrite aval_ashift,Nat2Z.inj_add,Ha,H'a; auto.
+ intros [Ha H'a] Hb. unfold of_lt,g_pair_lt,ord_lt; fold of_le (@ashift StageId).
+ apply of_le_spec; auto. unfold of_matches,ord_add; cbn [fst snd ord_tier ord_fin]; rewrite aval_ashift.
+ change (aval E (fst a) = Z.of_nat (ord_tier o) /\ aval E (snd a) + 1 = Z.of_nat (ord_fin o+1)).
+ rewrite Nat2Z.inj_add,Ha,H'a; auto.
 Qed.
 Lemma of_limit_spec E a o :
  of_matches E a o -> holds E (of_limit a) = true <-> is_limit_ord o.
 Proof.
- intros [Ha H'a]; unfold of_limit,df_eq; cbn [holds]; rewrite !andb_true_iff,!Z.leb_le,Ha,H'a.
+ intros [Ha H'a]; unfold of_limit,df_eq,g_eq; cbn [holds]; rewrite !andb_true_iff,!Z.leb_le,Ha,H'a.
  unfold con,azero,aval; cbn. unfold is_limit_ord; lia.
 Qed.
 Lemma df_sat_spec E q a d o : env_nonneg E -> of_matches E a o ->
@@ -352,3 +354,296 @@ Example local_stage_unbounded_fin_regression :
  native_stage_leb (push_local (StageDomain (mkDecl false (lit 1 0) [])) (emp_ctx d0 d0))
    (bstage 0 0) (lit 0 100) = false.
 Proof. vm_compute; reflexivity. Qed.
+
+(** * Specialization of symbolic stage ranks into the actual native
+    semantic stage predicates. The residual formula mentions only integer
+    parameters, not stage valuation variables. No parameter feasibility
+    algorithm is claimed here. *)
+From Stdlib Require Import List ZArith Bool Lia.
+From VTape Require Import AlgebraicKernel NativeDifferenceLogic.
+Import ListNotations Algebraic.
+Open Scope Z_scope.
+
+Inductive SymbolicStageBase :=
+| SymOrdinal (tier : LinearOffset)
+| SymStageVar (r : Ref).
+Record SymbolicStageExpr := sym_stage {
+  sym_base : SymbolicStageBase;
+  sym_offset : LinearOffset
+}.
+Definition symbolic_stage_nonnegative E s : Prop :=
+  0 <= offset_eval E (sym_offset s) /\
+  match sym_base s with SymOrdinal tier => 0 <= offset_eval E tier | _ => True end.
+Definition specialize_stage E s : StageExpr :=
+  mkStage (match sym_base s with
+    | SymOrdinal tier => Ordinal (Z.to_nat (offset_eval E tier))
+    | SymStageVar r => StageVar r end)
+    (Z.to_nat (offset_eval E (sym_offset s))).
+
+Definition SAF := @SymAffine StageId.
+Definition SDF := @SymFormula StageId.
+Definition SOF := (SAF*SAF)%type.
+Definition scon (o : LinearOffset) : SAF := saff None o.
+Definition svr (i : StageId) : SAF := saff (Some i) (LOConst 0).
+Definition sym_of_stage (s : SymbolicStageExpr) : SOF :=
+ match sym_base s with
+ | SymOrdinal tier => (scon tier,scon (sym_offset s))
+ | SymStageVar r => (svr (StageIdVar r false),sshift (svr (StageIdVar r true)) (sym_offset s))
+ end.
+Definition sdf_lt := @g_lt StageId LinearOffset linear_ops.
+Definition sdf_eq := @g_eq StageId LinearOffset.
+Definition sdf_imply := @g_imply StageId LinearOffset.
+Definition sym_of_le := @g_pair_le StageId LinearOffset linear_ops.
+Definition sym_of_lt := @g_pair_lt StageId LinearOffset linear_ops.
+
+Definition symbolize_aff := @map_affine StageId Z LinearOffset LOConst.
+Definition symbolize_df := @map_formula StageId Z LinearOffset LOConst.
+Lemma specialize_symbolize_aff E a : specialize_aff E (symbolize_aff a) = a.
+Proof. apply map_affine_roundtrip; reflexivity. Qed.
+Lemma specialize_symbolize_df E f : specialize_formula E (symbolize_df f)=f.
+Proof. apply map_formula_roundtrip; reflexivity. Qed.
+
+Definition specialize_of E (a : SOF) : OF :=
+ (specialize_aff E (fst a), specialize_aff E (snd a)).
+Lemma specialize_sym_of_stage E s :
+ symbolic_stage_nonnegative E s ->
+ specialize_of E (sym_of_stage s)=of_stage false (specialize_stage E s).
+Proof.
+ destruct s as [[tier|[x|i]] off]; intros [Hoff Htier].
+ all: unfold specialize_of,sym_of_stage,specialize_stage,of_stage,of_literal,of_var,scon,svr,
+   specialize_aff,sshift,ashift,con,vr; cbn [sym_base sym_offset fst snd svar soff offset_eval base offset].
+ all: rewrite ?Z2Nat.id by assumption; try reflexivity.
+Qed.
+Lemma specialize_sym_of_le E a b :
+ specialize_formula E (sym_of_le a b)=of_le (specialize_of E a) (specialize_of E b).
+Proof. reflexivity. Qed.
+Lemma specialize_sym_of_lt E a b :
+ specialize_formula E (sym_of_lt a b)=of_lt (specialize_of E a) (specialize_of E b).
+Proof. reflexivity. Qed.
+
+Definition symbolic_stage_sem cmp C s t : SDF :=
+ symbolic_close sid_eqb sid_eqb_spec
+   (sdf_imply (symbolize_df (df_valid C)) (cmp (sym_of_stage s) (sym_of_stage t))).
+Definition symbolic_stage_le_sem := symbolic_stage_sem sym_of_le.
+Definition symbolic_stage_lt_sem := symbolic_stage_sem sym_of_lt.
+Definition symbolic_eval E (f : SDF) := holds (fun _=>0) (specialize_formula E f).
+
+Lemma symbolic_close_specialize_eval E (f:SDF) :
+ symbolic_eval E (symbolic_close sid_eqb sid_eqb_spec f) =
+ valid_formula sid_eqb sid_eqb_spec (specialize_formula E f).
+Proof.
+ unfold symbolic_eval,symbolic_close,valid_formula.
+ rewrite specialize_foralls, specialized_formula_vars; reflexivity.
+Qed.
+Lemma symbolic_stage_sem_specializes C E s t cmp concrete :
+ (forall a b, specialize_formula E (cmp a b)=concrete (specialize_of E a) (specialize_of E b)) ->
+ symbolic_stage_nonnegative E s -> symbolic_stage_nonnegative E t ->
+ symbolic_eval E (symbolic_stage_sem cmp C s t) =
+ valid_formula sid_eqb sid_eqb_spec (df_imply (df_valid C)
+   (concrete (of_stage false (specialize_stage E s)) (of_stage false (specialize_stage E t)))).
+Proof.
+ intros H Hs Ht; unfold symbolic_stage_sem.
+ rewrite symbolic_close_specialize_eval.
+ cbn [sdf_imply g_imply specialize_formula map_formula].
+ fold (@specialize_formula StageId). rewrite specialize_symbolize_df,H.
+ rewrite !specialize_sym_of_stage by assumption; reflexivity.
+Qed.
+Theorem symbolic_stage_le_sem_specializes C E s t :
+ symbolic_stage_nonnegative E s -> symbolic_stage_nonnegative E t ->
+ symbolic_eval E (symbolic_stage_le_sem C s t) =
+ stage_leb_sem C (specialize_stage E s) (specialize_stage E t).
+Proof. apply symbolic_stage_sem_specializes, specialize_sym_of_le. Qed.
+Theorem symbolic_stage_lt_sem_specializes C E s t :
+ symbolic_stage_nonnegative E s -> symbolic_stage_nonnegative E t ->
+ symbolic_eval E (symbolic_stage_lt_sem C s t) =
+ stage_ltb_sem C (specialize_stage E s) (specialize_stage E t).
+Proof. apply symbolic_stage_sem_specializes, specialize_sym_of_lt. Qed.
+
+Definition symbolic_stage_wfb C s :=
+ stage_wfb C (mkStage (match sym_base s with
+   | SymOrdinal _=>Ordinal 0 | SymStageVar r=>StageVar r end) 0).
+Lemma symbolic_stage_wfb_specializes C E s :
+ symbolic_stage_wfb C s=stage_wfb C (specialize_stage E s).
+Proof.
+ destruct s as [[tier|[x|i]] off]; reflexivity.
+Qed.
+Definition symbolic_nonneg_offset o : SDF := STle szero (scon o).
+Definition symbolic_stage_guard C s : SDF :=
+ STand (if symbolic_stage_wfb C s then STtrue else STfalse)
+   (STand (symbolic_nonneg_offset (sym_offset s))
+      (match sym_base s with
+       | SymOrdinal tier=>symbolic_nonneg_offset tier | _=>STtrue end)).
+Definition guarded_order C s t f : SDF :=
+ STand (symbolic_stage_guard C s) (STand (symbolic_stage_guard C t) f).
+Definition symbolic_stage_le C s t := guarded_order C s t (symbolic_stage_le_sem C s t).
+Definition symbolic_stage_lt C s t := guarded_order C s t (symbolic_stage_lt_sem C s t).
+Lemma symbolic_eval_and E f g : symbolic_eval E (STand f g)=true <->
+ symbolic_eval E f=true /\ symbolic_eval E g=true.
+Proof. unfold symbolic_eval; cbn [specialize_formula map_formula holds]; apply andb_true_iff. Qed.
+Lemma symbolic_nonneg_offset_correct E o : symbolic_eval E (symbolic_nonneg_offset o)=true <-> 0<=offset_eval E o.
+Proof. unfold symbolic_eval,symbolic_nonneg_offset,szero,scon,specialize_aff,aval; cbn. rewrite Z.leb_le; lia. Qed.
+Lemma symbolic_eval_bool E (b : bool) : symbolic_eval E (if b then STtrue else STfalse)=true <-> b=true.
+Proof. destruct b; simpl; intuition congruence. Qed.
+Lemma symbolic_guard_correct C E s :
+ symbolic_eval E (symbolic_stage_guard C s)=true <->
+ symbolic_stage_nonnegative E s /\ StageWf C (specialize_stage E s).
+Proof.
+ unfold symbolic_stage_guard,symbolic_stage_nonnegative.
+ rewrite !symbolic_eval_and,symbolic_eval_bool,symbolic_nonneg_offset_correct,
+   (symbolic_stage_wfb_specializes C E s),stage_wfb_spec.
+ destruct s as [[tier|r] off]; cbn [sym_base sym_offset].
+ - rewrite symbolic_nonneg_offset_correct; tauto.
+ - unfold symbolic_eval at 1; cbn [specialize_formula map_formula holds]; tauto.
+Qed.
+Lemma symbolic_guarded_order_correct C E s t f (P:Prop) :
+ (symbolic_stage_nonnegative E s -> symbolic_stage_nonnegative E t ->
+  symbolic_eval E f=true <-> P) ->
+ (symbolic_eval E (guarded_order C s t f)=true <->
+ symbolic_stage_nonnegative E s /\ symbolic_stage_nonnegative E t /\
+ StageWf C (specialize_stage E s) /\ StageWf C (specialize_stage E t) /\ P).
+Proof.
+ intro H; unfold guarded_order; rewrite !symbolic_eval_and,!symbolic_guard_correct.
+ split; [intros [[Hs Hws] [[Ht Hwt] Hf]]|intros [Hs [Ht [Hws [Hwt HP]]]]];
+ specialize (H Hs Ht); tauto.
+Qed.
+Theorem symbolic_stage_le_correct C E s t :
+ symbolic_eval E (symbolic_stage_le C s t)=true <->
+ symbolic_stage_nonnegative E s /\ symbolic_stage_nonnegative E t /\
+ StageLe C (specialize_stage E s) (specialize_stage E t).
+Proof.
+ apply symbolic_guarded_order_correct; intros Hs Ht.
+ rewrite symbolic_stage_le_sem_specializes by assumption; apply stage_leb_sem_spec.
+Qed.
+Theorem symbolic_stage_lt_correct C E s t :
+ symbolic_eval E (symbolic_stage_lt C s t)=true <->
+ symbolic_stage_nonnegative E s /\ symbolic_stage_nonnegative E t /\
+ StageLt C (specialize_stage E s) (specialize_stage E t).
+Proof.
+ apply symbolic_guarded_order_correct; intros Hs Ht.
+ rewrite symbolic_stage_lt_sem_specializes by assumption; apply stage_ltb_sem_spec.
+Qed.
+
+Lemma symbolic_stage_guard_no_vars C s : sf_vars (symbolic_stage_guard C s)=[].
+Proof.
+ unfold symbolic_stage_guard,symbolic_nonneg_offset.
+ destruct (symbolic_stage_wfb C s), (sym_base s); reflexivity.
+Qed.
+Lemma symbolic_guarded_order_only_parameters C s t f :
+ sf_vars f=[] -> sf_vars (guarded_order C s t f) = [].
+Proof. intro H; unfold guarded_order; cbn [sf_vars]; now rewrite !symbolic_stage_guard_no_vars,H. Qed.
+Theorem symbolic_stage_le_only_parameters C s t : sf_vars (symbolic_stage_le C s t) = [].
+Proof. apply symbolic_guarded_order_only_parameters, symbolic_close_only_parameters. Qed.
+Theorem symbolic_stage_lt_only_parameters C s t : sf_vars (symbolic_stage_lt C s t) = [].
+Proof. apply symbolic_guarded_order_only_parameters, symbolic_close_only_parameters. Qed.
+Corollary symbolic_stage_le_exact_nonnegative C E s t :
+ symbolic_stage_nonnegative E s -> symbolic_stage_nonnegative E t ->
+ (symbolic_eval E (symbolic_stage_le C s t)=true <->
+ StageLe C (specialize_stage E s) (specialize_stage E t)).
+Proof. intros Hs Ht; rewrite symbolic_stage_le_correct; tauto. Qed.
+Corollary symbolic_stage_lt_exact_nonnegative C E s t :
+ symbolic_stage_nonnegative E s -> symbolic_stage_nonnegative E t ->
+ (symbolic_eval E (symbolic_stage_lt C s t)=true <->
+ StageLt C (specialize_stage E s) (specialize_stage E t)).
+Proof. intros Hs Ht; rewrite symbolic_stage_lt_correct; tauto. Qed.
+
+(** Decidability of context wellformedness for stage-only declarations. *)
+From Stdlib Require Import List Arith Lia Bool ZArith.
+From VTape Require Import AlgebraicKernel NativeStageValuation.
+Import ListNotations Algebraic.
+Local Open Scope nat_scope.
+
+Definition stage_only_ctx F sf L tf : Context :=
+ mkContext (mkLayer F sf L) (mkLayer [] tf []).
+Fixpoint stage_free_ok (F : list (D*StageDecl)) (sf : D) : bool :=
+ match F with
+ | []=>true
+ | (x,d)::rest => Z.ltb 0 (d_diff sf x) &&
+      stage_free_ok rest x &&
+      native_inhabitedb (stage_only_ctx rest x [] d0) d
+ end.
+Fixpoint stage_local_ok F sf (L : list StageDecl) : bool :=
+ match L with
+ | []=>stage_free_ok F sf
+ | d::rest=>stage_local_ok F sf rest &&
+              native_inhabitedb (stage_only_ctx F sf rest d0) d
+ end.
+Lemma stage_only_inhabited_irrel C C' d :
+ stages C=stages C' -> (Inhabited C d <-> Inhabited C' d).
+Proof.
+ intros H. unfold Inhabited,StageDeclWf,StageWf,ValidStageVal,depth_stage; now rewrite H.
+Qed.
+Lemma stage_only_free_pad_amount x sf :
+ d_lt x sf -> exists rs, d_shift (d_shift x 1%Z) (Z.of_nat rs)=sf.
+Proof.
+ destruct x as [x],sf as [sf]; unfold d_lt,d_diff,d_shift; simpl; intro H.
+ exists (Z.to_nat (sf-x-1)); f_equal. rewrite Z2Nat.id; lia.
+Qed.
+Lemma stage_only_cursor_zero x : d_shift x 0%Z=x.
+Proof. destruct x; unfold d_shift; simpl; f_equal; lia. Qed.
+Lemma stage_free_ok_sound F : forall sf tf,
+ stage_free_ok F sf=true -> WfCtx (stage_only_ctx F sf [] tf).
+Proof.
+ induction F as [|[x d] F IH]; intros sf tf H; [apply ctx_emp|].
+ cbn [stage_free_ok] in H; rewrite !andb_true_iff in H; destruct H as [[Hlt HF] Hd].
+ apply Z.ltb_lt in Hlt; change (d_lt x sf) in Hlt.
+ destruct (stage_only_free_pad_amount _ _ Hlt) as [rs E].
+ apply native_inhabitedb_spec in Hd.
+ assert (HD : Inhabited (stage_only_ctx F x [] tf) d).
+ { apply (proj1 (stage_only_inhabited_irrel _ _ _ eq_refl)); exact Hd. }
+ assert (HC : Check (stage_only_ctx F x [] tf) (StageDomain d) (inl (upper d))) by
+   (apply check_stg; [apply IH; exact HF|split; auto]).
+ pose proof (ctx_free_pad (stage_only_ctx F x [] tf) (StageDomain d) (upper d) rs 0
+    (IH x tf HF) eq_refl eq_refl HC) as HW.
+ change (WfCtx (stage_only_ctx ((x,d)::F) (d_shift (d_shift x 1%Z) (Z.of_nat rs)) [] (d_shift tf 0%Z))) in HW.
+ rewrite E,stage_only_cursor_zero in HW; exact HW.
+Qed.
+Lemma stage_local_ok_sound F sf L tf :
+ stage_local_ok F sf L=true -> WfCtx (stage_only_ctx F sf L tf).
+Proof.
+ induction L as [|d L IH]; simpl; intro H.
+ - now apply stage_free_ok_sound.
+ - apply andb_true_iff in H as [HL HD].
+   apply native_inhabitedb_spec in HD.
+   assert (HD' : Inhabited (stage_only_ctx F sf L tf) d).
+   { apply (proj1 (stage_only_inhabited_irrel _ _ _ eq_refl)); exact HD. }
+   exact (ctx_local (stage_only_ctx F sf L tf) (StageDomain d) (upper d) (IH HL)
+     (check_stg _ d (inl (upper d)) (IH HL) (conj eq_refl HD'))).
+Qed.
+Lemma stage_only_complete C :
+ WfCtx C -> free_decls (terms C)=[] -> local_decls (terms C)=[] ->
+ stage_local_ok (free_decls (stages C)) (next_free (stages C)) (local_decls (stages C))=true.
+Proof.
+ intro HW; induction HW using wfctx_ind with (P0:=fun _ _ _ _=>True) (P1:=fun _ _ _ _=>True);
+   try exact I; intros HF HL.
+ - reflexivity.
+ - destruct d as [d|A]; [|discriminate].
+   assert (E : local_decls (stages C)=[]) by (unfold depth_stage in e; now apply length_zero_iff_nil in e).
+   specialize (IHHW HF HL). rewrite E in IHHW; cbn [stage_local_ok] in IHHW.
+   cbn [pad_ctx push_free pad_layer append_free stages free_decls next_free local_decls] in *.
+   rewrite E; cbn [stage_local_ok stage_free_ok].
+   rewrite !andb_true_iff; split; [split|].
+   + apply Z.ltb_lt, d_lt_next_native.
+   + exact IHHW.
+   + apply native_inhabitedb_spec.
+     assert (Es : stages C = stages (stage_only_ctx (free_decls (stages C)) (next_free (stages C)) [] d0)).
+     { destruct C as [[sf sc sl] ts]; cbn in E; subst sl; reflexivity. }
+     apply (proj1 (stage_only_inhabited_irrel C _ d Es)); eapply checked_stage_inhabited; exact c.
+ - destruct d as [d|A]; [|discriminate].
+   cbn [push_local append_local map_local stages free_decls next_free local_decls terms] in *.
+   apply andb_true_iff; split.
+   + apply IHHW; [exact HF|]. destruct (local_decls (terms C)); [reflexivity|discriminate].
+   + apply native_inhabitedb_spec.
+     assert (Es : stages C = stages (stage_only_ctx (free_decls (stages C)) (next_free (stages C)) (local_decls (stages C)) d0)).
+     { destruct C as [[] ts]; reflexivity. }
+     apply (proj1 (stage_only_inhabited_irrel C _ d Es)); eapply checked_stage_inhabited; exact c.
+Qed.
+Theorem stage_only_ctx_spec F sf L tf :
+ stage_local_ok F sf L=true <-> WfCtx (stage_only_ctx F sf L tf).
+Proof.
+ split; [apply stage_local_ok_sound|].
+ intro HW; exact (stage_only_complete _ HW eq_refl eq_refl).
+Qed.
+Definition native_stage_only_wf_dec F sf L tf :
+ {WfCtx (stage_only_ctx F sf L tf)}+{~WfCtx (stage_only_ctx F sf L tf)} :=
+ decide_bool _ _ (stage_only_ctx_spec F sf L tf).
+Print Assumptions native_stage_only_wf_dec.

@@ -161,12 +161,9 @@ Proof.
       apply (proj2 (Hfiber _ _ Hp Hp' _)); exact (IH p' Hp' HpRA).
 Qed.
 
-From VTape Require Import SurfaceInstantiation SurfaceCoherence SurfaceElaboration SurfaceReductionReflection
-  Internal.ReductionTransport Internal.OperationTransport Internal.TapeEncoding.
-From VTape Require Internal.ReductionBridge Internal.TapeConfluence Internal.TapeScope.
-Module E := Encoding.
+From VTape Require Import SurfaceInstantiationReduction SurfaceElaboration SurfaceReductionReflection AlgebraicKernel NativeParallelDevelopment.
+Import Algebraic.
 Module K := AlgebraicKernel.
-Module Bridge := ReductionBridge.
 
 Lemma every_source_scoped t : exists n, S.Scoped n t.
 Proof.
@@ -188,30 +185,23 @@ Proof.
   - pose proof (beta1_parallel n _ _ H1 HM) as HP.
     eapply S.steps_step; [exact HP|apply IH; eauto using parallel_target_scope].
 Qed.
-Lemma erase_elaborate_sub_cut p t k :
-  E.erase (elaborate (S.sub p k t)) = E.O.sub_at 4 (E.erase (elaborate p)) 0 k (E.erase (elaborate t)).
-Proof.
-  pose proof (elaborate_sub p t k) as H.
-  rewrite OperationTransport.sub_reference in H.
-  apply Bridge.sub_erase in H as [_ H].
-  change (E.erase (elaborate (S.sub p k t)) = E.O.sub 4 (E.erase (elaborate p)) k (E.erase (elaborate t))) in H.
-  now rewrite TapeScope.sub_4_eq in H.
-Qed.
 Theorem parallel_sub_beta n m p q M N k :
   S.Parallel n p q -> S.Parallel m M N ->
   BetaSteps (S.sub p k M) (S.sub q k N).
 Proof.
   intros HP HM.
-  assert (Hw : E.O.wf_raw (E.erase (elaborate p))).
-  { apply Bridge.raw_wf_equiv; apply (elab_raw_wf n); exact (S.parallel_source _ _ _ HP). }
-  pose proof (proj1 (ReductionTransport.native_step_equiv _ _) (elaborate_parallel _ _ _ HP)) as HP'.
-  pose proof (proj1 (ReductionTransport.native_step_equiv _ _) (elaborate_parallel _ _ _ HM)) as HM'.
-  pose proof (TapeConfluence.pstep_sub_at_4 _ _ Hw HP' _ _ HM' 0 k) as H.
-  rewrite <- !erase_elaborate_sub_cut in H. apply ReductionTransport.native_step_equiv in H.
+  assert (Hport : ScopedPort Term (elaborate p)).
+  { exists 0,n. rewrite elaborate_scope; exact (S.parallel_source _ _ _ HP). }
+  pose proof (native_parallel_sub_compat Term (elaborate p) (elaborate q)
+    (elaborate M) (elaborate N)
+    (elaborate (S.sub p k M)) (elaborate (S.sub q k N)) k
+    Hport (elaborate_parallel _ _ _ HP) (elaborate_parallel _ _ _ HM)
+    (elaborate_sub p M k) (elaborate_sub q N k)) as H.
   destruct (every_source_scoped (S.sub p k M)) as [n' Hs].
   destruct (elaborate_step_reflect _ _ _ Hs H) as [U [HU E0]].
   apply elaborate_injective in E0; subst U; eauto using parallel_beta_steps.
 Qed.
+
 Theorem beta_sub_body p M N k :
   Beta1 M N -> BetaSteps (S.sub p k M) (S.sub p k N).
 Proof.

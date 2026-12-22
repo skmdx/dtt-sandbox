@@ -5,11 +5,7 @@
     the open reducibility fundamental lemma handles free term declarations.
     No axiom or external semantic parameter remains in the final theorem. *)
 From Stdlib Require Import List Arith.
-From VTape Require Import AlgebraicKernel NativeCanonicityShapes NativeTypingScopeTransfer
-  NativeStrictReduction NativeStrictReductionRegression NativeContractEnumeration
-  NativeStrongNormalization NativeSNSubstitution NativeSNRules NativeSNFundamental
-  NativeFreeTermSNFundamental NativeFreeStageEvaluation NativeFreeStageTyping
-  NativeCanonicityProgress NativeSNInterpretation Canonicity.
+From VTape Require Import AlgebraicKernel NativeCanonicityShapes NativeTypingScope NativeStrictReduction NativeStrictReductionRegression NativeStrongNormalization NativeSNSubstitution NativeSNRules NativeSNFundamental NativeFreeStageTyping NativeCanonicity NativeSNInterpretation Canonicity.
 Import ListNotations Algebraic.
 
 Theorem native_strong_normalization C M T :

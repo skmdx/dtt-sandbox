@@ -1,7 +1,7 @@
 (** * Inversion of products for the native calculus.
     Both axes retain their head and domain shape through reduction. *)
 From Stdlib Require Import List Bool Arith.
-From VTape Require Import AlgebraicKernel NativeCanonicityShapes NativeCanonicity NativeCanonicityScope.
+From VTape Require Import AlgebraicKernel NativeCanonicityShapes NativeCanonicity.
 Import ListNotations Algebraic.
 Local Infix "|>>" := Algebraic.prepend (at level 60, right associativity).
 

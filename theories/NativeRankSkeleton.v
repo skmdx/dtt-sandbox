@@ -1,9 +1,7 @@
 (** Rank-erasure preserves the reduction schedule for correctly scoped
     syntax. It is a foundation for symbolic universe-rank inference. *)
 From Stdlib Require Import List Arith Lia Bool.
-From VTape Require Import AlgebraicKernel NativeCanonicityScope NativeCanonicityProgress
- NativeCanonicityShapes NativeStrictReduction NativeContractEnumeration NativeStrongNormalization
- NativeInstantiationAlgebra NativeOpenSubCongruence Canonicity NativeSNFull NativeTypingScopeTransfer.
+From VTape Require Import AlgebraicKernel NativeCanonicityShapes NativeCanonicity NativeStrictReduction NativeStrongNormalization NativeLocalInstantiation NativeOpenSubCongruence Canonicity NativeSNFull NativeTypingScope.
 Import ListNotations Algebraic.
 Local Infix "|>>" := prepend (at level 60,right associativity).
 Definition rank_skeleton_expr (s : StageExpr) : StageExpr :=

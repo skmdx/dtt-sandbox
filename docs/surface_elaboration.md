@@ -49,6 +49,6 @@ Check poly_inst_native_steps.
 
 `elaborate_scope`、`elaborate_structural`、`elaborate_lift`、`elaborate_sub` はスコープ・構造・捕獲回避引き上げ・代入の一致を示す。`elaborate_parallel`、`elaborate_steps`、`elaborate_conversion` はソースのβ簡約と変換を保存し、`elaborate_has_type` および `elaborate_defeq` は累積型付けと型付きη等式を保存する。`quote_exact` と `elaborate_injective` により像上の正確な逆変換・単射性も証明されている。
 
-ソースの弱頭 canonicity、宇宙・Πごとの標準形、最下位宇宙の非可住性、任意の整形式文脈における強正規化を証明済み。`SurfaceReductionReflection.v` はネイティブ簡約からソース像への反映を扱い、`SurfaceCanonicityFull.v` は elaboration 後の canonicity も与える。
+ソースの一段 β 縮約を真正ネイティブ縮約へ移送し、ネイティブの強正規化を引き戻す。ソースの弱頭 canonicity、宇宙・Πごとの標準形、最下位宇宙の非可住性、任意の整形式文脈における強正規化を証明済み。`SurfaceReductionReflection.v` はネイティブ簡約からソース像への反映を扱い、`SurfaceCanonicityFull.v` は elaboration 後の canonicity も与える。
 
 これは明示型・明示宇宙レベルの埋め込みと導出保存であり、暗黙引数の挿入、メタ変数の単一化、一般の型推論や型検査の全決定可能性を主張するものではない。

@@ -1,9 +1,7 @@
 From Stdlib Require Import List Arith Lia Bool ZArith.
-From VTape Require Import AlgebraicKernel NativeComprehension NativeCanonicityScope NativeCanonicityProgress NativeCanonicityShapes NativeClosureCongruence
- NativeInstantiationAlgebra Internal.ReductionTransport Internal.OperationTransport Internal.EncodingEquivalence Internal.TapeEncoding
- NativeReducibility NativeStrictReduction NativeLocalInstantiation.
-From VTape Require Internal.TapeScope Internal.ReductionBridge.
-Import ListNotations Algebraic Encoding.
+From VTape Require Import AlgebraicKernel NativeComprehension NativeCanonicityShapes NativeCanonicity NativeLocalInstantiation NativeReducibility NativeStrictReduction.
+From VTape Require Import NativeRawAssignmentFusion NativeParallelDevelopment.
+Import ListNotations Algebraic.
 Local Infix "|>>" := Algebraic.prepend (at level 60, right associativity).
 
 Definition LocalImage (a : Axis) (p : tm) := scoped a (depth4 1 0 1 0) p = true.
@@ -14,44 +12,12 @@ Proof.
  - destruct p as [cs [[|] s|v]]; destruct cs; try discriminate. now exists s.
  - eapply scoped_structural; exact H.
 Qed.
-Lemma local_image_stage_ref p : LocalImage Stage p ->
- O.H_scoped 1 1 0 0 0 (erase p) = 0.
-Proof.
- intro H. pose proof (proj1 (native_scoped_equiv p Stage (depth4 1 0 1 0)) H) as Hp.
- eapply TapeScope.H_scoped_stage_irrel; exact Hp.
-Qed.
-Lemma local_image_term_ref p : LocalImage Term p ->
- O.H_scoped 0 1 0 1 0 (erase p) = 0.
-Proof. exact (proj1 (native_scoped_equiv p Term (depth4 1 0 1 0))). Qed.
-
-Lemma ref_sub_term_other_depth_local p t :
- O.H_scoped 0 1 0 1 0 p = 0 ->
- forall x y k, O.sub_at 4 p x k t = O.sub_at 4 p y k t.
-Proof.
- intro Hp. induction t as [hd|c M IHargs IHM] using TapeScope.tm_tape_ind; intros x y k.
- - cbn [O.sub_at Nat.eqb]. destruct (Nat.eqb (O.co_axis hd) 4); [|reflexivity].
-   destruct (Z.ltb (O.co_index hd) (Z.of_nat k)); [reflexivity|].
-   destruct (Z.eqb (O.co_index hd) (Z.of_nat k)); [|reflexivity].
-   assert (HL : O.H_scoped 0 1 0 1 k (O.lift 4 k 0 p) = 0).
-   { apply (TapeScope.H_scoped_lift_4 p 0 1 0 1 0 k 0 Hp). }
-   rewrite (TapeScope.lift_2_scoped_id _ 0 1 0 1 k x 0 HL (Nat.le_refl 0)).
-   rewrite (TapeScope.lift_2_scoped_id _ 0 1 0 1 k y 0 HL (Nat.le_refl 0)). reflexivity.
- - rewrite !TapeScope.sub_at_prepend.
-   assert (E : map (O.sub_at 4 p x k) (O.c_args c) =
-     map (O.sub_at 4 p y k) (O.c_args c)).
-   { induction IHargs as [|u us Hu Hus IH]; simpl; [reflexivity|f_equal; auto]. }
-   rewrite E. f_equal. destruct (Nat.eqb (O.cell_mask 4 c) 0); [reflexivity|apply IHM].
-Qed.
-
 Lemma native_sub_at_other_depth_local a p d2 d4 :
  LocalImage a p -> forall t,
  sub_at a p d2 d4 t = sub a p (match a with Stage => d2 | Term => d4 end) t.
 Proof.
- intros Hp t. unfold sub. rewrite !sub_at_reference. unfold ReductionBridge.sub_at.
- destruct a.
- - cbn [axis_eqb axis_num ReductionBridge.axis_num]. rewrite (TapeScope.sub_at_2_d4_irrel _ _ d2 d4 0). reflexivity.
- - cbn [axis_eqb axis_num ReductionBridge.axis_num].
-   rewrite (ref_sub_term_other_depth_local (erase p) (erase t) (local_image_term_ref _ Hp) d2 0 d4). reflexivity.
+ intros Hp t.
+ exact (native_sub_at_other_depth_generic a p 1 1 0 d2 d4 t Hp).
 Qed.
 
 Lemma sub_prepend_local_general a p k c M ys N :
@@ -64,29 +30,9 @@ Lemma sub_prepend_local_general a p k c M ys N :
    else Some M) = Some N ->
  sub a p k (c |>> M) = Some (with_args ys c |>> N).
 Proof.
- intros Hp Harity HM Ha Hm.
- destruct (map_opt_sub_raw _ _ _ _ _ Ha) as [Har [Hl Hys]].
- change (checked (edit (advance_sub a) (sub_leaf a p) (sub_depths a k) (c |>> M)) =
-   Some (with_args ys c |>> N)).
- rewrite edit_prepend, Har. cbn [bind_opt].
- destruct (keep (shape_action (shape c)) (Local a)) eqn:E.
- - assert (Hadv : exists st, advance_sub a (shape c) (sub_depths a k) = Some st).
-   { unfold advance_sub; rewrite E; eauto. }
-   destruct Hadv as [[d2 d4] Hadv]. rewrite Hadv.
-   pose proof (advance_sub_selected _ _ _ _ Hadv) as Hk.
-   assert (Hsub : sub_at a p d2 d4 M = Some N).
-   { rewrite native_sub_at_other_depth_local by exact Hp.
-     change (selected_depth a (d2,d4) = k + increment (shape_action (shape c)) (Local a)) in Hk.
-     destruct a; simpl in Hk; now rewrite Hk. }
-   destruct (checked_some _ _ Hsub) as [Hmr Hnr].
-   change (checked (option_map (prepend (with_args ys c)) (edit (advance_sub a) (sub_leaf a p) (d2,d4) M)) = Some (with_args ys c |>> N)).
-   change (edit (advance_sub a) (sub_leaf a p) (d2,d4) M = Some N) in Hmr.
-   rewrite Hmr. unfold checked; cbn [option_map bind_opt]. rewrite structuralb_prepend.
-   cbn [with_args shape args]. rewrite Hl,Harity,Hys,Hnr. reflexivity.
- - assert (Hadv : advance_sub a (shape c) (sub_depths a k) = None)
-     by (unfold advance_sub; now rewrite E).
-   rewrite Hadv. inversion Hm; subst N. unfold checked; cbn [bind_opt]. rewrite structuralb_prepend.
-   cbn [with_args shape args]. now rewrite Hl,Harity,Hys,(HM eq_refl).
+ intros HP HA HM Hargs Hbody.
+ eapply native_sub_prepend_single; [|exact HA|exact HM|exact Hargs|exact Hbody].
+ exact (locally_stage_closed_single_depth a p 1 1 0 HP).
 Qed.
 Lemma sub_prepend_local a p k c M ys N :
  LocalImage a p -> structuralb (c |>> M) = true ->
@@ -101,52 +47,17 @@ Proof.
  eapply sub_prepend_local_general; eauto.
 Qed.
 
-Lemma legacy_local_beta_comm a b p q M k :
- LocalImage a p -> Image b q -> structuralb M = true ->
- O.sub (axis_num a) (erase p) k (O.sub (axis_num b) (erase q) 0 (erase M)) =
- O.sub (axis_num b) (O.sub (axis_num a) (erase p) k (erase q)) 0
-   (O.sub (axis_num a) (erase p) (k+bump a b) (erase M)).
-Proof.
- intros HP HQ HM.
- pose proof (image_structural a p (local_image_image a p HP)) as HPw.
- pose proof (image_structural b q HQ) as HQw.
- apply structural_equiv in HPw,HQw,HM.
- destruct a,b; cbn [axis_num bump axis_eqb bit] in *.
- - pose proof (local_image_stage_ref _ HP) as Hps.
-   destruct (stage_image_legacy q HQ) as [m Hqs].
-   pose proof (TapeScope.sub_at_sub_zero_2_2 _ 1 0 _ 1 m _ k 0 Hps Hqs HM) as E.
-   repeat rewrite TapeScope.sub_2_eq in E. replace (k+1) with (S k) by lia. repeat rewrite TapeScope.sub_2_eq. exact E.
- - pose proof (local_image_stage_ref _ HP) as Hps.
-   pose proof (TapeScope.sub_at_sub_zero_2_4 _ 1 0 _ _ k 0 Hps HQw HM) as E.
-   repeat rewrite TapeScope.sub_2_eq in E. replace (k+0) with k by lia. repeat rewrite TapeScope.sub_2_eq. exact E.
- - pose proof (local_image_term_ref _ HP) as Hps.
-   destruct (stage_image_legacy q HQ) as [m Hqs].
-   pose proof (TapeScope.sub_at_sub_zero_4_2 _ _ 1 m _ 0 k HPw Hqs HM) as E.
-   rewrite (ref_sub_term_other_depth_local (erase p) (erase M) Hps 1 0 k) in E.
-   repeat rewrite TapeScope.sub_4_eq in E. replace (k+0) with k by lia. repeat rewrite TapeScope.sub_4_eq. exact E.
- - pose proof (TapeScope.sub_at_sub_zero_4_4 _ _ _ 0 k HPw HQw HM) as E.
-   repeat rewrite TapeScope.sub_4_eq in E. replace (k+1) with (S k) by lia. repeat rewrite TapeScope.sub_4_eq. exact E.
-Qed.
-
 Lemma native_local_beta_square a b p q M k :
  LocalImage a p -> Image b q -> structuralb M = true ->
  bind_opt (sub b q 0 M) (sub a p k) =
  bind_opt (sub a p k q) (fun Q => bind_opt (sub a p (k+bump a b) M) (sub b Q 0)).
 Proof.
- intros HP HQ HM. pose proof (local_image_image a p HP) as HPi.
- destruct (native_sub_cutoff_total b q 0 M HQ HM) as [M1 [EM1 HM1]].
- destruct (native_sub_cutoff_total a p k M1 HPi HM1) as [U [EU HU]].
- destruct (native_sub_cutoff_total a p k q HPi (image_structural b q HQ)) as [Q [EQ HQw]].
- pose proof (native_sub_image a b p q k Q HPi HQ EQ) as HQi.
- destruct (native_sub_cutoff_total a p (k+bump a b) M HPi HM) as [M2 [EM2 HM2]].
- destruct (native_sub_cutoff_total b Q 0 M2 HQi HM2) as [V [EV HV]].
- rewrite EM1, EQ, EM2. cbn [bind_opt]. rewrite EU,EV.
- assert (E : erase U = erase V).
- { rewrite sub_reference in EM1,EU,EQ,EM2,EV.
-   apply ReductionBridge.sub_erase in EM1,EU,EQ,EM2,EV.
-   destruct EM1 as [_ EM1],EU as [_ EU], EQ as [_ EQ], EM2 as [_ EM2], EV as [_ EV].
-   rewrite EU,EV,EM1,EQ,EM2. exact (legacy_local_beta_comm a b p q M k HP HQ HM). }
- apply (f_equal read) in E; rewrite !read_erase in E; congruence.
+ intros HP HQ HM.
+ eapply native_raw_single_substitution_beta.
+ - exact (locally_stage_closed_single_depth a p 1 1 0 HP).
+ - exact (local_image_image a p HP).
+ - exact HQ.
+ - exact HM.
 Qed.
 
 Lemma sub_absent_scope a b p k t fs ls ft lt :
@@ -375,7 +286,7 @@ Proof. reflexivity. Qed.
 Lemma local_image_closed a p : NativeClosed a p -> LocalImage a p.
 Proof. intro H; eapply scoped_mono_native; [|exact H]. intros [[]|[]]; simpl; lia. Qed.
 
-From VTape Require Import NativeScopeOperations.
+From VTape Require Import NativeTypingScope.
 Lemma sub_local_preserves_raw a p k M U :
  LocalImage a p -> raw_wf M -> sub a p k M = Some U -> raw_wf U.
 Proof.

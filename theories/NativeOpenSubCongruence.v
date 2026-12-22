@@ -1,10 +1,8 @@
 (** General open-image substitution preserves raw wellformedness and
     parallel reduction, including changes of the actual argument. *)
 From Stdlib Require Import List Arith Lia.
-From VTape Require Import AlgebraicKernel Internal.ReductionTransport NativeInstantiationAlgebra NativeTypingScopeTransfer NativeSNInterpretation NativeCoherence NativeCanonicityScope NativeCanonicityProgress NativeCanonicityShapes Canonicity.
-From VTape Require Internal.ReductionBridge Internal.TapeConfluence Internal.TapeScope.
-From VTape Require Import Internal.TapeEncoding Internal.EncodingEquivalence Internal.OperationTransport.
-Import Algebraic Encoding.
+From VTape Require Import AlgebraicKernel NativeParallelDevelopment NativeLocalInstantiation NativeCanonicityShapes.
+Import Algebraic.
 Local Infix "|>>" := prepend (at level 60,right associativity).
 Definition ScopedImage a p := exists m n, scoped a (depth4 1 m 1 n) p=true.
 Lemma scoped_image_image a p : ScopedImage a p -> Image a p.
@@ -13,26 +11,14 @@ Proof.
  - destruct p as [cs [[] s|v]]; destruct cs; cbn in H; try discriminate. exists s; reflexivity.
  - eapply scoped_structural; eauto.
 Qed.
-Lemma scoped_image_numeric_stage p : ScopedImage Stage p ->
- exists m, O.H_scoped 1 1 m 0 0 (erase p)=0.
-Proof.
- intros [m [n H]]. apply native_scoped_equiv in H.
- exists m; eapply TapeScope.H_scoped_stage_irrel; exact H.
-Qed.
-From VTape Require Import NativeScopeOperations.
+
+From VTape Require Import NativeTypingScope.
 Lemma open_sub_raw a p k M U : ScopedImage a p -> raw_wf M ->
  sub a p k M=Some U -> raw_wf U.
 Proof. exact (native_raw_sub_direct a p k M U). Qed.
 Lemma open_sub_step a p q k M N U V : ScopedImage a p ->
  Step p q -> Step M N -> sub a p k M=Some U -> sub a q k N=Some V -> Step U V.
-Proof.
- intros Hp Hpq HM HU HV. apply native_step_equiv in Hpq,HM; apply native_step_equiv.
- rewrite sub_reference in HU,HV; apply ReductionBridge.sub_erase in HU as [_ HU]; apply ReductionBridge.sub_erase in HV as [_ HV]; rewrite HU,HV.
- destruct a; cbn [axis_num].
- - destruct (scoped_image_numeric_stage p Hp) as [m Hm]. eapply TapeConfluence.pstep_sub_2; eauto.
- - destruct Hp as [m [n Hp]]. assert (H:raw_wf p) by (exists m,n; exact Hp).
-   apply ReductionBridge.raw_wf_equiv in H. eapply TapeConfluence.pstep_sub_4; eauto.
-Qed.
+Proof. exact (native_parallel_sub_compat a p q M N U V k). Qed.
 Lemma scoped_image_refl a p : ScopedImage a p -> Step p p.
 Proof. intros [m [n H]]; eapply (scoped_reflexive_native _ _ (depth4 1 m 1 n)); [intros []; apply Nat.le_refl|exact H]. Qed.
 Lemma open_sub_steps a p k M N : ScopedImage a p -> raw_wf M -> Steps M N ->
@@ -40,7 +26,7 @@ Lemma open_sub_steps a p k M N : ScopedImage a p -> raw_wf M -> Steps M N ->
 Proof.
  intros Hp HM H; induction H; intros U V HU HV.
  - rewrite HU in HV; inversion HV; constructor.
- - assert (HR:raw_wf u) by (eapply native_step_preserves_raw; eauto).
+ - assert (HR:raw_wf u) by (exact (port_step Term t u HM H)).
    destruct (native_sub_cutoff_total a p k u (scoped_image_image _ _ Hp) (raw_wf_structural _ HR)) as [Q [HQ _]].
    eapply steps_next; [exact (open_sub_step a p p k t u U Q Hp (scoped_image_refl _ _ Hp) H HU HQ)|exact (IHSteps HR Q V HQ HV)].
 Qed.

@@ -3,11 +3,7 @@
     a term/type in C can be reindexed into D.  This is a presentation
     by generators, not a claim that all substitutions have this form. *)
 From Stdlib Require Import List Arith Bool.
-From VTape Require Import AlgebraicKernel NativeBoundary NativeCanonicityShapes
-  NativeTypingScopeTransfer NativeStageValuation NativeContextProjection
-  NativeContextEmbedding NativeTermWeakening NativeStageWeakening
-  NativeStageSlice NativeStageSubstitutionTyped NativeTermSubstitutionTyped
-  NativeInstantiationAlgebra NativeStageBounds NativeStageMembershipAction.
+From VTape Require Import AlgebraicKernel NativeBoundary NativeCanonicityShapes NativeTypingScope NativeStageValuation NativeContextConversion NativeTermWeakening NativeStageSlice NativeStageSubstitutionTyped NativeTermSubstitutionTyped NativeLocalInstantiation.
 Import ListNotations Algebraic.
 
 Inductive ReindexOp :=
@@ -241,8 +237,7 @@ Qed.
 
 (** The membership presentation (not arbitrary raw term queries) is
     closed under the generated, checked reindexing paths. *)
-From VTape Require Import NativeMembership NativeSubjectReduction
-  NativeStageBounds NativeStageDecision NativeOpenClosure.
+From VTape Require Import NativeMembership NativeSubjectReduction NativeStageValuation NativeStageDecision NativeOpenClosure.
 
 Lemma member_has_formation C a (d : DomainAt a) (p : ElementAt a) :
   Member C a d p -> exists s, Formation C a d s.
@@ -480,7 +475,7 @@ Qed.
 (** The declaration family is the storage view of membership.  A local
     declaration is interpreted at its occurrence by lifting across the
     preceding declarations in its layer. *)
-From VTape Require Import NativeGradeAlgebra.
+From VTape Require Import NativeMembership.
 
 Lemma lookup_local_nth_iteration {V : Type} (f : V -> V) xs i :
   lookup_local f xs i=option_map (Nat.iter (S i) f) (nth_error xs i).

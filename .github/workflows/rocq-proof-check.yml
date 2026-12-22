@@ -14,6 +14,8 @@ on:
       - 'ci/rocq-scope-algebra'
       - 'ci/rocq-membership'
       - 'ci/rocq-transport'
+      - 'ci/rocq-simplify'
+      - 'main'
   workflow_dispatch:
 permissions:
   contents: read
@@ -40,14 +42,15 @@ jobs:
       - name: Public native kernel and internal proof boundary
         shell: bash
         run: |
+          test ! -d theories/Internal
           for file in CoreSpec ScopeSub Confluence KernelEquivalence Issue1Regression AlgebraicBridgeRegression; do
             test ! -e "theories/$file.v"
           done
-          if grep -R -nE '^[[:space:]]*(Inductive|Definition|Record)[[:space:]]+(WfCtx|HasType|DefEq|Ctx|Check)[[:space:]:]' theories/Internal --include='*.v'; then
+          if test -d theories/Internal && grep -R -nE '^[[:space:]]*(Inductive|Definition|Record)[[:space:]]+(WfCtx|HasType|DefEq|Ctx|Check)[[:space:]:]' theories/Internal --include='*.v'; then
             echo "Legacy typing judgments must not exist in the internal proof representation"
             exit 1
           fi
-      - name: Standalone algebraic kernel (internal representation absent)
+      - name: Standalone kernel and native substitution algebra (internal representation absent)
         shell: bash
         run: |
           docker run --rm --network none --entrypoint opam \
@@ -55,7 +58,7 @@ jobs:
               work=$(mktemp -d)
               mkdir -p "$work/theories"
               cd "$work"
-              modules=(AlgebraicScope AlgebraicSyntax AlgebraicKernel AlgebraicRegression SurfaceDTT SurfaceElaboration SurfaceRegression NativeCanonicityScope NativeCanonicityShapes NativeCanonicity NativeCanonicityProgress NativeStageValuation NativeUniverseCanonicity NativeTypingScope NativeScopeOperations NativeReductionScope NativeTypingScopeTransfer NativePiInversion SurfaceCanonicity SurfaceReducibility SurfaceCoherence SurfaceInstantiation SurfaceInstantiationReduction SurfaceFundamental CanonicityRegression NativeOrdinalTower NativeReducibility NativeReducibilityTower NativeStrictReduction NativeStrictReductionRegression NativeContractEnumeration NativeContextProjection NativeStageBounds NativeDifferenceLogic NativeStageDecision NativeSymbolicDifferenceLogic NativeSymbolicStageDecision NativeStageContextDecision NativeLinearFeasibility NativeBoundary NativeBoundaryLaws NativeScopePath NativeFrameAlgebra NativeGradeAlgebra NativeStageMembershipAction NativeMembership NativeMembershipRegression NativeComprehension NativeAssignmentNaturality NativeTypingTransport NativeLiftAlgebra NativeGradeScopedAssignment)
+              modules=(AlgebraicScope AlgebraicSyntax AlgebraicKernel NativeTypingTransport NativeLiftAlgebra AlgebraicRegression SurfaceDTT SurfaceElaboration SurfaceRegression NativeCanonicityShapes NativeCanonicity NativeStageValuation NativeMembership NativeMembershipRegression NativeUniverseCanonicity NativeTypingScope NativeBoundary NativeComprehension NativeGradeScopedAssignment NativePiInversion SurfaceCanonicity SurfaceInstantiationReduction CanonicityRegression NativeReducibility NativeStrictReduction NativeFrameAlgebra NativeStrictReductionRegression NativeDifferenceLogic NativeTypingInversion NativeStageDecision NativeLinearFeasibility NativeAssignmentFusion NativeParallelDevelopment NativeTermWeakening Canonicity SurfaceReductionReflection SurfaceStrongNormalization SurfaceOpenSubstitution NativeRawAssignmentFusion)
               for module in "${modules[@]}"; do
                 cp "/source/theories/$module.v" theories/
                 rocq c -Q theories VTape "theories/$module.v"
@@ -73,7 +76,7 @@ jobs:
               cd "$work"
               rocq -v
               mapfile -t modules < <(sed -n "s|^theories/\(.*\)\.v$|\1|p" _CoqProject)
-              test "${#modules[@]}" -eq 133
+              test "${#modules[@]}" -eq 75
               for module in "${modules[@]}"; do
                 echo "=== COMPILE: $module ==="
                 rocq c -Q theories VTape "theories/$module.v"
@@ -92,40 +95,11 @@ jobs:
               done
               echo "=== NAMED THEOREM ASSUMPTIONS ==="
               cat > ClosureCheck.v <<EOF
-          Require Import VTape.Internal.TapeConfluence VTape.Internal.ReductionBridge VTape.Internal.EncodingEquivalence VTape.AlgebraicScope VTape.AlgebraicRegression VTape.Internal.OperationTransport VTape.Internal.ReductionTransport VTape.SurfaceRegression VTape.NativeCanonicityScope VTape.NativeCanonicityShapes VTape.NativeCanonicityProgress VTape.NativeStageValuation VTape.NativeScopeOperations VTape.NativeReductionScope VTape.NativeTypingScopeTransfer VTape.NativePiInversion VTape.Canonicity VTape.SurfaceReducibility VTape.SurfaceReductionReflection VTape.SurfaceInstantiation VTape.SurfaceInstantiationReduction VTape.SurfaceFundamental VTape.SurfaceCanonicityFull VTape.CanonicityRegression VTape.NativeOrdinalTower VTape.NativeReducibility VTape.NativeReducibilityTower VTape.NativeLocalInstantiation VTape.NativeReducibilityTransfer VTape.NativeCoherence VTape.NativeSemanticElimination VTape.NativeClosureCongruence VTape.NativeInstantiationAlgebra VTape.NativeStageInstantiation VTape.NativeSemanticEnvironmentBase VTape.NativeSemanticEnvironmentPush VTape.NativeClosureLawsProof VTape.NativeFundamental VTape.NativeFundamentalConsequences VTape.NativeCanonicityFull VTape.NativeConsistency VTape.NativeStrictReduction VTape.NativeStrictReductionRegression VTape.NativeContractEnumeration VTape.NativeWeakCandidatesNotSN VTape.NativeStrongNormalization VTape.NativeSNSubstitution VTape.NativeSNArgCoherence VTape.NativeSNInterpretation VTape.NativeOpenClosure VTape.NativeSNRules VTape.NativeSNFundamental VTape.NativeFreeStageClosure VTape.SurfaceStrongNormalization VTape.SurfaceOpenSubstitution VTape.SurfaceStrongReducibility VTape.SurfaceStrongFundamental VTape.NativeFreeStageEvaluation VTape.NativeFreeStageTyping VTape.NativeFreeTermEnvironment VTape.NativeFreeTermSNIntroduction VTape.NativeFreeTermSNFundamental VTape.NativeSNFull VTape.NativeContextProjection VTape.NativeConversionDecision VTape.NativeDifferenceLogic VTape.NativeOpenSubCongruence VTape.NativeStageBounds VTape.NativeTermWeakening VTape.NativeTypingInversion VTape.NativeContextEmbedding VTape.NativeCumulativity VTape.NativeRankSkeleton VTape.NativeStageDecision VTape.NativeStageWeakening VTape.NativeTypeValidityBounds VTape.NativeContextConversion VTape.NativeStageSlice VTape.NativeTermSubstitutionTyped VTape.NativeTypeValidity VTape.NativeTypingCertificates VTape.NativeCertificateEnumeration VTape.NativeLookupValidity VTape.NativeStageSubAlgebra VTape.NativeDirectSubjectReduction VTape.NativeStageSubContext VTape.NativeStageSubstitutionTyped VTape.NativeSubjectReduction VTape.NativeFormationDecision VTape.NativeSubjectReductionRegression VTape.NativeNormalValidityDecision VTape.NativeSymbolicDifferenceLogic VTape.NativeSymbolicStageDecision VTape.NativeStageContextDecision VTape.NativeLinearFeasibility VTape.NativeFreeContextPop VTape.NativeBoundary VTape.NativeBoundaryLaws VTape.NativeScopePath VTape.NativeFrameAlgebra VTape.NativeGradeAlgebra VTape.NativeStageMembershipAction VTape.NativeMembership VTape.NativeMembershipRegression VTape.NativeComprehension VTape.NativeAssignmentNaturality VTape.NativeMembershipTransport VTape.NativeTypedAssignment VTape.NativeTypingTransport VTape.NativeLiftAlgebra VTape.NativeGradeScopedAssignment VTape.NativeSealAssignment VTape.NativeSealSupport VTape.NativeAssignmentStageAction.
-          Print Assumptions VTape.Internal.TapeConfluence.msteps_confluence.
-          Print Assumptions VTape.Internal.TapeConfluence.conv_trans.
+          Require Import VTape.AlgebraicScope VTape.AlgebraicSyntax VTape.AlgebraicKernel VTape.NativeTypingTransport VTape.NativeLiftAlgebra VTape.AlgebraicRegression VTape.SurfaceDTT VTape.SurfaceElaboration VTape.SurfaceRegression VTape.NativeCanonicityShapes VTape.NativeCanonicity VTape.NativeStageValuation VTape.NativeMembership VTape.NativeMembershipRegression VTape.NativeUniverseCanonicity VTape.NativeTypingScope VTape.NativeBoundary VTape.NativeComprehension VTape.NativeGradeScopedAssignment VTape.NativePiInversion VTape.SurfaceCanonicity VTape.SurfaceInstantiationReduction VTape.CanonicityRegression VTape.NativeReducibility VTape.NativeStrictReduction VTape.NativeFrameAlgebra VTape.NativeStrictReductionRegression VTape.NativeDifferenceLogic VTape.NativeTypingInversion VTape.NativeStageDecision VTape.NativeLinearFeasibility VTape.NativeAssignmentFusion VTape.NativeParallelDevelopment VTape.NativeTermWeakening VTape.Canonicity VTape.SurfaceReductionReflection VTape.SurfaceStrongNormalization VTape.SurfaceOpenSubstitution VTape.NativeRawAssignmentFusion VTape.NativeLocalInstantiation VTape.NativeCoherence VTape.NativeSemanticEnvDef VTape.NativeFundamental VTape.NativeStrongNormalization VTape.NativeSNInterpretation VTape.NativeFreeStageTyping VTape.NativeCumulativity VTape.NativeStageSlice VTape.NativeTypeValidity VTape.NativeContextConversion VTape.NativeSNSubstitution VTape.NativeOpenClosure VTape.NativeSNRules VTape.NativeFreeTermEnvironment VTape.NativeSNFundamental VTape.NativeSNFull VTape.SurfaceStrongFundamental VTape.NativeConversionDecision VTape.NativeOpenSubCongruence VTape.NativeRankSkeleton VTape.NativeTypingCertificates VTape.NativeTermSubstitutionTyped VTape.NativeLookupValidity VTape.NativeStageSubstitutionTyped VTape.NativeDirectSubjectReduction VTape.NativeCanonicityFull VTape.SurfaceCanonicityFull VTape.NativeWeakCandidatesNotSN VTape.NativeSubjectReduction VTape.NativeMembershipTransport VTape.NativeTypedAssignment VTape.NativeFormationDecision VTape.NativeSubjectReductionRegression VTape.NativeFreeContextPop VTape.NativeAssignmentBinder.
           Print Assumptions VTape.AlgebraicScope.run_compose.
           Print Assumptions VTape.AlgebraicScope.run_assoc.
           Print Assumptions VTape.AlgebraicScope.seal_ideal_exact.
           Print Assumptions VTape.AlgebraicScope.seal_mask_meet.
-          Print Assumptions VTape.Internal.EncodingEquivalence.header_arity_equiv.
-          Print Assumptions VTape.Internal.EncodingEquivalence.read_erase.
-          Print Assumptions VTape.Internal.EncodingEquivalence.erase_read.
-          Print Assumptions VTape.Internal.EncodingEquivalence.checked_import_exact.
-          Print Assumptions VTape.Internal.ReductionBridge.scoped_equiv.
-          Print Assumptions VTape.Internal.ReductionBridge.lift_erase.
-          Print Assumptions VTape.Internal.ReductionBridge.side_ok_equiv.
-          Print Assumptions VTape.Internal.ReductionBridge.step_equiv.
-          Print Assumptions VTape.Internal.ReductionBridge.steps_equiv.
-          Print Assumptions VTape.Internal.ReductionBridge.algebraic_confluence.
-          Print Assumptions VTape.Internal.ReductionBridge.algebraic_conv_equiv.
-          Print Assumptions VTape.Internal.ReductionBridge.sub_at_erase.
-          Print Assumptions VTape.Internal.OperationTransport.splice_coord_sound.
-          Print Assumptions VTape.Internal.OperationTransport.edit_agrees.
-          Print Assumptions VTape.Internal.OperationTransport.unlift_reference.
-          Print Assumptions VTape.Internal.OperationTransport.sub_at_reference.
-          Print Assumptions VTape.Internal.OperationTransport.sub_reference.
-          Print Assumptions VTape.Internal.OperationTransport.subst_free_reference.
-          Print Assumptions VTape.Internal.OperationTransport.native_develop_sound.
-          Print Assumptions VTape.Internal.OperationTransport.native_develop_reference_scoped.
-          Print Assumptions VTape.Internal.OperationTransport.native_op_step_sound.
-          Print Assumptions VTape.Internal.ReductionTransport.native_scoped_equiv.
-          Print Assumptions VTape.Internal.ReductionTransport.native_lift_erase.
-          Print Assumptions VTape.Internal.ReductionTransport.native_step_equiv.
-          Print Assumptions VTape.Internal.ReductionTransport.native_steps_equiv.
-          Print Assumptions VTape.Internal.ReductionTransport.native_confluence.
-          Print Assumptions VTape.Internal.ReductionTransport.native_conv_equiv.
           Print Assumptions VTape.AlgebraicRegression.algebraic_S_typed.
           Print Assumptions VTape.AlgebraicRegression.algebraic_S_inner_reduces.
           Print Assumptions VTape.AlgebraicRegression.algebraic_S_outer_reduces.
@@ -167,29 +141,29 @@ jobs:
           Print Assumptions VTape.SurfaceRegression.program_rejects_bad_context.
           Print Assumptions VTape.SurfaceRegression.reifier_rejects_stage_binder.
           Print Assumptions VTape.SurfaceRegression.reifier_rejects_seal.
-          Print Assumptions VTape.NativeCanonicityScope.scoped_reflexive_native.
-          Print Assumptions VTape.NativeCanonicityScope.raw_wf_reflexive_native.
+          Print Assumptions VTape.NativeCanonicityShapes.scoped_reflexive_native.
+          Print Assumptions VTape.NativeCanonicityShapes.raw_wf_reflexive_native.
           Print Assumptions VTape.NativeCanonicityShapes.cumul_preserves_reduces_pi.
           Print Assumptions VTape.NativeCanonicityShapes.cumul_preserves_reduces_universe.
-          Print Assumptions VTape.NativeCanonicityProgress.sub_structural_total.
-          Print Assumptions VTape.NativeCanonicityProgress.headstep_sound.
-          Print Assumptions VTape.NativeCanonicityProgress.scoped_head_progress.
-          Print Assumptions VTape.NativeCanonicityProgress.head_reduce_sound.
-          Print Assumptions VTape.NativeCanonicityProgress.head_reduce_none_iff.
-          Print Assumptions VTape.NativeCanonicityProgress.head_accessible_iff_evaluates.
-          Print Assumptions VTape.NativeCanonicityProgress.head_eval_sound.
+          Print Assumptions VTape.NativeCanonicity.sub_structural_total.
+          Print Assumptions VTape.NativeCanonicity.headstep_sound.
+          Print Assumptions VTape.NativeCanonicity.scoped_head_progress.
+          Print Assumptions VTape.NativeCanonicity.head_reduce_sound.
+          Print Assumptions VTape.NativeCanonicity.head_reduce_none_iff.
+          Print Assumptions VTape.NativeCanonicity.head_accessible_iff_evaluates.
+          Print Assumptions VTape.NativeCanonicity.head_eval_sound.
           Print Assumptions VTape.NativeStageValuation.wfctx_stage_val_inhabited.
           Print Assumptions VTape.NativeStageValuation.stage_lt_irrefl.
-          Print Assumptions VTape.NativeReductionScope.native_step_scope_direct.
-          Print Assumptions VTape.NativeScopeOperations.native_scope_sub_at.
-          Print Assumptions VTape.NativeScopeOperations.native_raw_sub_direct.
-          Print Assumptions VTape.NativeScopeOperations.native_lift_stage_scope_direct.
-          Print Assumptions VTape.NativeScopeOperations.native_lift_term_scope_direct.
-          Print Assumptions VTape.NativeScopeOperations.native_sub_stage_scope_direct.
-          Print Assumptions VTape.NativeScopeOperations.native_sub_term_scope_direct.
-          Print Assumptions VTape.NativeTypingScopeTransfer.native_typing_scope.
-          Print Assumptions VTape.NativeTypingScopeTransfer.native_typing_raw_wf.
-          Print Assumptions VTape.NativeTypingScopeTransfer.native_empty_typing_scope.
+          Print Assumptions VTape.NativeTypingScope.native_step_scope_direct.
+          Print Assumptions VTape.NativeTypingScope.native_scope_sub_at.
+          Print Assumptions VTape.NativeTypingScope.native_raw_sub_direct.
+          Print Assumptions VTape.NativeTypingScope.native_lift_stage_scope_direct.
+          Print Assumptions VTape.NativeTypingScope.native_lift_term_scope_direct.
+          Print Assumptions VTape.NativeTypingScope.native_sub_stage_scope_direct.
+          Print Assumptions VTape.NativeTypingScope.native_sub_term_scope_direct.
+          Print Assumptions VTape.NativeTypingScope.native_typing_scope.
+          Print Assumptions VTape.NativeTypingScope.native_typing_raw_wf.
+          Print Assumptions VTape.NativeTypingScope.native_empty_typing_scope.
           Print Assumptions VTape.NativePiInversion.pi_conv_injective.
           Print Assumptions VTape.NativePiInversion.pi_cumul_injective.
           Print Assumptions VTape.Canonicity.native_closed_head_forms.
@@ -200,24 +174,18 @@ jobs:
           Print Assumptions VTape.Canonicity.native_lambda_product_inversion.
           Print Assumptions VTape.Canonicity.native_head_eval_sound.
           Print Assumptions VTape.NativeSubjectReduction.native_typed_head_canonicity.
-          Print Assumptions VTape.SurfaceReducibility.redty_at_good.
-          Print Assumptions VTape.SurfaceReducibility.redty_at_mono.
-          Print Assumptions VTape.SurfaceReducibility.semantic_lambda_intro.
           Print Assumptions VTape.SurfaceReductionReflection.elaborate_step_reflect.
           Print Assumptions VTape.SurfaceReductionReflection.elaborate_steps_reflect.
           Print Assumptions VTape.SurfaceReductionReflection.surface_confluence.
           Print Assumptions VTape.SurfaceReductionReflection.surface_closed_substitution_steps.
-          Print Assumptions VTape.SurfaceReductionReflection.surface_redty_coherence.
-          Print Assumptions VTape.SurfaceInstantiation.instantiate_scoped.
-          Print Assumptions VTape.SurfaceInstantiation.instantiate_cons.
-          Print Assumptions VTape.SurfaceInstantiation.instantiate_lookup.
-          Print Assumptions VTape.SurfaceInstantiation.instantiate_sub_closed.
+          Print Assumptions VTape.SurfaceInstantiationReduction.instantiate_scoped.
+          Print Assumptions VTape.SurfaceInstantiationReduction.instantiate_cons.
+          Print Assumptions VTape.SurfaceInstantiationReduction.instantiate_lookup.
+          Print Assumptions VTape.SurfaceInstantiationReduction.instantiate_sub_closed.
           Print Assumptions VTape.SurfaceInstantiationReduction.instantiate_parallel.
           Print Assumptions VTape.SurfaceInstantiationReduction.instantiate_steps.
           Print Assumptions VTape.SurfaceInstantiationReduction.instantiate_conv.
-          Print Assumptions VTape.SurfaceFundamental.surface_fundamental.
           Print Assumptions VTape.SurfaceCanonicityFull.inst_conversion_proven.
-          Print Assumptions VTape.SurfaceCanonicityFull.surface_closed_fundamental_proven.
           Print Assumptions VTape.SurfaceCanonicityFull.surface_canonicity.
           Print Assumptions VTape.SurfaceCanonicityFull.surface_universe_canonicity.
           Print Assumptions VTape.SurfaceCanonicityFull.surface_function_canonicity.
@@ -230,77 +198,77 @@ jobs:
           Print Assumptions VTape.CanonicityRegression.stage_applied_typed.
           Print Assumptions VTape.CanonicityRegression.native_head_eval_stage.
           Print Assumptions VTape.CanonicityRegression.native_head_eval_surface.
-          Print Assumptions VTape.NativeOrdinalTower.ord_lt_well_founded.
-          Print Assumptions VTape.NativeOrdinalTower.tower_lookup_lower.
-          Print Assumptions VTape.NativeOrdinalTower.tower_lookup_not_lower.
-          Print Assumptions VTape.NativeOrdinalTower.tower_unfold.
-          Print Assumptions VTape.NativeOrdinalTower.tower_unique.
+          Print Assumptions VTape.NativeReducibility.ord_lt_well_founded.
+          Print Assumptions VTape.NativeReducibility.tower_lookup_lower.
+          Print Assumptions VTape.NativeReducibility.tower_lookup_not_lower.
+          Print Assumptions VTape.NativeReducibility.tower_unfold.
+          Print Assumptions VTape.NativeReducibility.tower_unique.
           Print Assumptions VTape.NativeReducibility.native_redty_type_head.
           Print Assumptions VTape.NativeReducibility.native_redty_good.
           Print Assumptions VTape.NativeReducibility.native_redty_mono.
           Print Assumptions VTape.NativeReducibility.native_product_lambda.
           Print Assumptions VTape.NativeReducibility.native_good_seal.
           Print Assumptions VTape.NativeReducibility.native_redty_zero.
-          Print Assumptions VTape.NativeReducibilityTower.native_lower_lookup.
-          Print Assumptions VTape.NativeReducibilityTower.native_redty_at_mono.
-          Print Assumptions VTape.NativeReducibilityTower.native_redty_at_universe_inv.
-          Print Assumptions VTape.NativeReducibilityTower.native_semantic_type0_empty.
-          Print Assumptions VTape.NativeReducibilityTower.native_redty_at_zero.
+          Print Assumptions VTape.NativeReducibility.native_lower_lookup.
+          Print Assumptions VTape.NativeReducibility.native_redty_at_mono.
+          Print Assumptions VTape.NativeReducibility.native_redty_at_universe_inv.
+          Print Assumptions VTape.NativeReducibility.native_semantic_type0_empty.
+          Print Assumptions VTape.NativeReducibility.native_redty_at_zero.
           Print Assumptions VTape.NativeLocalInstantiation.close_locals_scoped.
           Print Assumptions VTape.NativeLocalInstantiation.instantiate_stage_leaf_eval.
           Print Assumptions VTape.NativeLocalInstantiation.instantiate_term_var.
           Print Assumptions VTape.NativeLocalInstantiation.native_sub_conv_closed.
-          Print Assumptions VTape.NativeReducibilityTransfer.native_redty_at_good_proven.
-          Print Assumptions VTape.NativeReducibilityTransfer.native_closed_stage_argument_exists.
-          Print Assumptions VTape.NativeReducibilityTransfer.native_stage_function_interpreted.
-          Print Assumptions VTape.NativeReducibilityTransfer.native_stage_function_member.
-          Print Assumptions VTape.NativeReducibilityTransfer.native_stage_application_member.
-          Print Assumptions VTape.NativeReducibilityTransfer.native_universe_fundamental.
-          Print Assumptions VTape.NativeReducibilityTransfer.native_canonicity_from_semantic_fundamental.
+          Print Assumptions VTape.NativeCoherence.native_redty_at_good_proven.
+          Print Assumptions VTape.NativeCoherence.native_closed_stage_argument_exists.
+          Print Assumptions VTape.NativeCoherence.native_stage_function_interpreted.
+          Print Assumptions VTape.NativeCoherence.native_stage_function_member.
+          Print Assumptions VTape.NativeCoherence.native_stage_application_member.
+          Print Assumptions VTape.NativeCoherence.native_universe_fundamental.
+          Print Assumptions VTape.NativeCoherence.native_canonicity_from_semantic_fundamental.
           Print Assumptions VTape.NativeCoherence.native_redty_view.
           Print Assumptions VTape.NativeCoherence.native_redty_coherence_proven.
           Print Assumptions VTape.NativeLocalInstantiation.close_locals_conv.
           Print Assumptions VTape.NativeCoherence.native_semantic_cumul_closed.
-          Print Assumptions VTape.NativeSemanticElimination.native_redty_forward.
-          Print Assumptions VTape.NativeSemanticElimination.native_redty_conv.
-          Print Assumptions VTape.NativeSemanticElimination.native_closed_pi_sub.
-          Print Assumptions VTape.NativeSemanticElimination.native_semantic_elimination.
-          Print Assumptions VTape.NativeClosureCongruence.native_sub_at_other_depth.
-          Print Assumptions VTape.NativeClosureCongruence.sub_prepend_closed_inv.
-          Print Assumptions VTape.NativeClosureCongruence.instantiate_prepend_active.
-          Print Assumptions VTape.NativeClosureCongruence.instantiate_prepend_active_inv.
-          Print Assumptions VTape.NativeClosureCongruence.instantiate_seal_keep.
-          Print Assumptions VTape.NativeClosureCongruence.instantiate_seal_drop.
-          Print Assumptions VTape.NativeClosureCongruence.close_prepend_active.
-          Print Assumptions VTape.NativeClosureCongruence.close_prepend_active_inv.
-          Print Assumptions VTape.NativeInstantiationAlgebra.close_at_beta_comm.
-          Print Assumptions VTape.NativeInstantiationAlgebra.close_extend_term.
-          Print Assumptions VTape.NativeInstantiationAlgebra.close_extend_stage.
-          Print Assumptions VTape.NativeInstantiationAlgebra.close_lift_term_cons.
-          Print Assumptions VTape.NativeInstantiationAlgebra.close_lift_stage_cons.
-          Print Assumptions VTape.NativeStageInstantiation.stage_rank_bound.
-          Print Assumptions VTape.NativeStageInstantiation.stage_close_push_stage.
-          Print Assumptions VTape.NativeStageInstantiation.stage_close_project.
-          Print Assumptions VTape.NativeStageInstantiation.stage_close_inhabited.
-          Print Assumptions VTape.NativeStageInstantiation.stage_close_in.
-          Print Assumptions VTape.NativeStageInstantiation.stage_close_lt.
-          Print Assumptions VTape.NativeStageInstantiation.stage_close_le.
-          Print Assumptions VTape.NativeStageInstantiation.close_locals_stage_wf.
-          Print Assumptions VTape.NativeSemanticEnvironmentBase.native_env_empty.
-          Print Assumptions VTape.NativeSemanticEnvironmentBase.native_env_lookup.
-          Print Assumptions VTape.NativeSemanticEnvironmentBase.native_env_project.
-          Print Assumptions VTape.NativeSemanticEnvironmentBase.native_law_univ.
-          Print Assumptions VTape.NativeSemanticEnvironmentBase.native_law_atom.
-          Print Assumptions VTape.NativeSemanticEnvironmentBase.native_law_seal_type_close.
-          Print Assumptions VTape.NativeSemanticEnvironmentBase.native_law_typed_closed.
-          Print Assumptions VTape.NativeSemanticEnvironmentBase.native_law_type_closed.
-          Print Assumptions VTape.NativeSemanticEnvironmentPush.env_push_term_proven.
-          Print Assumptions VTape.NativeSemanticEnvironmentPush.env_push_stage_proven.
-          Print Assumptions VTape.NativeClosureLawsProof.native_closure_laws_proven.
+          Print Assumptions VTape.NativeCoherence.native_redty_forward.
+          Print Assumptions VTape.NativeCoherence.native_redty_conv.
+          Print Assumptions VTape.NativeCoherence.native_closed_pi_sub.
+          Print Assumptions VTape.NativeCoherence.native_semantic_elimination.
+          Print Assumptions VTape.NativeLocalInstantiation.native_sub_at_other_depth.
+          Print Assumptions VTape.NativeLocalInstantiation.sub_prepend_closed_inv.
+          Print Assumptions VTape.NativeLocalInstantiation.instantiate_prepend_active.
+          Print Assumptions VTape.NativeLocalInstantiation.instantiate_prepend_active_inv.
+          Print Assumptions VTape.NativeLocalInstantiation.instantiate_seal_keep.
+          Print Assumptions VTape.NativeLocalInstantiation.instantiate_seal_drop.
+          Print Assumptions VTape.NativeLocalInstantiation.close_prepend_active.
+          Print Assumptions VTape.NativeLocalInstantiation.close_prepend_active_inv.
+          Print Assumptions VTape.NativeLocalInstantiation.close_at_beta_comm.
+          Print Assumptions VTape.NativeLocalInstantiation.close_extend_term.
+          Print Assumptions VTape.NativeLocalInstantiation.close_extend_stage.
+          Print Assumptions VTape.NativeLocalInstantiation.close_lift_term_cons.
+          Print Assumptions VTape.NativeLocalInstantiation.close_lift_stage_cons.
+          Print Assumptions VTape.NativeLocalInstantiation.stage_rank_bound.
+          Print Assumptions VTape.NativeLocalInstantiation.stage_close_push_stage.
+          Print Assumptions VTape.NativeLocalInstantiation.stage_close_project.
+          Print Assumptions VTape.NativeLocalInstantiation.stage_close_inhabited.
+          Print Assumptions VTape.NativeLocalInstantiation.stage_close_in.
+          Print Assumptions VTape.NativeLocalInstantiation.stage_close_lt.
+          Print Assumptions VTape.NativeLocalInstantiation.stage_close_le.
+          Print Assumptions VTape.NativeLocalInstantiation.close_locals_stage_wf.
+          Print Assumptions VTape.NativeSemanticEnvDef.native_env_empty.
+          Print Assumptions VTape.NativeSemanticEnvDef.native_env_lookup.
+          Print Assumptions VTape.NativeSemanticEnvDef.native_env_project.
+          Print Assumptions VTape.NativeSemanticEnvDef.native_law_univ.
+          Print Assumptions VTape.NativeSemanticEnvDef.native_law_atom.
+          Print Assumptions VTape.NativeSemanticEnvDef.native_law_seal_type_close.
+          Print Assumptions VTape.NativeSemanticEnvDef.native_law_typed_closed.
+          Print Assumptions VTape.NativeSemanticEnvDef.native_law_type_closed.
+          Print Assumptions VTape.NativeSemanticEnvDef.env_push_term_proven.
+          Print Assumptions VTape.NativeSemanticEnvDef.env_push_stage_proven.
+          Print Assumptions VTape.NativeSemanticEnvDef.native_closure_laws_proven.
           Print Assumptions VTape.NativeFundamental.native_fundamental_mutual.
           Print Assumptions VTape.NativeFundamental.native_closed_fundamental.
-          Print Assumptions VTape.NativeFundamentalConsequences.native_universe_value_from_fundamental.
-          Print Assumptions VTape.NativeFundamentalConsequences.native_function_value_from_fundamental.
+          Print Assumptions VTape.NativeCanonicityFull.native_universe_value_from_fundamental.
+          Print Assumptions VTape.NativeCanonicityFull.native_function_value_from_fundamental.
           Print Assumptions VTape.NativeCanonicityFull.native_env_laws_proven.
           Print Assumptions VTape.NativeCanonicityFull.native_closed_fundamental_proven.
           Print Assumptions VTape.NativeCanonicityFull.native_canonicity.
@@ -308,17 +276,17 @@ jobs:
           Print Assumptions VTape.NativeCanonicityFull.native_function_canonicity.
           Print Assumptions VTape.NativeCanonicityFull.native_type0_consistency.
           Print Assumptions VTape.NativeCanonicityFull.native_universe_rank_canonicity.
-          Print Assumptions VTape.NativeConsistency.bottom_at_wellformed.
-          Print Assumptions VTape.NativeConsistency.semantic_context_type0_empty.
-          Print Assumptions VTape.NativeConsistency.semantic_context_bottom_empty.
-          Print Assumptions VTape.NativeConsistency.native_false_is_type.
-          Print Assumptions VTape.NativeConsistency.native_false_uninhabited.
-          Print Assumptions VTape.NativeConsistency.native_consistent.
-          Print Assumptions VTape.NativeConsistency.defeq_inhabited.
-          Print Assumptions VTape.NativeConsistency.native_no_false_equality.
-          Print Assumptions VTape.NativeConsistency.native_stage_only_environment.
-          Print Assumptions VTape.NativeConsistency.native_stage_only_type0_empty.
-          Print Assumptions VTape.NativeConsistency.native_stage_only_false_empty.
+          Print Assumptions VTape.NativeCanonicityFull.bottom_at_wellformed.
+          Print Assumptions VTape.NativeCanonicityFull.semantic_context_type0_empty.
+          Print Assumptions VTape.NativeCanonicityFull.semantic_context_bottom_empty.
+          Print Assumptions VTape.NativeCanonicityFull.native_false_is_type.
+          Print Assumptions VTape.NativeCanonicityFull.native_false_uninhabited.
+          Print Assumptions VTape.NativeCanonicityFull.native_consistent.
+          Print Assumptions VTape.NativeCanonicityFull.defeq_inhabited.
+          Print Assumptions VTape.NativeCanonicityFull.native_no_false_equality.
+          Print Assumptions VTape.NativeCanonicityFull.native_stage_only_environment.
+          Print Assumptions VTape.NativeCanonicityFull.native_stage_only_type0_empty.
+          Print Assumptions VTape.NativeCanonicityFull.native_stage_only_false_empty.
           Print Assumptions VTape.NativeStrictReduction.contract1_sound.
           Print Assumptions VTape.NativeStrictReduction.parallel_sequentializes.
           Print Assumptions VTape.NativeStrictReduction.parallel_steps_sequentialize.
@@ -327,8 +295,8 @@ jobs:
           Print Assumptions VTape.NativeStrictReduction.strict_in_annotation.
           Print Assumptions VTape.NativeStrictReductionRegression.contract_sn_strict_parallel.
           Print Assumptions VTape.NativeStrictReductionRegression.strict_stage_beta_typed.
-          Print Assumptions VTape.NativeContractEnumeration.contract_successors_exact.
-          Print Assumptions VTape.NativeContractEnumeration.contract_normal_dec.
+          Print Assumptions VTape.NativeStrictReduction.contract_successors_exact.
+          Print Assumptions VTape.NativeStrictReduction.contract_normal_dec.
           Print Assumptions VTape.NativeWeakCandidatesNotSN.weak_candidate_contains_non_sn.
           Print Assumptions VTape.NativeWeakCandidatesNotSN.discarded_omega_not_typed.
           Print Assumptions VTape.NativeStrongNormalization.sn_positive.
@@ -343,7 +311,7 @@ jobs:
           Print Assumptions VTape.NativeSNSubstitution.direct_contract_sub_local.
           Print Assumptions VTape.NativeSNSubstitution.sn_sub_local_reflect_raw.
           Print Assumptions VTape.NativeSNSubstitution.sn_close_locals_reflect.
-          Print Assumptions VTape.NativeSNArgCoherence.open_sub_arg_conv.
+          Print Assumptions VTape.NativeSNInterpretation.open_sub_arg_conv.
           Print Assumptions VTape.NativeSNInterpretation.sn_redty_coherence.
           Print Assumptions VTape.NativeSNInterpretation.sn_universe_candidate.
           Print Assumptions VTape.NativeSNInterpretation.sn_redty_candidate.
@@ -359,22 +327,18 @@ jobs:
           Print Assumptions VTape.NativeSNFundamental.native_closed_strong_normalization.
           Print Assumptions VTape.NativeSNFundamental.native_closed_strict_parallel_sn.
           Print Assumptions VTape.NativeSNFundamental.native_closed_head_eval_terminates.
-          Print Assumptions VTape.NativeFreeStageClosure.close_free_stage_scoped.
+          Print Assumptions VTape.NativeFreeStageTyping.close_free_stage_scoped.
           Print Assumptions VTape.SurfaceStrongNormalization.dependent_product_candidate.
           Print Assumptions VTape.SurfaceStrongNormalization.candidate_beta_expansion.
           Print Assumptions VTape.SurfaceStrongNormalization.sn_beta_iff.
           Print Assumptions VTape.SurfaceOpenSubstitution.subst_preserves_beta1.
           Print Assumptions VTape.SurfaceOpenSubstitution.sn_substitution_reflect.
-          Print Assumptions VTape.SurfaceStrongReducibility.strong_at_mono.
-          Print Assumptions VTape.SurfaceStrongReducibility.strong_coherence.
-          Print Assumptions VTape.SurfaceStrongReducibility.strong_candidate.
-          Print Assumptions VTape.SurfaceStrongFundamental.surface_sn_fundamental_mutual.
           Print Assumptions VTape.SurfaceStrongFundamental.surface_strong_normalization.
-          Print Assumptions VTape.NativeFreeStageEvaluation.eval_free_stage_sub.
-          Print Assumptions VTape.NativeFreeStageEvaluation.eval_free_stage_direct_contract.
-          Print Assumptions VTape.NativeFreeStageEvaluation.eval_free_stage_sn_reflect.
-          Print Assumptions VTape.NativeFreeStageEvaluation.eval_free_stage_scoped.
-          Print Assumptions VTape.NativeFreeStageEvaluation.eval_free_stage_close_equiv.
+          Print Assumptions VTape.NativeFreeStageTyping.eval_free_stage_sub.
+          Print Assumptions VTape.NativeFreeStageTyping.eval_free_stage_direct_contract.
+          Print Assumptions VTape.NativeFreeStageTyping.eval_free_stage_sn_reflect.
+          Print Assumptions VTape.NativeFreeStageTyping.eval_free_stage_scoped.
+          Print Assumptions VTape.NativeFreeStageTyping.eval_free_stage_close_equiv.
           Print Assumptions VTape.NativeFreeStageTyping.eval_free_stage_typing_mutual.
           Print Assumptions VTape.NativeFreeStageTyping.eval_free_stage_typing_exists.
           Print Assumptions VTape.NativeFreeTermEnvironment.free_env_empty.
@@ -386,10 +350,10 @@ jobs:
           Print Assumptions VTape.NativeFreeTermEnvironment.free_law_binder_close.
           Print Assumptions VTape.NativeFreeTermEnvironment.free_law_sub_close.
           Print Assumptions VTape.NativeFreeTermEnvironment.free_law_seal_close.
-          Print Assumptions VTape.NativeFreeTermSNIntroduction.ft_sem_lam_rule.
-          Print Assumptions VTape.NativeFreeTermSNIntroduction.ft_sem_pi_rule.
-          Print Assumptions VTape.NativeFreeTermSNFundamental.native_ft_sn_fundamental_mutual.
-          Print Assumptions VTape.NativeFreeTermSNFundamental.native_strong_normalization_no_free_stage.
+          Print Assumptions VTape.NativeSNFundamental.ft_sem_lam_rule.
+          Print Assumptions VTape.NativeSNFundamental.ft_sem_pi_rule.
+          Print Assumptions VTape.NativeSNFundamental.native_ft_sn_fundamental_mutual.
+          Print Assumptions VTape.NativeSNFundamental.native_strong_normalization_no_free_stage.
           Print Assumptions VTape.NativeSNFull.native_strong_normalization.
           Print Assumptions VTape.NativeSNFull.native_strict_parallel_normalization.
           Print Assumptions VTape.NativeSNFull.native_typed_no_self_contraction.
@@ -400,21 +364,21 @@ jobs:
           Print Assumptions VTape.NativeSNFull.native_full_eval_terminates.
           Print Assumptions VTape.NativeSNFull.native_full_normal_form.
           Print Assumptions VTape.NativeSNFull.native_unique_full_normal_form.
-          Print Assumptions VTape.NativeContextProjection.native_project_wf.
-          Print Assumptions VTape.NativeContextEmbedding.native_embedding_typing.
-          Print Assumptions VTape.NativeContextEmbedding.native_seal_erasure_typing.
+          Print Assumptions VTape.NativeStageValuation.native_project_wf.
+          Print Assumptions VTape.NativeContextConversion.native_embedding_typing.
+          Print Assumptions VTape.NativeContextConversion.native_seal_erasure_typing.
           Print Assumptions VTape.NativeTermWeakening.native_term_weakening.
           Print Assumptions VTape.NativeTermWeakening.native_term_weakening_here.
-          Print Assumptions VTape.NativeStageWeakening.native_stage_weakening.
-          Print Assumptions VTape.NativeStageWeakening.native_stage_weakening_here.
+          Print Assumptions VTape.NativeTermWeakening.native_stage_weakening.
+          Print Assumptions VTape.NativeTermWeakening.native_stage_weakening_here.
           Print Assumptions VTape.NativeContextConversion.native_context_conversion_proven.
           Print Assumptions VTape.NativeTermSubstitutionTyped.native_typed_term_substitution_unconditional.
           Print Assumptions VTape.NativeStageSubstitutionTyped.native_typed_stage_substitution.
           Print Assumptions VTape.NativeStageSlice.stage_slice_push_stage.
           Print Assumptions VTape.NativeStageSlice.stage_inhabited_slice.
-          Print Assumptions VTape.NativeStageSubContext.stage_sub_context_here.
-          Print Assumptions VTape.NativeStageSubContext.stage_sub_context_push.
-          Print Assumptions VTape.NativeStageSubContext.stage_sub_head.
+          Print Assumptions VTape.NativeStageSubstitutionTyped.stage_sub_context_here.
+          Print Assumptions VTape.NativeStageSubstitutionTyped.stage_sub_context_push.
+          Print Assumptions VTape.NativeStageSubstitutionTyped.stage_sub_head.
           Print Assumptions VTape.NativeOpenSubCongruence.open_sub_conv_general.
           Print Assumptions VTape.NativeOpenSubCongruence.open_sub_arg_step_conv.
           Print Assumptions VTape.NativeSubjectReduction.native_typed_substitution.
@@ -440,10 +404,10 @@ jobs:
           Print Assumptions VTape.NativeTypingCertificates.native_context_certificate_correct.
           Print Assumptions VTape.NativeTypingCertificates.native_check_certificate_correct.
           Print Assumptions VTape.NativeTypingCertificates.native_check_typing_certificate_spec.
-          Print Assumptions VTape.NativeCertificateEnumeration.enum_certificate_complete.
-          Print Assumptions VTape.NativeCertificateEnumeration.native_typing_semidecidable.
-          Print Assumptions VTape.NativeCertificateEnumeration.native_judgment_semidecidable.
-          Print Assumptions VTape.NativeCertificateEnumeration.native_typing_semidecision_eventually.
+          Print Assumptions VTape.NativeTypingCertificates.enum_certificate_complete.
+          Print Assumptions VTape.NativeTypingCertificates.native_typing_semidecidable.
+          Print Assumptions VTape.NativeTypingCertificates.native_judgment_semidecidable.
+          Print Assumptions VTape.NativeTypingCertificates.native_typing_semidecision_eventually.
           Print Assumptions VTape.NativeFormationDecision.native_formation_dec.
           Print Assumptions VTape.NativeFormationDecision.native_formation_univ_dec.
           Print Assumptions VTape.NativeFormationDecision.native_formation_target_dec.
@@ -461,16 +425,16 @@ jobs:
           Print Assumptions VTape.NativeSubjectReductionRegression.stage_beta_preserves_type.
           Print Assumptions VTape.NativeSubjectReductionRegression.certificate_positive.
           Print Assumptions VTape.NativeSubjectReductionRegression.certificate_negative.
-          Print Assumptions VTape.NativeNormalValidityDecision.native_raw_normal_valid_dec.
-          Print Assumptions VTape.NativeNormalValidityDecision.native_raw_normal_both_dec.
-          Print Assumptions VTape.NativeSymbolicDifferenceLogic.specialize_exists.
-          Print Assumptions VTape.NativeSymbolicDifferenceLogic.symbolic_close_correct.
-          Print Assumptions VTape.NativeSymbolicDifferenceLogic.symbolic_close_only_parameters.
-          Print Assumptions VTape.NativeSymbolicStageDecision.symbolic_stage_le_correct.
-          Print Assumptions VTape.NativeSymbolicStageDecision.symbolic_stage_lt_correct.
-          Print Assumptions VTape.NativeSymbolicStageDecision.symbolic_stage_le_only_parameters.
-          Print Assumptions VTape.NativeSymbolicStageDecision.symbolic_stage_lt_only_parameters.
-          Print Assumptions VTape.NativeStageContextDecision.native_stage_only_wf_dec.
+          Print Assumptions VTape.NativeFormationDecision.native_raw_normal_valid_dec.
+          Print Assumptions VTape.NativeFormationDecision.native_raw_normal_both_dec.
+          Print Assumptions VTape.NativeDifferenceLogic.specialize_exists.
+          Print Assumptions VTape.NativeDifferenceLogic.symbolic_close_correct.
+          Print Assumptions VTape.NativeDifferenceLogic.symbolic_close_only_parameters.
+          Print Assumptions VTape.NativeStageDecision.symbolic_stage_le_correct.
+          Print Assumptions VTape.NativeStageDecision.symbolic_stage_lt_correct.
+          Print Assumptions VTape.NativeStageDecision.symbolic_stage_le_only_parameters.
+          Print Assumptions VTape.NativeStageDecision.symbolic_stage_lt_only_parameters.
+          Print Assumptions VTape.NativeStageDecision.native_stage_only_wf_dec.
           Print Assumptions VTape.NativeLinearFeasibility.residual_step_correct.
           Print Assumptions VTape.NativeLinearFeasibility.residual_step_bounded.
           Print Assumptions VTape.NativeLinearFeasibility.finite_reachability_dec.
@@ -481,7 +445,7 @@ jobs:
           Print Assumptions VTape.AlgebraicKernel.lift_prepend_native.
           Print Assumptions VTape.AlgebraicKernel.edit_prepend.
           Print Assumptions VTape.AlgebraicKernel.parallel_raw_prepend.
-          Print Assumptions VTape.NativeContractEnumeration.contract_successors_prepend.
+          Print Assumptions VTape.NativeStrictReduction.contract_successors_prepend.
           Print Assumptions VTape.NativeBoundary.entrance_inverts.
           Print Assumptions VTape.NativeBoundary.boundary_lift_exact.
           Print Assumptions VTape.NativeBoundary.boundary_unlift_exact.
@@ -490,19 +454,19 @@ jobs:
           Print Assumptions VTape.NativeBoundary.boundary_unlift_checked_exact.
           Print Assumptions VTape.NativeBoundary.boundary_sub_checked_exact.
           Print Assumptions VTape.NativeBoundary.boundary_shift_checked_exact.
-          Print Assumptions VTape.NativeScopePath.path_action_run.
-          Print Assumptions VTape.NativeScopePath.path_action_append.
-          Print Assumptions VTape.NativeScopePath.path_action_append_fields.
-          Print Assumptions VTape.NativeScopePath.scoped_prefix.
-          Print Assumptions VTape.NativeScopePath.local_origin_introduced.
-          Print Assumptions VTape.NativeScopePath.local_origin_inherited.
-          Print Assumptions VTape.NativeScopePath.local_origin_out_of_scope.
-          Print Assumptions VTape.NativeScopePath.surviving_binder_count.
-          Print Assumptions VTape.NativeScopePath.introduced_slot_position_origin.
-          Print Assumptions VTape.NativeScopePath.project_local_domain.
-          Print Assumptions VTape.NativeScopePath.project_free_domain.
-          Print Assumptions VTape.NativeScopePath.project_padding.
-          Print Assumptions VTape.NativeScopePath.context_path_depth.
+          Print Assumptions VTape.NativeBoundary.path_action_run.
+          Print Assumptions VTape.NativeBoundary.path_action_append.
+          Print Assumptions VTape.NativeBoundary.path_action_append_fields.
+          Print Assumptions VTape.NativeBoundary.scoped_prefix.
+          Print Assumptions VTape.NativeBoundary.local_origin_introduced.
+          Print Assumptions VTape.NativeBoundary.local_origin_inherited.
+          Print Assumptions VTape.NativeBoundary.local_origin_out_of_scope.
+          Print Assumptions VTape.NativeBoundary.surviving_binder_count.
+          Print Assumptions VTape.NativeBoundary.introduced_slot_position_origin.
+          Print Assumptions VTape.NativeBoundary.project_local_domain.
+          Print Assumptions VTape.NativeBoundary.project_free_domain.
+          Print Assumptions VTape.NativeBoundary.project_padding.
+          Print Assumptions VTape.NativeBoundary.context_path_depth.
           Print Assumptions VTape.NativeFrameAlgebra.plug_frames_app.
           Print Assumptions VTape.NativeFrameAlgebra.frame_path_ctx_app.
           Print Assumptions VTape.NativeFrameAlgebra.typed_frame_path_ctx.
@@ -515,45 +479,45 @@ jobs:
           Print Assumptions VTape.NativeBoundary.boundary_lift_zero.
           Print Assumptions VTape.NativeBoundary.boundary_free_exact.
           Print Assumptions VTape.NativeBoundary.boundary_free_checked_exact.
-          Print Assumptions VTape.NativeBoundaryLaws.boundary_raw_identity.
-          Print Assumptions VTape.NativeBoundaryLaws.boundary_apply_identity.
-          Print Assumptions VTape.NativeBoundaryLaws.rename_raw_compose.
-          Print Assumptions VTape.NativeBoundaryLaws.rename_raw_structural.
-          Print Assumptions VTape.NativeBoundaryLaws.boundary_checked_rename_compose.
-          Print Assumptions VTape.NativeBoundaryLaws.boundary_both_sorts.
-          Print Assumptions VTape.NativeBoundaryLaws.boundary_capture_avoidance.
-          Print Assumptions VTape.NativeBoundaryLaws.boundary_binder_protected.
-          Print Assumptions VTape.NativeBoundaryLaws.boundary_seal_partial.
-          Print Assumptions VTape.NativeBoundaryLaws.boundary_reject_entrance.
-          Print Assumptions VTape.NativeScopePath.boundary_origin_exact.
+          Print Assumptions VTape.NativeBoundary.boundary_raw_identity.
+          Print Assumptions VTape.NativeBoundary.boundary_apply_identity.
+          Print Assumptions VTape.NativeBoundary.rename_raw_compose.
+          Print Assumptions VTape.NativeBoundary.rename_raw_structural.
+          Print Assumptions VTape.NativeBoundary.boundary_checked_rename_compose.
+          Print Assumptions VTape.NativeBoundary.boundary_both_sorts.
+          Print Assumptions VTape.NativeBoundary.boundary_capture_avoidance.
+          Print Assumptions VTape.NativeBoundary.boundary_binder_protected.
+          Print Assumptions VTape.NativeBoundary.boundary_seal_partial.
+          Print Assumptions VTape.NativeBoundary.boundary_reject_entrance.
+          Print Assumptions VTape.NativeBoundary.boundary_origin_exact.
           Print Assumptions VTape.NativeFrameAlgebra.frame_path_scope_action.
-          Print Assumptions VTape.NativeGradeAlgebra.visibility_meet_glb.
-          Print Assumptions VTape.NativeGradeAlgebra.visibility_join_lub.
-          Print Assumptions VTape.NativeGradeAlgebra.restrict_member.
-          Print Assumptions VTape.NativeGradeAlgebra.restrict_indexed.
-          Print Assumptions VTape.NativeGradeAlgebra.extend_new.
-          Print Assumptions VTape.NativeGradeAlgebra.extend_old.
-          Print Assumptions VTape.NativeGradeAlgebra.restrict_extend.
-          Print Assumptions VTape.NativeGradeAlgebra.restrict_dependency.
-          Print Assumptions VTape.NativeGradeAlgebra.restrict_count_action.
-          Print Assumptions VTape.NativeGradeAlgebra.extend_count_action.
-          Print Assumptions VTape.NativeGradeAlgebra.diamond_visibility_exact.
-          Print Assumptions VTape.NativeGradeAlgebra.context_projection_indexed.
-          Print Assumptions VTape.NativeGradeAlgebra.context_push_local_stage.
-          Print Assumptions VTape.NativeGradeAlgebra.context_push_local_term.
-          Print Assumptions VTape.NativeGradeAlgebra.context_push_free_stage.
-          Print Assumptions VTape.NativeGradeAlgebra.context_push_free_term.
-          Print Assumptions VTape.NativeGradeAlgebra.context_grade_count_project.
-          Print Assumptions VTape.NativeGradeAlgebra.context_grade_count_local.
-          Print Assumptions VTape.NativeGradeAlgebra.context_grade_count_free.
-          Print Assumptions VTape.NativeStageMembershipAction.stage_action_member.
-          Print Assumptions VTape.NativeStageMembershipAction.stage_action_formation.
-          Print Assumptions VTape.NativeStageMembershipAction.stage_action_le.
-          Print Assumptions VTape.NativeStageMembershipAction.stage_action_lt.
-          Print Assumptions VTape.NativeStageMembershipAction.stage_action_compose.
-          Print Assumptions VTape.NativeStageWeakening.stageweak_membership_action.
+          Print Assumptions VTape.NativeMembership.visibility_meet_glb.
+          Print Assumptions VTape.NativeMembership.visibility_join_lub.
+          Print Assumptions VTape.NativeMembership.restrict_member.
+          Print Assumptions VTape.NativeMembership.restrict_indexed.
+          Print Assumptions VTape.NativeMembership.extend_new.
+          Print Assumptions VTape.NativeMembership.extend_old.
+          Print Assumptions VTape.NativeMembership.restrict_extend.
+          Print Assumptions VTape.NativeMembership.restrict_dependency.
+          Print Assumptions VTape.NativeMembership.restrict_count_action.
+          Print Assumptions VTape.NativeMembership.extend_count_action.
+          Print Assumptions VTape.NativeMembership.diamond_visibility_exact.
+          Print Assumptions VTape.NativeMembership.context_projection_indexed.
+          Print Assumptions VTape.NativeMembership.context_push_local_stage.
+          Print Assumptions VTape.NativeMembership.context_push_local_term.
+          Print Assumptions VTape.NativeMembership.context_push_free_stage.
+          Print Assumptions VTape.NativeMembership.context_push_free_term.
+          Print Assumptions VTape.NativeMembership.context_grade_count_project.
+          Print Assumptions VTape.NativeMembership.context_grade_count_local.
+          Print Assumptions VTape.NativeMembership.context_grade_count_free.
+          Print Assumptions VTape.NativeStageValuation.stage_action_member.
+          Print Assumptions VTape.NativeStageValuation.stage_action_formation.
+          Print Assumptions VTape.NativeStageValuation.stage_action_le.
+          Print Assumptions VTape.NativeStageValuation.stage_action_lt.
+          Print Assumptions VTape.NativeStageValuation.stage_action_compose.
+          Print Assumptions VTape.NativeTermWeakening.stageweak_membership_action.
           Print Assumptions VTape.NativeStageSlice.stage_slice_membership_action.
-          Print Assumptions VTape.NativeContextEmbedding.embedding_membership_action.
+          Print Assumptions VTape.NativeContextConversion.embedding_membership_action.
           Print Assumptions VTape.NativeMembership.formation_check.
           Print Assumptions VTape.NativeMembership.member_check.
           Print Assumptions VTape.NativeMembership.member_raw_check.
@@ -571,8 +535,8 @@ jobs:
           Print Assumptions VTape.NativeComprehension.assignment_forget_identity_lift.
           Print Assumptions VTape.NativeComprehension.native_sub_lift_cancel_direct.
           Print Assumptions VTape.NativeComprehension.assignment_section_after_projection.
-          Print Assumptions VTape.NativeAssignmentNaturality.assignment_forget_apply_natural.
-          Print Assumptions VTape.NativeAssignmentNaturality.assignment_extend_apply_beta.
+          Print Assumptions VTape.NativeComprehension.assignment_forget_apply_natural.
+          Print Assumptions VTape.NativeComprehension.assignment_extend_apply_beta.
           Print Assumptions VTape.NativeMembershipTransport.reindex_path_compose.
           Print Assumptions VTape.NativeMembershipTransport.reindex_path_typing.
           Print Assumptions VTape.NativeMembershipTransport.reindex_path_check.
@@ -621,51 +585,126 @@ jobs:
           Print Assumptions VTape.NativeGradeScopedAssignment.grade_assignment_principal.
           Print Assumptions VTape.NativeGradeScopedAssignment.grade_assignment_compose_image.
           Print Assumptions VTape.NativeGradeScopedAssignment.grade_assignment_compose_closed.
-          Print Assumptions VTape.NativeSealAssignment.unrestricted_typed_assignment_counterexample_typed.
-          Print Assumptions VTape.NativeSealAssignment.seal_cex_source_typing.
-          Print Assumptions VTape.NativeSealAssignment.seal_cex_edit_exact.
-          Print Assumptions VTape.NativeSealAssignment.seal_cex_image_not_typed.
-          Print Assumptions VTape.NativeSealAssignment.unrestricted_typed_assignment_fails_seal_transport.
-          Print Assumptions VTape.NativeSealAssignment.seal_cex_not_compatible.
-          Print Assumptions VTape.NativeSealAssignment.seal_compatible_typed.
-          Print Assumptions VTape.NativeSealAssignment.seal_compatible_project.
-          Print Assumptions VTape.NativeSealAssignment.seal_compatible_identity.
-          Print Assumptions VTape.NativeSealAssignment.seal_compatible_project_closed.
-          Print Assumptions VTape.NativeSealAssignment.seal_compatible_pointwise.
-          Print Assumptions VTape.NativeSealAssignment.seal_compatible_projection.
-          Print Assumptions VTape.NativeSealAssignment.seal_compatible_section.
-          Print Assumptions VTape.NativeSealAssignment.seal_compatible_restriction_inclusion.
-          Print Assumptions VTape.NativeSealAssignment.retained_stage_section_positive.
-          Print Assumptions VTape.NativeSealAssignment.reindex_step_seal_compatible.
-          Print Assumptions VTape.NativeSealAssignment.assignment_path_append.
-          Print Assumptions VTape.NativeSealAssignment.seal_compatible_path_compose.
-          Print Assumptions VTape.NativeSealAssignment.reindex_path_seal_compatible.
-          Print Assumptions VTape.NativeSealAssignment.seal_compatible_path_project.
+          Print Assumptions VTape.NativeTypedAssignment.unrestricted_typed_assignment_counterexample_typed.
+          Print Assumptions VTape.NativeTypedAssignment.seal_cex_source_typing.
+          Print Assumptions VTape.NativeTypedAssignment.seal_cex_edit_exact.
+          Print Assumptions VTape.NativeTypedAssignment.seal_cex_image_not_typed.
+          Print Assumptions VTape.NativeTypedAssignment.unrestricted_typed_assignment_fails_seal_transport.
+          Print Assumptions VTape.NativeTypedAssignment.seal_cex_not_compatible.
+          Print Assumptions VTape.NativeTypedAssignment.seal_compatible_typed.
+          Print Assumptions VTape.NativeTypedAssignment.seal_compatible_project.
+          Print Assumptions VTape.NativeTypedAssignment.seal_compatible_identity.
+          Print Assumptions VTape.NativeTypedAssignment.seal_compatible_project_closed.
+          Print Assumptions VTape.NativeTypedAssignment.seal_compatible_pointwise.
+          Print Assumptions VTape.NativeTypedAssignment.seal_compatible_projection.
+          Print Assumptions VTape.NativeTypedAssignment.seal_compatible_section.
+          Print Assumptions VTape.NativeTypedAssignment.seal_compatible_restriction_inclusion.
+          Print Assumptions VTape.NativeTypedAssignment.retained_stage_section_positive.
+          Print Assumptions VTape.NativeTypedAssignment.reindex_step_seal_compatible.
+          Print Assumptions VTape.NativeTypedAssignment.assignment_path_append.
+          Print Assumptions VTape.NativeTypedAssignment.seal_compatible_path_compose.
+          Print Assumptions VTape.NativeTypedAssignment.reindex_path_seal_compatible.
+          Print Assumptions VTape.NativeTypedAssignment.seal_compatible_path_project.
           Print Assumptions VTape.NativeTermWeakening.term_weak_transport_laws.
           Print Assumptions VTape.NativeTermWeakening.term_weakening_mutual.
-          Print Assumptions VTape.NativeStageWeakening.stage_weak_transport_laws.
-          Print Assumptions VTape.NativeStageWeakening.stage_weakening_mutual.
-          Print Assumptions VTape.NativeContextEmbedding.embedding_identity_transport_laws.
-          Print Assumptions VTape.NativeContextEmbedding.embedding_typing_mutual.
+          Print Assumptions VTape.NativeTermWeakening.stage_weak_transport_laws.
+          Print Assumptions VTape.NativeTermWeakening.stage_weakening_mutual.
+          Print Assumptions VTape.NativeContextConversion.embedding_identity_transport_laws.
+          Print Assumptions VTape.NativeContextConversion.embedding_typing_mutual.
           Print Assumptions VTape.NativeContextConversion.local_change_identity_transport_laws.
           Print Assumptions VTape.NativeContextConversion.local_change_typing_mutual.
           Print Assumptions VTape.NativeTermSubstitutionTyped.ts_transport_laws.
           Print Assumptions VTape.NativeTermSubstitutionTyped.typed_term_substitution_mutual.
           Print Assumptions VTape.NativeStageSubstitutionTyped.stage_substitution_transport_laws.
           Print Assumptions VTape.NativeStageSubstitutionTyped.stage_substitution_typing_mutual.
-          Print Assumptions VTape.NativeSealSupport.principal_mode_exact.
-          Print Assumptions VTape.NativeSealSupport.principal_context_depth.
-          Print Assumptions VTape.NativeSealSupport.principal_context_lookup.
-          Print Assumptions VTape.NativeSealSupport.seal_compatible_declared_support.
-          Print Assumptions VTape.NativeSealSupport.seal_compatible_implies_grade_scoped_on_covered_refs.
-          Print Assumptions VTape.NativeSealSupport.seal_compatible_scope_on_covered_refs.
-          Print Assumptions VTape.NativeAssignmentStageAction.assignment_stage_map_exact.
-          Print Assumptions VTape.NativeAssignmentStageAction.assignment_stage_decl_map_exact.
-          Print Assumptions VTape.NativeAssignmentStageAction.assignment_stage_valid_pullback.
-          Print Assumptions VTape.NativeAssignmentStageAction.typed_assignment_stage_action.
-          Print Assumptions VTape.NativeAssignmentStageAction.typed_assignment_stage_formation.
-          Print Assumptions VTape.NativeAssignmentStageAction.typed_assignment_stage_member.
+          Print Assumptions VTape.NativeTypedAssignment.principal_mode_exact.
+          Print Assumptions VTape.NativeTypedAssignment.principal_context_depth.
+          Print Assumptions VTape.NativeTypedAssignment.principal_context_lookup.
+          Print Assumptions VTape.NativeTypedAssignment.seal_compatible_declared_support.
+          Print Assumptions VTape.NativeTypedAssignment.seal_compatible_implies_grade_scoped_on_covered_refs.
+          Print Assumptions VTape.NativeTypedAssignment.seal_compatible_scope_on_covered_refs.
+          Print Assumptions VTape.NativeTypedAssignment.assignment_stage_map_exact.
+          Print Assumptions VTape.NativeTypedAssignment.assignment_stage_decl_map_exact.
+          Print Assumptions VTape.NativeTypedAssignment.assignment_stage_valid_pullback.
+          Print Assumptions VTape.NativeTypedAssignment.typed_assignment_stage_action.
+          Print Assumptions VTape.NativeTypedAssignment.typed_assignment_stage_formation.
+          Print Assumptions VTape.NativeTypedAssignment.typed_assignment_stage_member.
+          Print Assumptions VTape.NativeParallelDevelopment.native_parallel_sub_at_compat.
+          Print Assumptions VTape.NativeParallelDevelopment.native_parallel_sub_compat.
+          Print Assumptions VTape.NativeParallelDevelopment.native_structural_confluence.
+          Print Assumptions VTape.NativeParallelDevelopment.native_raw_confluence.
+          Print Assumptions VTape.NativeParallelDevelopment.native_step_peel.
+          Print Assumptions VTape.NativeParallelDevelopment.native_parallel_raw_total.
+          Print Assumptions VTape.NativeParallelDevelopment.native_develop_total.
+          Print Assumptions VTape.NativeParallelDevelopment.native_parallel_peel.
+          Print Assumptions VTape.NativeParallelDevelopment.native_parallel_triangle_from_substitution.
+          Print Assumptions VTape.NativeParallelDevelopment.native_parallel_diamond_from_substitution.
+          Print Assumptions VTape.NativeParallelDevelopment.native_confluence_scoped_from_substitution.
+          Print Assumptions VTape.NativeParallelDevelopment.native_raw_confluence_from_substitution.
+          Print Assumptions VTape.NativeParallelDevelopment.native_structural_confluence_from_substitution.
+          Print Assumptions VTape.NativeParallelDevelopment.native_lift_beta_square.
+          Print Assumptions VTape.NativeParallelDevelopment.native_parallel_lift.
+          Print Assumptions VTape.NativeParallelDevelopment.native_parallel_sub_from_beta.
+          Print Assumptions VTape.NativeParallelDevelopment.native_single_sub_beta_from_square.
+          Print Assumptions VTape.NativeParallelDevelopment.native_substitution_beta_square.
+          Print Assumptions VTape.NativeParallelDevelopment.native_parallel_sub.
+          Print Assumptions VTape.NativeParallelDevelopment.native_single_sub_beta.
+          Print Assumptions VTape.NativeRawAssignmentFusion.local_assignment_fusion.
+          Print Assumptions VTape.NativeRawAssignmentFusion.native_raw_substitution_beta.
+          Print Assumptions VTape.NativeRawAssignmentFusion.native_raw_substitution_beta_tm.
+          Print Assumptions VTape.NativeRawAssignmentFusion.native_raw_single_substitution_beta.
+          Print Assumptions VTape.NativeParallelDevelopment.native_lift_sub_before_checked.
+          Print Assumptions VTape.NativeParallelDevelopment.native_peel_sub_at.
+          Print Assumptions VTape.NativeAssignmentFusion.grade_assignment_fusion.
+          Print Assumptions VTape.NativeAssignmentFusion.fusion_shift_natural.
+          Print Assumptions VTape.NativeAssignmentFusion.grade_assignment_lift_exchange.
+          Print Assumptions VTape.NativeAssignmentFusion.grade_assignment_sub_exchange.
+          Print Assumptions VTape.NativeAssignmentFusion.cutoff_assignment_exact.
+          Print Assumptions VTape.NativeAssignmentFusion.grade_cutoff_assignment.
+          Print Assumptions VTape.NativeAssignmentFusion.cutoff_section_cancel_image.
+          Print Assumptions VTape.NativeAssignmentFusion.cutoff_beta_composed_images.
+          Print Assumptions VTape.NativeTypedAssignment.typed_free_support.
+          Print Assumptions VTape.NativeTypedAssignment.complete_assignment_typed.
+          Print Assumptions VTape.NativeTypedAssignment.complete_assignment_grade_scoped.
+          Print Assumptions VTape.NativeTypedAssignment.seal_compatible_scope_typed.
+          Print Assumptions VTape.NativeAssignmentBinder.member_lift_target.
+          Print Assumptions VTape.NativeAssignmentBinder.assignment_lift_target_formed.
+          Print Assumptions VTape.NativeAssignmentBinder.seal_compatible_under.
+          Print Assumptions VTape.NativeAssignmentBinder.assignment_stage_check_law.
+          Print Assumptions VTape.NativeAssignmentBinder.assignment_head_law.
+          Print Assumptions VTape.NativeAssignmentBinder.assignment_push_law.
+          Print Assumptions VTape.NativeAssignmentBinder.assignment_app_law.
+          Print Assumptions VTape.NativeAssignmentBinder.assignment_seal_law.
+          Print Assumptions VTape.NativeAssignmentBinder.assignment_binder_law.
+          Print Assumptions VTape.NativeAssignmentBinder.grade_scoped_under.
+          Print Assumptions VTape.NativeAssignmentBinder.assignment_binder_law_unconditional.
+          Print Assumptions VTape.NativeAssignmentBinder.assignment_pi_type_law.
+          Print Assumptions VTape.NativeAssignmentBinder.assignment_pi_rank_law.
+          Print Assumptions VTape.NativeDirectSubjectReduction.native_typed_substitution_proven.
+          Print Assumptions VTape.NativeCanonicityFull.native_typed_canonical_reduct.
+          Print Assumptions VTape.SurfaceStrongFundamental.elaborate_beta1.
+          Print Assumptions VTape.SurfaceStrongFundamental.elaborate_beta_steps.
+          Print Assumptions VTape.SurfaceStrongFundamental.elaborate_sn_reflect.
+          Print Assumptions VTape.SurfaceCanonicityFull.elaborate_native_type_head.
+          Print Assumptions VTape.SurfaceCanonicityFull.elaborate_native_lambda_head.
+          Print Assumptions VTape.NativeFormationDecision.formation_contract_normal.
+          Print Assumptions VTape.NativeFormationDecision.formation_encoding_exact.
+          Print Assumptions VTape.NativeFormationDecision.checking_encoding_exact.
+          Print Assumptions VTape.NativeFormationDecision.formation_checker_literal_computes.
+          Print Assumptions VTape.NativeFormationDecision.formation_checker_product_computes.
+          Print Assumptions VTape.NativeParallelDevelopment.native_cell_side_scoped.
+          Print Assumptions VTape.NativeParallelDevelopment.native_step_source_some_scope.
+          Print Assumptions VTape.NativeParallelDevelopment.native_sub_at_prepend_inv.
+          Print Assumptions VTape.NativeParallelDevelopment.native_sub_at_prepend_intro.
+          Print Assumptions VTape.NativeParallelDevelopment.native_sub_term_first.
+          Print Assumptions VTape.NativeParallelDevelopment.native_sub_at_other_depth_generic.
+          Print Assumptions VTape.NativeParallelDevelopment.native_sub_prepend_single.
+          Print Assumptions VTape.NativeParallelDevelopment.native_sub_prepend_single_inv.
+          Print Assumptions VTape.NativeParallelDevelopment.native_lift_before_shift.
+          Print Assumptions VTape.NativeAssignmentBinder.assignment_transport_laws.
+          Print Assumptions VTape.NativeAssignmentBinder.seal_assignment_typing_conditional.
+          Print Assumptions VTape.NativeAssignmentBinder.seal_assignment_check_conditional.
           EOF
               rocq c -Q theories VTape ClosureCheck.v 2>&1 | tee closure.log
-              test "$(grep -Fxc "Closed under the global context" closure.log)" -eq 572
+              test "$(grep -Fxc "Closed under the global context" closure.log)" -eq 608
             '

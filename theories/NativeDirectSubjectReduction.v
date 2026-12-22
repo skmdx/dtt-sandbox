@@ -2,10 +2,7 @@
     are type validity, dependent typed substitution, and local context
     conversion. All beta/peel, annotation, argument and seal cases are handled. *)
 From Stdlib Require Import List Arith Lia Bool.
-From VTape Require Import AlgebraicKernel NativeStrictReduction NativeStrongNormalization
- NativeCanonicity NativeCanonicityShapes NativeCanonicityScope NativeCanonicityProgress NativePiInversion
- NativeTypingScopeTransfer NativeStageValuation NativeTypeValidity NativeCumulativity NativeContextConversion
- NativeContextEmbedding NativeCoherence NativeInstantiationAlgebra NativeOpenSubCongruence Canonicity.
+From VTape Require Import AlgebraicKernel NativeStrictReduction NativeStrongNormalization NativeCanonicity NativeCanonicityShapes NativePiInversion NativeTypingScope NativeStageValuation NativeTypeValidity NativeCumulativity NativeContextConversion NativeCoherence NativeLocalInstantiation NativeOpenSubCongruence Canonicity.
 Import ListNotations Algebraic.
 Local Infix "|>>" := prepend (at level 60,right associativity).
 
@@ -267,7 +264,7 @@ Proof.
  apply IHHS. eapply native_parallel_subject_reduction; eauto.
 Qed.
 
-From VTape Require Import NativeLookupValidity NativeStageWeakening NativeStageInstantiation.
+From VTape Require Import NativeLookupValidity NativeTermWeakening NativeLocalInstantiation.
 Lemma native_substitution_type_validity (subst_typing : NativeTypedSubstitution) : NativeTypeSubstValidity.
 Proof.
  intros C d P B s B' HP HB Hsub. destruct d as [D|A].
@@ -308,3 +305,15 @@ Proof.
  - exact native_context_conversion_proven.
 Qed.
 
+
+(** The actual typed substitutions on both axes discharge the abstract
+    substitution interface before any normalization/canonicity theorem. *)
+From VTape Require Import NativeTermSubstitutionTyped NativeStageSubstitutionTyped.
+Theorem native_typed_substitution_proven : NativeTypedSubstitution.
+Proof.
+ intros C d P M T U V HA HT EU EV; destruct d as [D|A].
+ - inversion HA as [C' d q HW Hcheck|]; subst.
+   cbn [StageCheck] in Hcheck. destruct Hcheck as [s [-> Hin]].
+   exact (native_typed_stage_substitution C D s M T U V HW Hin HT EU EV).
+ - inversion HA; subst. eapply native_typed_term_substitution_unconditional; eauto.
+Qed.

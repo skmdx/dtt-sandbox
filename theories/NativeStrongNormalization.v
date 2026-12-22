@@ -333,7 +333,7 @@ Qed.
 
 (** Open candidates admit inert free term neutrals, but no free stage
     variables and no uninstantiated local indices. *)
-From VTape Require Import Canonicity NativeCanonicityScope.
+From VTape Require Import Canonicity NativeCanonicityShapes.
 
 Definition open_depth := depth4 0 0 1 0.
 Definition OpenTerm t := scoped Term open_depth t = true.
@@ -575,20 +575,17 @@ Qed.
 
 (** Open semantic substitutions preserve the same raw conversion and scope
     laws as the closed semantics, allowing inert term neutrals. *)
-From VTape Require Import NativeCanonicityProgress NativeTypingScopeTransfer Internal.ReductionTransport Internal.OperationTransport
-  Internal.TapeEncoding Internal.EncodingEquivalence NativeLocalInstantiation NativeReducibility.
-From VTape Require Internal.TapeScope Internal.TapeConfluence Internal.ReductionBridge.
-Import Encoding.
+From VTape Require Import NativeCanonicity NativeTypingScope NativeParallelDevelopment NativeLocalInstantiation NativeReducibility.
 
 Lemma open_stage_literal p : OpenArg Stage p -> exists i, p=stage (literal_stage i).
 Proof.
   destruct p as [cs [[|] [[tier|[x|i]] off]|v]]; destruct cs; try discriminate.
   intros _. exists (Ord tier off); reflexivity.
 Qed.
-Lemma open_stage_legacy p : OpenArg Stage p -> O.H_scoped 1 1 0 0 0 (erase p)=0.
+Lemma open_arg_port a p : OpenArg a p -> ScopedPort a p.
 Proof.
-  intro H; destruct (open_stage_literal p H) as [i ->].
-  apply (proj1 (native_scoped_equiv _ Stage (depth4 1 0 0 0))); reflexivity.
+  intro HP. exists 0,0; eapply scoped_mono_native; [|exact HP].
+  intros [[]|[]]; cbn [open_depth depth4]; lia.
 Qed.
 Lemma open_term_raw p : OpenArg Term p -> raw_wf p.
 Proof. intro H. eapply scoped_to_raw; [|exact H]. intros []; simpl; lia. Qed.
@@ -608,7 +605,7 @@ Proof.
     intros [[]|[]]; vm_compute; lia.
 Qed.
 
-From VTape Require Import NativeScopeOperations.
+From VTape Require Import NativeTypingScope.
 Lemma open_sub_preserves_raw a p M N :
   OpenArg a p -> raw_wf M -> sub a p 0 M = Some N -> raw_wf N.
 Proof.
@@ -622,15 +619,8 @@ Lemma open_sub_step a p M N U V :
   sub a p 0 M = Some U -> sub a p 0 N = Some V -> Step U V.
 Proof.
   intros HP HS HU HV.
-  assert (Hpp : Step p p) by (apply (scoped_reflexive_native p a open_depth); [intros []; simpl; lia|exact HP]).
-  apply native_step_equiv in HS,Hpp. apply native_step_equiv.
-  rewrite sub_reference in HU,HV.
-  apply ReductionBridge.sub_erase in HU as [_ HU].
-  apply ReductionBridge.sub_erase in HV as [_ HV].
-  rewrite HU,HV. destruct a; cbn [axis_num].
-  - eapply TapeConfluence.pstep_sub_2; [exact (open_stage_legacy p HP)|exact Hpp|exact HS].
-  - pose proof (open_term_raw p HP) as Hr.
-    apply ReductionBridge.raw_wf_equiv in Hr. eapply TapeConfluence.pstep_sub_4; eauto.
+  eapply (native_parallel_sub_compat a p p M N U V 0); [exact (open_arg_port a p HP)| |exact HS|exact HU|exact HV].
+  apply (scoped_reflexive_native p a open_depth); [intros []; simpl; lia|exact HP].
 Qed.
 
 Lemma open_sub_steps a p M N :

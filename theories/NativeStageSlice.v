@@ -1,7 +1,6 @@
 (** Semantic stage substitution under an arbitrary local-stage cutoff. *)
 From Stdlib Require Import List Arith Lia Bool.
-From VTape Require Import AlgebraicKernel NativeStageMembershipAction NativeStageInstantiation NativeStageBounds
- NativeStageValuation NativeStageDecision.
+From VTape Require Import AlgebraicKernel NativeStageValuation NativeLocalInstantiation NativeStageDecision.
 Import ListNotations Algebraic.
 
 Definition inst_stage_at (p : StageExpr) (k : nat) (s : StageExpr) : StageExpr :=

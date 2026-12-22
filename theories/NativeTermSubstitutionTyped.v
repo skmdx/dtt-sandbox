@@ -1,11 +1,9 @@
 (** Typed removal of a local term declaration by capture-avoiding substitution. *)
 From Stdlib Require Import List Arith Bool Lia.
-From VTape Require Import AlgebraicKernel NativeTermWeakening NativeStageWeakening NativeContextProjection
-  NativeTypingScope NativeTypingScopeTransfer NativeStageValuation NativeCanonicityScope
-  NativeCanonicityShapes NativeCanonicityProgress NativeClosureCongruence NativeInstantiationAlgebra
-  NativeOpenClosure NativeTypingTransport Internal.ReductionTransport Internal.OperationTransport Internal.TapeEncoding Internal.EncodingEquivalence Canonicity.
-From VTape Require Internal.TapeScope Internal.TapeConfluence Internal.ReductionBridge.
-Import ListNotations Algebraic Encoding.
+From VTape Require Import AlgebraicKernel NativeTermWeakening NativeStageValuation NativeTypingScope NativeCanonicityShapes NativeCanonicity NativeLocalInstantiation NativeOpenClosure NativeTypingTransport Canonicity.
+From VTape Require Import NativeComprehension NativeParallelDevelopment.
+From VTape Require Import NativeRawAssignmentFusion.
+Import ListNotations Algebraic.
 Local Infix "|>>" := prepend (at level 60, right associativity).
 
 Definition tsub p d2 d4 := sub_at Term p d2 d4.
@@ -68,41 +66,40 @@ Proof. reflexivity. Qed.
 Lemma tsub_cancel_lift p M d2 d4 : structuralb M=true ->
   tsub p d2 d4 (lift Term 1 d4 M)=Some M.
 Proof.
-  intro HM; unfold tsub; rewrite sub_at_reference.
-  apply ReductionBridge.sub_at_erase; split; [exact HM|].
-  rewrite native_lift_erase; symmetry. apply TapeScope.sub_at_lift_cancel_4.
-  now apply structural_equiv.
+  intro HM; unfold tsub,sub_at,sub_at_raw.
+  change (checked (edit (advance_sub Term) (sub_leaf Term p) (d2,d4)
+    (lift Term 1 (selected_depth Term (d2,d4)) M))=Some M).
+  rewrite native_sub_edit_lift_cancel; unfold checked,bind_opt; now rewrite HM.
 Qed.
 Lemma tsub_lift_term p M U d2 d4 : structuralb M=true ->
   tsub p d2 d4 M=Some U ->
   tsub p d2 (S d4) (lift Term 1 0 M)=Some(lift Term 1 0 U).
 Proof.
-  intros HM E; unfold tsub in *; rewrite sub_at_reference in E |- *.
-  apply ReductionBridge.sub_at_erase in E as [Hw E].
-  apply ReductionBridge.sub_at_erase; split; [now apply lift_structural_native|].
-  rewrite !native_lift_erase,E.
-  replace (S d4) with (d4+1) by lia.
-  apply TapeScope.lift_sub_at_4_le; [now apply structural_equiv|lia].
+  intros HM E.
+  pose proof (native_lift_sub_before_checked Term Term p M U 1 0 d2 d4 I
+    (Nat.le_0_l _) E) as H.
+  unfold sub_at_pair,raised_local in H; cbn [fst snd axis_eqb] in H.
+  rewrite Nat.add_0_r in H; replace (d4+1) with (S d4) in H by lia.
+  exact H.
 Qed.
 Lemma tsub_lift_stage p M U d2 d4 : structuralb M=true ->
   tsub p d2 d4 M=Some U ->
   tsub p (S d2) d4 (lift Stage 1 0 M)=Some(lift Stage 1 0 U).
 Proof.
-  intros HM E; unfold tsub in *; rewrite sub_at_reference in E |- *.
-  apply ReductionBridge.sub_at_erase in E as [Hw E].
-  apply ReductionBridge.sub_at_erase; split; [now apply lift_structural_native|].
-  rewrite !native_lift_erase,E.
-  replace (S d2) with (d2+1) by lia.
-  apply TapeScope.lift_2_sub_at_4_le; [now apply structural_equiv|lia].
+  intros HM E.
+  pose proof (native_lift_sub_before_checked Stage Term p M U 1 0 d2 d4 I
+    (Nat.le_0_l _) E) as H.
+  unfold sub_at_pair,raised_local in H; cbn [fst snd axis_eqb] in H.
+  rewrite Nat.add_0_r in H; replace (d2+1) with (S d2) in H by lia.
+  exact H.
 Qed.
 Lemma tsub_absent_term p d2 d4 M a fs m ft n :
   scoped a (depth4 fs m ft n) M=true -> n<=d4 ->
   tsub p d2 d4 M=Some M.
 Proof.
-  intros H Hn; unfold tsub; rewrite sub_at_reference.
-  apply ReductionBridge.sub_at_erase; split; [eapply scoped_structural; exact H|].
-  symmetry. exact (TapeScope.sub_at_4_scoped_id (erase p) (erase M) (sort_num a) fs m ft n d2 d4
-    (proj1 (native_scoped_equiv _ _ _) H) Hn).
+  intros H Hn; unfold tsub,sub_at,sub_at_raw.
+  rewrite (native_sub_edit_scope_identity M Term a p (d2,d4) (depth4 fs m ft n) H Hn).
+  unfold checked,bind_opt. now rewrite (scoped_structural _ _ _ H).
 Qed.
 
 Lemma wfctx_ctx_scope C : WfCtx C -> ContextScope C.
@@ -288,40 +285,26 @@ Lemma tsub_beta_square p d2 d4 a P B B' P' M U :
   tsub p (d2+bit(axis_eqb a Stage)) (d4+bit(axis_eqb a Term)) B=Some M ->
   tsub p d2 d4 B'=Some U -> sub a P' 0 M=Some U.
 Proof.
-  intros HP Harg HB HS EP EM EU. unfold tsub in *.
-  rewrite sub_reference in HS |- *. apply ReductionBridge.sub_erase in HS as [_ HS].
-  rewrite sub_at_reference in EP,EM,EU.
-  apply ReductionBridge.sub_at_erase in EP as [_ EP], EM as [_ EM], EU as [HU EU].
-  apply ReductionBridge.sub_erase; split; [exact HU|].
-  rewrite EU,HS,EP,EM.
-  pose proof (raw_wf_structural _ HP) as Hpw.
-  apply structural_equiv in Hpw,HB. destruct a; cbn [ReductionBridge.axis_num axis_num bit axis_eqb].
-  - destruct (stage_image_legacy P Harg) as [m Hs].
-    rewrite Nat.add_0_r. replace (d2+1) with (S d2) by lia.
-    exact (TapeScope.sub_at_sub_zero_4_2 _ _ 1 m _ d2 d4 Hpw Hs HB).
-  - assert (Hq : TapeScope.wf_struct (erase P)) by (apply structural_equiv; exact Harg).
-    rewrite Nat.add_0_r. replace (d4+1) with (S d4) by lia.
-    exact (TapeScope.sub_at_sub_zero_4_4 _ _ _ d2 d4 Hpw Hq HB).
+  intros HP Harg HB HS EP EM EU.
+  pose proof (native_raw_substitution_beta_tm Term a p P B d2 d4 (raw_wf_structural _ HP) Harg HB) as H.
+  unfold tsub in EP,EM,EU.
+  rewrite HS,EP in H; cbn [bind_opt] in H.
+  rewrite EU,EM in H; cbn [bind_opt] in H.
+  symmetry; exact H.
 Qed.
 
 Lemma tsub_raw_preserve p d2 d4 M U : raw_wf p -> raw_wf M ->
   tsub p d2 d4 M=Some U -> raw_wf U.
 Proof.
-  intros HP HM E. unfold tsub in E. rewrite sub_at_reference in E.
-  apply ReductionBridge.sub_at_erase in E as [_ E].
-  apply ReductionBridge.raw_wf_equiv in HP,HM; apply ReductionBridge.raw_wf_equiv.
-  rewrite E; now apply TapeScope.wf_raw_sub_at_4.
+  intros HP HM E.
+  exact (port_sub_at_preserve Term Term p M d2 d4 U HP HM E).
 Qed.
 Lemma tsub_step_preserve p d2 d4 M N U V : raw_wf p -> Step M N ->
   tsub p d2 d4 M=Some U -> tsub p d2 d4 N=Some V -> Step U V.
 Proof.
   intros HP HS EU EV.
-  pose proof (raw_wf_reflexive_native _ HP) as Hp.
-  apply native_step_equiv in Hp,HS; apply native_step_equiv.
-  apply ReductionBridge.raw_wf_equiv in HP.
-  unfold tsub in EU,EV; rewrite sub_at_reference in EU,EV.
-  apply ReductionBridge.sub_at_erase in EU as [_ EU],EV as [_ EV].
-  rewrite EU,EV. eapply TapeConfluence.pstep_sub_at_4; eauto.
+  exact (native_parallel_sub_at_compat Term p p M N U V d2 d4 HP
+    (raw_wf_reflexive_native _ HP) HS EU EV).
 Qed.
 Lemma tsub_steps_preserve p d2 d4 M N : raw_wf p -> raw_wf M -> Steps M N ->
   forall U V, tsub p d2 d4 M=Some U -> tsub p d2 d4 N=Some V -> Steps U V.

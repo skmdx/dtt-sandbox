@@ -1,6 +1,6 @@
 (** * Concrete head evaluation regressions, independent of the reference. *)
 From Stdlib Require Import List Arith Lia.
-From VTape Require Import AlgebraicKernel AlgebraicRegression NativeCanonicityProgress SurfaceElaboration SurfaceRegression.
+From VTape Require Import AlgebraicKernel AlgebraicRegression NativeCanonicity SurfaceElaboration SurfaceRegression.
 Import ListNotations Algebraic.
 Local Infix "|>>" := Algebraic.prepend (at level 60, right associativity).
 

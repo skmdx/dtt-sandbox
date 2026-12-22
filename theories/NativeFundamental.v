@@ -1,8 +1,5 @@
 From Stdlib Require Import List Arith Bool Lia.
-From VTape Require Import AlgebraicKernel NativeReducibility NativeReducibilityTower
-  NativeReducibilityTransfer NativeCoherence NativeSemanticElimination NativeLocalInstantiation
-  NativeSemanticEnvDef NativeStageInstantiation NativeTypingScope NativeTypingScopeTransfer
-  NativeCanonicityShapes NativePiInversion.
+From VTape Require Import AlgebraicKernel NativeReducibility NativeCoherence NativeLocalInstantiation NativeSemanticEnvDef NativeTypingScope NativeCanonicityShapes NativePiInversion.
 Import ListNotations Algebraic.
 Local Infix "|>>" := Algebraic.prepend (at level 60, right associativity).
 

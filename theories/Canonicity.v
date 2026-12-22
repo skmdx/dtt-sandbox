@@ -2,20 +2,16 @@
     The shape lemmas themselves do not import the reference calculus. *)
 From Stdlib Require Import List.
 From VTape Require Import AlgebraicKernel SurfaceDTT NativeCanonicity NativeCanonicityShapes NativeUniverseCanonicity NativePiInversion SurfaceCanonicity.
-From VTape Require Internal.ReductionTransport NativeTypingScopeTransfer NativeCanonicityProgress.
-From VTape Require Import NativeReductionScope.
+From VTape Require NativeTypingScope NativeCanonicity.
+From VTape Require Import NativeParallelDevelopment.
+From VTape Require Import NativeTypingScope.
 Import ListNotations Algebraic.
 Local Infix "|>>" := Algebraic.prepend (at level 60, right associativity).
 Module S := SurfaceDTT.Surface.
 Module K := AlgebraicKernel.
 
 Lemma raw_confluence : RawConfluence.
-Proof.
-  intros t u v Ht Hu Hv.
-  destruct (ReductionTransport.native_confluence t u v Hu Hv
-    (raw_wf_structural t Ht)) as [w [Huw [Hvw _]]].
-  exists w; auto.
-Qed.
+Proof. exact native_raw_confluence. Qed.
 
 Theorem native_closed_head_forms sf tf M T :
   K.HasType (K.emp_ctx sf tf) M T -> HeadNormal M -> NativeCanonicalHead M T.
@@ -33,21 +29,21 @@ Proof. exact (closed_head_function raw_confluence sf tf M d B). Qed.
 
 Theorem surface_closed_normal_forms M T :
   S.HasType [] M T -> Normal M -> Canonical M.
-Proof. intros HT HN. exact (closed_normal_intro ReductionTransport.native_confluence [] M T HT eq_refl HN). Qed.
+Proof. intros HT HN. exact (closed_normal_intro native_structural_confluence [] M T HT eq_refl HN). Qed.
 
 Theorem surface_closed_universe_forms M i :
   S.HasType [] M (S.TypeAt i) -> Normal M ->
   (exists k, M = S.TypeAt k) \/ (exists A B, M = S.Pi A B).
-Proof. exact (closed_normal_universe ReductionTransport.native_confluence M i). Qed.
+Proof. exact (closed_normal_universe native_structural_confluence M i). Qed.
 
 Theorem surface_closed_function_forms M A B :
   S.HasType [] M (S.Pi A B) -> Normal M ->
   exists D P, M = S.Lam D P.
-Proof. exact (closed_normal_function ReductionTransport.native_confluence M A B). Qed.
+Proof. exact (closed_normal_function native_structural_confluence M A B). Qed.
 
 Theorem surface_closed_head_progress M T :
   S.HasType [] M T -> Canonical M \/ exists N, HeadStep M N /\ S.Parallel 0 M N.
-Proof. exact (closed_typed_head_progress ReductionTransport.native_confluence M T). Qed.
+Proof. exact (closed_typed_head_progress native_structural_confluence M T). Qed.
 
 Theorem native_closed_universe_rank sf tf s t :
   K.HasType (K.emp_ctx sf tf) (univ s) (univ t) ->
@@ -58,8 +54,8 @@ Theorem native_closed_no_type_in_type sf tf s :
   ~ K.HasType (K.emp_ctx sf tf) (univ s) (univ s).
 Proof. exact (closed_no_type_in_type raw_confluence sf tf s). Qed.
 
-Module H := NativeCanonicityProgress.
-Module TS := NativeTypingScopeTransfer.
+Module H := NativeCanonicity.
+Module TS := NativeTypingScope.
 
 Lemma native_step_preserves_scoped M N a x :
   K.Step M N -> K.scoped a x M = true -> K.scoped a x N = true.

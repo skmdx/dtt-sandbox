@@ -3,8 +3,7 @@
     deliberately stronger than typed lookup: raw free scoping records
     availability but does not itself prove that a key is declared. *)
 From Stdlib Require Import List Arith Bool Lia.
-From VTape Require Import AlgebraicKernel NativeBoundary NativeComprehension
-  NativeMembership NativeCanonicityScope NativeCanonicityShapes NativeScopeOperations NativeScopePath.
+From VTape Require Import AlgebraicKernel NativeBoundary NativeComprehension NativeMembership NativeCanonicityShapes NativeTypingScope.
 Import ListNotations Algebraic.
 Local Infix "|>>" := prepend (at level 60,right associativity).
 

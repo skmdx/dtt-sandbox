@@ -1,10 +1,7 @@
 (** Strong semantic introduction/elimination rules, building on the
     stratified scoped candidate model. *)
 From Stdlib Require Import List Arith Lia Bool.
-From VTape Require Import AlgebraicKernel NativeCanonicityScope NativeCanonicityShapes
-  NativePiInversion NativeCanonicityProgress NativeReducibility NativeCoherence NativeUniverseCanonicity
-  NativeStrongNormalization NativeStrictReduction NativeContractEnumeration
-  NativeSNSubstitution NativeSNArgCoherence NativeSNInterpretation Canonicity.
+From VTape Require Import AlgebraicKernel NativeCanonicityShapes NativePiInversion NativeCanonicity NativeReducibility NativeCoherence NativeUniverseCanonicity NativeStrongNormalization NativeStrictReduction NativeSNSubstitution NativeSNInterpretation Canonicity.
 Import ListNotations Algebraic.
 Local Infix "|>>" := prepend (at level 60, right associativity).
 

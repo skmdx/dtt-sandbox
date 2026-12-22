@@ -1,8 +1,6 @@
 (** Conversion is constructively decidable for strongly normalizing well-scoped terms. *)
 From Stdlib Require Import List Arith Bool ZArith.
-From VTape Require Import AlgebraicKernel NativeSNFull NativeSNRules NativeSNInterpretation
-  NativeStrictReduction NativeContractEnumeration NativeTypingScopeTransfer
-  NativeCanonicityScope NativeSemanticElimination Canonicity.
+From VTape Require Import AlgebraicKernel NativeSNFull NativeSNRules NativeSNInterpretation NativeStrictReduction NativeTypingScope NativeCanonicityShapes NativeCoherence Canonicity.
 Import ListNotations Algebraic.
 Local Infix "|>>" := Algebraic.prepend (at level 60, right associativity).
 

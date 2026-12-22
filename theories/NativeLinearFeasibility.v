@@ -1,7 +1,7 @@
 (** Finite-state and binary residual foundations for linear integer
     parameter feasibility. *)
 From Stdlib Require Import List Arith ZArith Bool Lia.
-From VTape Require Import NativeSymbolicDifferenceLogic.
+From VTape Require Import NativeDifferenceLogic.
 Import ListNotations.
 Open Scope Z_scope.
 
