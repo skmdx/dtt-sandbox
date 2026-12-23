@@ -415,13 +415,14 @@ sndP = Proj SndS
 next :: Axis -> Term -> Term
 next ax t = S t (Shift ax)
 
-v1, v2, v3, v4, v5, v6 :: Term
+v1, v2, v3, v4, v5, v6, v7 :: Term
 v1 = Atom Var
 v2 = next Var v1
 v3 = next Var v2
 v4 = next Var v3
 v5 = next Var v4
 v6 = next Var v5
+v7 = next Var v6
 
 lvl, l0, l1, l2, l3 :: Term
 lvl = Atom Univ
@@ -463,19 +464,19 @@ extractPointType, extractPoint :: Term
 extractPointType = piT pointedType (fstP (sndP v1))
 extractPoint     = L   pointedType (sndP (sndP v1))
 
--- 宇宙多相・依存カリー化 / アンカリー化同型:
--- curryPoly : Π(ℓ : Lvl). Π(A : U ℓ). Π(B : A -> U ℓ). Π(C : (Σ(x:A). B x) -> U ℓ).
---             (Π(p : Σ(x:A). B x). C p) -> Π(x : A). Π(y : B x). C ⟨x, y⟩
+-- 宇宙多相・依存カリー化 / アンカリー化:
+-- curryPoly : Π(ℓ : Lvl). Π(A : U ℓ). Π(B : A -> U ℓ). Π(C : (Σ(z:A). B z) -> U ℓ).
+--             Π(f : Π(p : Σ(z:A). B z). C p). Π(x : A). Π(y : B x). C ⟨x, y⟩_{z. B z}
 curryPolyType, curryPoly :: Term
 curryPolyType =
-  piT lvl                                               -- ℓ : Lvl
-    (piT (U v1)                                         -- A : U ℓ
-      (piT (arr v1 (U v2))                              -- B : A -> U ℓ
-        (piT (arr (sigmaT v2 (A v2 v1)) (U v3))         -- C : (Σ(x:A). B x) -> U ℓ
-          (arr (piT (sigmaT v3 (A v3 v1)) (A v2 v1))    -- f : Π(p : Σ(x:A). B x). C p
-               (piT v4                                  -- x : A
-                 (piT (A v4 v1)                         -- y : B x
-                   (A v3 (Pair (A v5 v1) v2 v1))))))))  -- C ⟨x, y⟩_{z. B z}
+  piT lvl                                               -- [1] ℓ : Lvl
+    (piT (U v1)                                         -- [2] A : U ℓ
+      (piT (arr v1 (U v2))                              -- [3] B : A -> U ℓ
+        (piT (arr (sigmaT v2 (A v2 v1)) (U v3))         -- [4] C : (Σ(z:A). B z) -> U ℓ
+          (piT (piT (sigmaT v3 (A v3 v1)) (A v2 v1))    -- [5] f : Π(p : Σ(z:A). B z). C p
+            (piT v4                                     -- [6] x : A
+              (piT (A v4 v1)                            -- [7] y : B x
+                (A v4 (Pair (A v6 v1) v2 v1))))))))     -- [8] C ⟨x, y⟩_{z. B z}
 
 curryPoly =
   L lvl
@@ -485,17 +486,17 @@ curryPoly =
           (L (piT (sigmaT v3 (A v3 v1)) (A v2 v1))
             (L v4
               (L (A v4 v1)
-                (A v3 (Pair (A v5 v1) v2 v1))))))))
+                (A v3 (Pair (A v6 v1) v2 v1))))))))
 
 uncurryPolyType, uncurryPoly :: Term
 uncurryPolyType =
-  piT lvl                                               -- ℓ : Lvl
-    (piT (U v1)                                         -- A : U ℓ
-      (piT (arr v1 (U v2))                              -- B : A -> U ℓ
-        (piT (arr (sigmaT v2 (A v2 v1)) (U v3))         -- C : (Σ(x:A). B x) -> U ℓ
-          (arr (piT v3 (piT (A v3 v1) (A v3 (Pair (A v5 v1) v2 v1))))
-               (piT (sigmaT v4 (A v4 v1))               -- p : Σ(x:A). B x
-                 (A v3 (Pair (A v5 v1) (fstP v1) (sndP v1)))))))) -- C ⟨π₁ p, π₂ p⟩
+  piT lvl                                               -- [1] ℓ : Lvl
+    (piT (U v1)                                         -- [2] A : U ℓ
+      (piT (arr v1 (U v2))                              -- [3] B : A -> U ℓ
+        (piT (arr (sigmaT v2 (A v2 v1)) (U v3))         -- [4] C : (Σ(z:A). B z) -> U ℓ
+          (piT (piT v3 (piT (A v3 v1) (A v3 (Pair (A v5 v1) v2 v1)))) -- [5] g
+            (piT (sigmaT v4 (A v4 v1))                  -- [6] p : Σ(z:A). B z
+              (A v3 (Pair (A v5 v1) (fstP v1) (sndP v1)))))))) -- [7] C ⟨π₁ p, π₂ p⟩_{z. B z}
 
 uncurryPoly =
   L lvl
@@ -513,25 +514,21 @@ uncurryPoly =
 -- 1. レベル存在型 AnyType / Pointed と射影計算宇宙 U (π₁ p) のテスト
 existentialUniverseTest :: Either String Bool
 existentialUniverseTest = do
-  -- AnyType = Σ(ℓ : Lvl). U ℓ と Pointed = Σ(ℓ : Lvl). Σ(A : U ℓ). A は U_ω に属する
   check Empty anyType          omega0
   check Empty pointedType      omega0
   check Empty extractPointType omega0
   check Empty extractPoint     extractPointType
 
   -- 文脈: Nat : U 0, zero : Nat
-  let ctx      = Extend (Extend Empty type0) v1
-      -- Nat=v2, zero=v1
-      -- レベル0の点付き型バンドル p0 = ⟨0, ⟨Nat, zero⟩⟩ : Pointed
-      inner0   = Pair v1 v2 v1
-      p0       = Pair (sigmaT (U v1) v1) l0 inner0
-      -- レベル2の点付き型バンドル p2 = ⟨2, ⟨U 1, U 0⟩⟩ : Pointed
-      inner2   = Pair v1 type1 type0
-      p2       = Pair (sigmaT (U v1) v1) l2 inner2
-  check ctx p0 pointedType
+  let ctx    = Extend (Extend Empty type0) v1
+      inner0 = Pair v1 v2 v1
+      p0     = Pair (sigmaT (U v1) v1) l0 inner0
+      inner2 = Pair v1 type1 type0
+      p2     = Pair (sigmaT (U v1) v1) l2 inner2
+  check ctx   p0 pointedType
   check Empty p2 pointedType
 
-  -- 同じ extractPoint を異なる宇宙レベルのバンドル p0, p2 の両方に適用できる！
+  -- 同じ extractPoint を異なる宇宙レベルのバンドル p0, p2 の両方に適用できる
   let extracted0 = A extractPoint p0
       extracted2 = A extractPoint p2
   check ctx   extracted0 v2       -- zero : Nat
@@ -540,7 +537,6 @@ existentialUniverseTest = do
   -- 抽象変数 p : Pointed の下で U (π₁ p) 自身がソートとして型検査を通ることを確認
   let pCtx = Extend Empty pointedType
   _ <- inferSort pCtx (U (fstP v1))
-  -- さらに (π₁ p)[△] もレベルとして整形式であり、(U (π₁ p))[△] ≡ U ((π₁ p)[△])
   check pCtx (next Univ (fstP v1)) lvl
 
   Right (conv extracted0 v1
@@ -555,9 +551,8 @@ sigmaCovarianceAndSRTest = do
   check Empty pairUU (prod type1 type1)
   check Empty pairUU (prod type3 type2)
 
-  -- 依存Σの共変性: ⟨U 0, U 0⟩_{X. U 1} (: Σ(X : U 1). U 1 ≼ Σ(X : U 2). U 2)
-  -- さらに Pair の第1成分 u が (λ(X:U 2). X) (U 0) (: U 2) から U 0 (: U 1) へ簡約されて
-  -- 最小型が Σ(X:U 2). X から Σ(X:U 1). X へ真に縮小しても、主部簡約により元の型 Σ(X:U 2). X を保つ！
+  -- Pair の第1成分 u が (λ(X:U 2). X) Nat (: U 2) から Nat (: U 0) へ簡約されて
+  -- 最小型が Σ(X:U 2). X から Σ(X:U 0). X へ真に縮小しても、主部簡約により元の型 Σ(X:U 2). X を保つ
   let ctx     = Extend (Extend Empty type0) v1     -- Nat : U 0, zero : Nat
       uRedex  = A (L type2 v1) v2                  -- (λ(X : U 2). X) Nat  (簡約前の最小型は U 2)
       pairRed = Pair v1 uRedex v1                  -- ⟨(λX. X) Nat, zero⟩_{X. X}
@@ -566,9 +561,9 @@ sigmaCovarianceAndSRTest = do
   check ctx pairRed expSig
   check ctx pairNF  expSig
 
-  -- 射影を介したソート展開: π₁ ⟨U 0, U 0⟩ をそのまま型注釈位置に置ける (headStep の Proj 展開)
-  let projSortTerm = L (fstP pairUU) v1            -- λ(X : π₁ ⟨U 0, U 0⟩). X
-  check Empty projSortTerm (arr type0 type0)
+  -- 射影を介したソート展開 (headStep の Proj 展開): X : π₁ ⟨U 1, U 0⟩ の下で λ(x:X). x : X -> X
+  let sortViaProjCtx = Extend Empty (fstP (Pair (next Var type2) type1 type0))
+  check sortViaProjCtx (L v1 v1) (arr v1 v1)
 
   Right (conv (fstP pairRed) v2 && conv (sndP pairRed) v1)
 
@@ -580,35 +575,44 @@ curryUncurryTest = do
   check Empty uncurryPolyType omega0
   check Empty uncurryPoly     uncurryPolyType
 
-  -- 文脈: ℓ : Lvl, A : U ℓ, B : A -> U ℓ, C : (ΣA B) -> U ℓ, g : Πx:A. Πy:B x. C ⟨x,y⟩, x : A, y : B x
-  let ctx1 = Extend Empty lvl
-      ctx2 = Extend ctx1 (U v1)
-      ctx3 = Extend ctx2 (arr v1 (U v2))
-      ctx4 = Extend ctx3 (arr (sigmaT v2 (A v2 v1)) (U v3))
-      gTy  = piT v3 (piT (A v3 v1) (A v3 (Pair (A v5 v1) v2 v1)))
-      ctx5 = Extend ctx4 gTy
-      ctx6 = Extend ctx5 v4
-      ctx7 = Extend ctx6 (A v5 v1)
-      -- ctx7: y=v1, x=v2, g=v3, C=v4, B=v5, A=v6, ℓ=v7
-      uncurriedG = A (A (A (A (A uncurryPoly v7) v6) v5) v4) v3
-      roundTrip  = A (A (A (A (A (A (A curryPoly v7) v6) v5) v4) uncurriedG) v2) v1
-      directApp  = A (A v3 v2) v1
-  check ctx7 roundTrip (A v4 (Pair (A v6 v1) v2 v1))
-  Right (conv roundTrip directApp)
+  -- (a) 任意の依存族 C : (ΣA B) -> U ℓ に対する uncurry (curry f) ⟨x, y⟩ == f ⟨x, y⟩
+  let ctx1   = Extend Empty lvl
+      ctx2   = Extend ctx1 (U v1)
+      ctx3   = Extend ctx2 (arr v1 (U v2))
+      ctx4   = Extend ctx3 (arr (sigmaT v2 (A v2 v1)) (U v3))
+      fTy    = piT (sigmaT v3 (A v3 v1)) (A v2 v1)
+      ctx5   = Extend ctx4 fTy
+      ctx6   = Extend ctx5 v4
+      ctx7   = Extend ctx6 (A v5 v1)
+      -- ctx7: y=v1, x=v2, f=v3, C=v4, B=v5, A=v6, ℓ=v7
+      pairXY     = Pair (A v6 v1) v2 v1
+      curriedF   = A (A (A (A (A curryPoly v7) v6) v5) v4) v3
+      roundTrip1 = A (A (A (A (A (A uncurryPoly v7) v6) v5) v4) curriedF) pairXY
+      directF    = A v3 pairXY
+  check ctx7 roundTrip1 (A v4 pairXY)
+
+  -- (b) C = λp. D (π₁ p) (π₂ p) に対する curry (uncurry g) x y == g x y（η規則なしの純粋 βιυ 同値）
+  let dTy    = piT v2 (arr (A v2 v1) (U v4))                        -- in [ℓ,A,B]: Π(x:A). B x -> U ℓ
+      dCtx4  = Extend ctx3 dTy                                      -- [ℓ,A,B,D]
+      cFromD = L (sigmaT v3 (A v3 v1)) (A (A v2 (fstP v1)) (sndP v1))
+      gTy    = piT v3 (piT (A v3 v1) (A (A v3 v2) v1))              -- Π(x:A). Π(y:B x). D x y
+      dCtx7  = Extend (Extend (Extend dCtx4 gTy) v4) (A v5 v1)      -- [ℓ,A,B,D,g,x,y]
+      cIn7   = S (S (S cFromD (Shift Var)) (Shift Var)) (Shift Var)
+      uncurriedG = A (A (A (A (A uncurryPoly v7) v6) v5) cIn7) v3
+      roundTrip2 = A (A (A (A (A (A (A curryPoly v7) v6) v5) cIn7) uncurriedG) v2) v1
+      directG    = A (A v3 v2) v1
+  check dCtx7 roundTrip2 (A (A v4 v2) v1)
+
+  Right (conv roundTrip1 directF && conv roundTrip2 directG)
 
 -- 4. パラドックス防止・無意味な生項 U (...) の型検査拒否テスト
 paradoxAndJunkRejectionTest :: Bool
 paradoxAndJunkRejectionTest =
-  let -- (a) 大きい存在型 AnyType = Σ(ℓ:Lvl). U ℓ はいかなる有限宇宙 U 3 にも属さない（Girard パラドックス遮断）
-      anyNotFinite   = isLeft (check Empty anyType type3)
-      -- (b) 空文脈での U (Atom Var) は未束縛変数として拒否される
+  let anyNotFinite   = isLeft (check Empty anyType type3)
       uVarEmptyRej   = isLeft (infer Empty (U v1))
-      -- (c) 項変数 x : U 0 の下での U (Atom Var) (= U x) はソートでもレベルでもないため拒否される
       uTermVarRej    = isLeft (infer (Extend Empty type0) (U v1))
-      -- (d) U (Sigma ...) や U (Pair ...) のような無意味な生項も確実に拒否される
       uSigmaRej      = isLeft (infer Empty (U anyType))
       uPairRej       = isLeft (infer Empty (U (Pair (next Var type1) type0 type0)))
-      -- (e) Π はドメイン不変のまま維持される: (U 2 -> U 0) は (U 1 -> U 0) の部分型にはならない（逆も不成立）
       piDomInvariant = not (subType (arr type1 type0) (arr type2 type0))
                     && not (subType (arr type2 type0) (arr type1 type0))
   in anyNotFinite && uVarEmptyRej && uTermVarRej && uSigmaRej && uPairRej && piDomInvariant
