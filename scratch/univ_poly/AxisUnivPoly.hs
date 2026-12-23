@@ -538,8 +538,8 @@ polySelfAppTest = do
   let idOnLvl = A (A (A iPoly l0) Lvl) l2
   check Empty idOnLvl Lvl
 
-  -- 累積性 (U 0 ≼ U 2) により iPoly l2 (U 2) に U 0 (: U 1 ≼ U 2) を直接渡す
-  let cumulPolyApp = A (A (A iPoly l2) type2) type0
+  -- 累積性 (U 1 ≼ U 2) により iPoly l3 (U 2) (: U 2 -> U 2) に U 0 (: U 1 ≼ U 2) を直接渡す
+  let cumulPolyApp = A (A (A iPoly l3) type2) type0
   check Empty cumulPolyApp type2
   check Empty cumulPolyApp type3
 
@@ -620,8 +620,8 @@ paradoxRejectionTest =
       notFinite   = isLeft (check Empty iPolyType type3)
       -- (b) 超限宇宙 Uω をレベル引数 ℓ : Lvl に渡す自己参照は型エラー
       noOmegaLvl  = isLeft (infer Empty (A iPoly omega0))
-      -- (c) ドメインが Uω[△] に属する Π(f : Uω -> Lvl). U (f iPoly) は Uω ではなく Uω[△] に押し上げられる
-      largeDomPi  = Pi (arr omega0 Lvl) (U (A v1 iPoly))
+      -- (c) ドメインが Uω[△] に属する Π(f : Uω -> Lvl). U (f iPolyType) は Uω ではなく Uω[△] に押し上げられる
+      largeDomPi  = Pi (arr omega0 Lvl) (U (A v1 iPolyType))
       pushedUpOk  = check Empty largeDomPi omega1 == Right ()
       notImpredOm = isLeft (check Empty largeDomPi omega0)
       -- (d) 同レベル l0 での単相自己適用は拒否される
